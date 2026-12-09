@@ -85,8 +85,9 @@ test('credenciales.html: numeroALetras coincide con la tabla y con caja.html',()
     'el bloque de letras debe ser identico en ambas paginas');
 });
 
-test('caja.html: las 9 pestanas del contrato existen dentro de la pagina',()=>{
-  const esperadas=['resumen','cobrar','movimientos','extracciones','rendiciones','devoluciones','arqueos','historial','aranceles'];
+test('caja.html: las 10 pestanas del contrato existen dentro de la pagina',()=>{
+  // Unificacion v1 (escpecificacion-unificacion-v1.md §4): se agrega la pestana Recibos.
+  const esperadas=['resumen','cobrar','movimientos','recibos','extracciones','rendiciones','devoluciones','arqueos','historial','aranceles'];
   const encontradas=[...caja.matchAll(/data-tab="([a-z]+)"\s+onclick="irTab\('([a-z]+)'\)"/g)].map(m=>m[1]);
   assert.deepEqual([...new Set(encontradas)].sort(),esperadas.slice().sort(),'pestanas declaradas');
   for(const t of esperadas){
@@ -230,14 +231,19 @@ test('server.js: sirve /admin/caja con caja.html antes del proxy',()=>{
   assert.ok(server.includes("app.get(['/admin/credenciales', '/admin/credenciales/']"),'se mantienen las rutas previas');
 });
 
-test('admin.html: item de menu Caja en la seccion Central',()=>{
-  const item='<div class="nav-item" data-href="/admin/caja"><i class="bi bi-cash-stack"></i>Caja</div>';
-  assert.ok(admin.includes(item),'falta el item exacto de menu');
+test('admin.html: menu Central con Credenciales/Caja embebidos y Recibos',()=>{
+  // Unificacion v1 (especificacion-unificacion-v1.md §1): Credenciales y Caja
+  // dejan de abrir pestana nueva y pasan a goPage() con iframes embed=1.
   const central=admin.indexOf('<div class="nav-sec">Central</div>');
   const sistema=admin.indexOf('<div class="nav-sec">Sistema</div>');
-  const pos=admin.indexOf(item);
-  assert.ok(pos>central&&pos<sistema,'el item Caja debe estar en la seccion Central');
-  assert.ok(admin.includes('window.open(it.dataset.href, "_blank")'),'data-href abre pestana nueva');
+  for(const pg of ['credenciales','caja','recibos']){
+    const item=admin.indexOf('data-p="'+pg+'"');
+    assert.ok(item>=0,'falta el item de menu '+pg);
+    assert.ok(item>central&&item<sistema,'el item '+pg+' debe estar en la seccion Central');
+  }
+  assert.ok(admin.includes('<i class="bi bi-cash-stack"></i>Caja'),'el item Caja conserva icono y etiqueta');
+  assert.ok(!admin.includes('data-href="/admin/credenciales"'),'Credenciales ya no abre pestana nueva');
+  assert.ok(!admin.includes('data-href="/admin/caja"'),'Caja ya no abre pestana nueva');
 });
 
 test('credenciales.html: panel de Pago inline sin modales ni alert/confirm',()=>{

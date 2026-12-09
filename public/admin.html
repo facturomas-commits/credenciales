@@ -89,6 +89,50 @@ td{color:var(--text)}tr:hover td{background:var(--surface2)}
 .orgnode.lv3{margin-left:48px}
 .orgnode.lv4{margin-left:64px;color:var(--text2)}
 .orgnode i{color:var(--brand);margin-right:6px}
+
+/* ==================== Unificacion v1: shell con modulos embebidos ==================== */
+.page-embed{display:none}
+.page-embed.active{display:flex;flex-direction:column}
+.embed-frame{width:100%;height:calc(100vh - var(--navbar-h));border:0;display:block;background:var(--bg)}
+.embed-frame.with-bar{height:calc(100vh - var(--navbar-h) - 46px)}
+body.embed-mode{overflow:hidden}
+body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
+/* Barra contextual de Caja: el header propio de Caja se oculta en embed,
+   asi el unico contexto visible es el del shell. */
+.embed-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 16px;
+  background:var(--surface);border-bottom:1px solid var(--border);height:46px;box-sizing:border-box}
+.embed-bar label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;
+  font-weight:600;margin:0}
+.embed-bar select{padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);
+  background:var(--surface2);color:var(--text);font-size:12px;outline:none}
+.embed-bar select:focus{border-color:var(--brand)}
+.embed-bar .sp{flex:1}
+.embed-bar .hint-embed{font-size:11px;color:var(--text3)}
+
+/* ==================== Seccion Recibos ==================== */
+.rec-filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;align-items:end;margin-bottom:4px}
+.rec-filters .fg{margin:0}
+.rec-filters .fl{white-space:nowrap}
+.rec-check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);
+  padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);min-height:36px}
+.rec-check input{accent-color:var(--brand);width:14px;height:14px}
+.rec-tot{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 4px}
+.rec-tot .box{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);
+  padding:10px 16px;min-width:150px}
+.rec-tot .box .v{font-size:20px;font-weight:700;line-height:1.2}
+.rec-tot .box .l{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px}
+.rec-letras{display:block;font-size:10px;color:var(--text3);max-width:270px;line-height:1.3;margin-top:2px}
+.rec-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.rec-actions select{padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);
+  background:var(--surface2);color:var(--text);font-size:11px;outline:none}
+.rec-actions select:focus{border-color:var(--brand)}
+.rec-nota{font-size:11px;color:var(--text3);margin-top:12px;display:flex;gap:6px;align-items:flex-start}
+.rec-aviso{font-size:11.5px;color:var(--amber);margin:8px 0 0}
+@media(max-width:768px){
+  .rec-filters{grid-template-columns:1fr 1fr}
+  .embed-bar{padding:6px 10px}
+  .embed-bar .hint-embed{display:none}
+}
 </style>
 </head>
 <body>
@@ -122,8 +166,9 @@ td{color:var(--text)}tr:hover td{background:var(--surface2)}
 <div class="nav-item" data-p="resp-anexo"><i class="bi bi-person-vcard-fill"></i>Responsables Anexo</div>
 <div class="nav-sec">Central</div>
 <div class="nav-item" data-p="reportes"><i class="bi bi-bar-chart"></i>Reportes</div>
-<div class="nav-item" data-href="/admin/credenciales"><i class="bi bi-card-checklist"></i>Credenciales</div>
-<div class="nav-item" data-href="/admin/caja"><i class="bi bi-cash-stack"></i>Caja</div>
+<div class="nav-item" data-p="credenciales"><i class="bi bi-card-checklist"></i>Credenciales</div>
+<div class="nav-item" data-p="caja"><i class="bi bi-cash-stack"></i>Caja</div>
+<div class="nav-item" data-p="recibos"><i class="bi bi-receipt"></i>Recibos</div>
 <div class="nav-sec">Sistema</div>
 <div class="nav-item" data-p="usuarios"><i class="bi bi-person-badge"></i>Usuarios</div>
 <div class="nav-item" data-p="roles"><i class="bi bi-key"></i>Roles</div>
@@ -152,6 +197,45 @@ td{color:var(--text)}tr:hover td{background:var(--surface2)}
 <div class="page" id="pg-reportes"><div class="ld" id="ld-reportes"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-usuarios"><div class="ld" id="ld-usuarios"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-roles"><div class="ld" id="ld-roles"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
+
+<!-- Credenciales embebidas: un solo login (el del shell), sin header propio -->
+<div class="page page-embed" id="pg-credenciales">
+<iframe class="embed-frame" id="ifCredenciales" title="Credenciales TEADEM" src="about:blank"></iframe>
+</div>
+
+<!-- Caja embebida: el header propio de Caja se oculta; el contexto lo da el shell -->
+<div class="page page-embed" id="pg-caja">
+<div class="embed-bar">
+<label for="ctxCaja">Caja / &aacute;mbito</label>
+<select id="ctxCaja" onchange="onCajaContexto('caja')"></select>
+<label for="ctxPeriodo">Per&iacute;odo</label>
+<select id="ctxPeriodo" onchange="onCajaContexto('periodo')"></select>
+<span class="sp"></span>
+<span class="hint-embed" id="ctxHint">&mdash;</span>
+<button class="btn btn-o btn-sm" onclick="refrescarCajaEmbed()"><i class="bi bi-arrow-clockwise"></i> Actualizar</button>
+</div>
+<iframe class="embed-frame with-bar" id="ifCaja" title="Caja TEADEM" src="about:blank"></iframe>
+</div>
+
+<!-- Recibos: seccion nativa del shell (sin iframe, sin modales) -->
+<div class="page" id="pg-recibos">
+<div class="card">
+<h3>Recibos</h3>
+<div class="rec-filters">
+<div class="fg"><label class="fl" for="recCaja">Caja / &aacute;mbito</label><select class="fi" id="recCaja" onchange="onRecCaja()"></select></div>
+<div class="fg"><label class="fl" for="recPeriodo">Per&iacute;odo</label><select class="fi" id="recPeriodo" onchange="loadRecibos()"></select></div>
+<div class="fg"><label class="fl" for="recDesde">Desde</label><input class="fi" type="date" id="recDesde" onchange="loadRecibos()"></div>
+<div class="fg"><label class="fl" for="recHasta">Hasta</label><input class="fi" type="date" id="recHasta" onchange="loadRecibos()"></div>
+<div class="fg"><label class="fl" for="recEstado">Estado</label><select class="fi" id="recEstado" onchange="loadRecibos()"><option value="">Todos</option><option value="ACTIVO">ACTIVO</option><option value="ANULADO">ANULADO</option></select></div>
+<div class="fg"><label class="fl">&nbsp;</label><label class="rec-check"><input type="checkbox" id="recHist" checked onchange="loadRecibos()"> Incluir hist&oacute;ricos</label></div>
+<div class="fg"><label class="fl">&nbsp;</label><span style="display:flex;gap:8px"><button class="btn btn-p" onclick="loadRecibos()"><i class="bi bi-search"></i> Buscar</button><button class="btn btn-o" onclick="limpiarRecibos()">Limpiar</button></span></div>
+</div>
+<div class="rec-tot" id="recTotales"></div>
+<div id="recAviso"></div>
+<div id="recLista"><div class="ld"><i class="bi bi-arrow-repeat"></i> Cargando recibos...</div></div>
+<div class="rec-nota"><i class="bi bi-info-circle"></i><span>Los recibos sin per&iacute;odo se muestran como <b>HIST&Oacute;RICO</b> y pueden asignarse a un per&iacute;odo ABIERTO. &quot;Ver PDF&quot; abre el recibo en una pesta&ntilde;a nueva.</span></div>
+</div>
+</div>
 </main></div>
 
 <div class="mo" id="modal">
@@ -166,7 +250,11 @@ td{color:var(--text)}tr:hover td{background:var(--surface2)}
 
 <script>
 var TOKEN = "";
+var NIVEL = 0;
 var A = location.origin;
+// Unificacion v1: /recibos (o /admin/recibos) abre el shell directamente en la
+// seccion Recibos despues del login; el resto de las rutas van al Dashboard.
+var PAGINA_INICIAL = /\/recibos\/?$/.test(location.pathname) ? "recibos" : "dashboard";
 
 // Helpers de escape: TODA interpolacion de datos de la base (o mensajes de error)
 // dentro de innerHTML/atributos debe pasar por esc() / escJs() / num().
@@ -225,9 +313,12 @@ function doLogin() {
   .then(function(d) {
     if (d.token) {
       TOKEN = d.token;
+      NIVEL = num(d.nivel_maximo);
       $("lp").style.display = "none";
       $("app").style.display = "block";
-      goPage("dashboard");
+      goPage(PAGINA_INICIAL);
+      // Sesion unica: los modulos embebidos no vuelven a pedir login.
+      enviarSesionAIframes();
     } else {
       $("lerr").textContent = d.error || "Error de autenticacion";
     }
@@ -237,6 +328,11 @@ function doLogin() {
 
 function doLogout() {
   TOKEN = "";
+  NIVEL = 0;
+  // Avisar a los modulos embebidos que la sesion del shell termino.
+  postToFrame("ifCredenciales", { type: "teadem:logout" });
+  postToFrame("ifCaja", { type: "teadem:logout" });
+  document.body.classList.remove("embed-mode");
   $("lp").style.display = "flex";
   $("app").style.display = "none";
 }
@@ -268,12 +364,16 @@ function goPage(pg) {
   $("bread").textContent = n ? n.textContent.trim() : pg;
   if (window.innerWidth < 768) closeSB();
 
+  // Modulos embebidos (un solo shell, un solo login).
+  if (pg === "credenciales" || pg === "caja") { abrirEmbed(pg); return; }
+  document.body.classList.remove("embed-mode");
+
   var L = {
     dashboard: loadDashboard, centro: loadCentro, cabeceras: loadCabeceras, filiales: loadFiliales,
     anexos: loadAnexos, personas: loadPersonas, miembros: loadMiembros,
     obreros: loadObreros, ministerios: loadMinisterios,
     "resp-filial": loadRespFilial, "resp-anexo": loadRespAnexo, reportes: loadReportes,
-    usuarios: loadUsuarios, roles: loadRoles
+    usuarios: loadUsuarios, roles: loadRoles, recibos: cargarSeccionRecibos
   };
   if (L[pg]) L[pg]();
 }
@@ -985,6 +1085,374 @@ function delFoto() {
 }
 
 $("modal").addEventListener("click", function(e) { if (e.target === this) closeModal(); });
+
+/* ==================== Unificacion v1: sesion unica y modulos embebidos ==================== */
+var EMBED_FRAMES = {
+  credenciales: { id: "ifCredenciales", src: "/admin/credenciales?embed=1" },
+  caja: { id: "ifCaja", src: "/admin/caja?embed=1" }
+};
+
+function postToFrame(id, msg) {
+  var f = $(id);
+  if (!f || !f.contentWindow) return false;
+  try { f.contentWindow.postMessage(msg, location.origin); return true; } catch (e) { return false; }
+}
+
+function enviarSesionAIframes() {
+  if (!TOKEN) return;
+  postToFrame("ifCredenciales", { type: "teadem:token", token: TOKEN, nivel: NIVEL });
+  postToFrame("ifCaja", { type: "teadem:token", token: TOKEN, nivel: NIVEL });
+  enviarContextoACaja();
+}
+
+function abrirEmbed(clave) {
+  var cfg = EMBED_FRAMES[clave];
+  if (!cfg) return;
+  var f = $(cfg.id);
+  if (!f) return;
+  document.body.classList.add("embed-mode");
+  if (!f.dataset.loaded) {
+    f.dataset.loaded = "1";
+    f.addEventListener("load", function() {
+      if (TOKEN) postToFrame(cfg.id, { type: "teadem:token", token: TOKEN, nivel: NIVEL });
+    });
+    f.src = cfg.src;
+  }
+  if (clave === "caja") cargarContextoCaja();
+  setTimeout(function() {
+    if (!TOKEN) return;
+    postToFrame(cfg.id, { type: "teadem:token", token: TOKEN, nivel: NIVEL });
+    if (clave === "caja") enviarContextoACaja();
+  }, 80);
+}
+
+/* ---- contexto de Caja en el shell (su header propio se oculta en embed) ---- */
+var CAJA_CTX = { cajas: [], periodos: [], cargado: false, caja_id: 0, periodo_id: 0 };
+
+function cargarContextoCaja() {
+  if (CAJA_CTX.cargado) { renderContextoCaja(); return Promise.resolve(null); }
+  return Promise.all([api("/caja/cajas"), api("/caja/periodos")]).then(function(r) {
+    CAJA_CTX.cajas = r[0] || [];
+    CAJA_CTX.periodos = r[1] || [];
+    CAJA_CTX.cargado = true;
+    if (!CAJA_CTX.caja_id && CAJA_CTX.cajas.length) CAJA_CTX.caja_id = num(CAJA_CTX.cajas[0].id_caja);
+    var abierto = CAJA_CTX.periodos.filter(function(p) {
+      return num(p.id_caja) === CAJA_CTX.caja_id && String(p.estado).toUpperCase() === "ABIERTO";
+    })[0];
+    if (abierto) CAJA_CTX.periodo_id = num(abierto.id_periodo);
+    renderContextoCaja();
+    return null;
+  }).catch(function() {
+    var h = $("ctxHint");
+    if (h) h.textContent = "Sin datos de caja";
+  });
+}
+
+function periodosCtx() {
+  return CAJA_CTX.periodos.filter(function(p) { return num(p.id_caja) === CAJA_CTX.caja_id; })
+    .sort(function(a, b) { return String(b.periodo).localeCompare(String(a.periodo)); });
+}
+
+function renderContextoCaja() {
+  var sc = $("ctxCaja");
+  if (!sc) return;
+  var h = "";
+  CAJA_CTX.cajas.forEach(function(c) {
+    h += "<option value='" + num(c.id_caja) + "'>" + esc(c.nombre) + (c.ambito ? " \u00b7 " + esc(c.ambito) : "") + "</option>";
+  });
+  sc.innerHTML = h || "<option value=''>Sin cajas</option>";
+  if (CAJA_CTX.caja_id) sc.value = String(CAJA_CTX.caja_id);
+  var sp = $("ctxPeriodo"), hp = "";
+  var list = periodosCtx();
+  if (!list.length) hp = "<option value=''>Sin per\u00edodos</option>";
+  list.forEach(function(p) { hp += "<option value='" + num(p.id_periodo) + "'>" + esc(p.periodo) + " (" + esc(p.estado) + ")</option>"; });
+  sp.innerHTML = hp;
+  if (CAJA_CTX.periodo_id) sp.value = String(CAJA_CTX.periodo_id);
+  var hint = $("ctxHint");
+  if (hint) hint.textContent = CAJA_CTX.caja_id ? ("Caja #" + CAJA_CTX.caja_id + (CAJA_CTX.periodo_id ? " \u00b7 per\u00edodo #" + CAJA_CTX.periodo_id : "")) : "";
+}
+
+function onCajaContexto(origen) {
+  if (origen === "caja") {
+    CAJA_CTX.caja_id = num($("ctxCaja").value);
+    var abierto = periodosCtx().filter(function(p) { return String(p.estado).toUpperCase() === "ABIERTO"; })[0];
+    CAJA_CTX.periodo_id = abierto ? num(abierto.id_periodo) : 0;
+    renderContextoCaja();
+  } else {
+    CAJA_CTX.periodo_id = num($("ctxPeriodo").value);
+  }
+  enviarContextoACaja();
+}
+
+function enviarContextoACaja() {
+  if (!TOKEN) return;
+  postToFrame("ifCaja", { type: "teadem:caja-contexto", caja_id: CAJA_CTX.caja_id, periodo_id: CAJA_CTX.periodo_id });
+}
+
+function refrescarCajaEmbed() {
+  CAJA_CTX.cargado = false;
+  cargarContextoCaja().then(function() { enviarContextoACaja(); });
+}
+
+function actualizarContextoDesdeCaja(d) {
+  if (!CAJA_CTX.cargado) return;
+  var c = num(d.caja_id), p = num(d.periodo_id);
+  if (c) CAJA_CTX.caja_id = c;
+  if (p) CAJA_CTX.periodo_id = p;
+  renderContextoCaja();
+}
+
+window.addEventListener("message", function(ev) {
+  if (ev.origin !== location.origin) return;
+  var d = ev.data;
+  if (!d || typeof d !== "object" || typeof d.type !== "string") return;
+  var fC = $("ifCredenciales"), fK = $("ifCaja");
+  if (d.type === "teadem:ready") {
+    if (fC && ev.source === fC.contentWindow && TOKEN) postToFrame("ifCredenciales", { type: "teadem:token", token: TOKEN, nivel: NIVEL });
+    if (fK && ev.source === fK.contentWindow && TOKEN) {
+      postToFrame("ifCaja", { type: "teadem:token", token: TOKEN, nivel: NIVEL });
+      enviarContextoACaja();
+    }
+  } else if (d.type === "teadem:caja-state") {
+    actualizarContextoDesdeCaja(d);
+  } else if (d.type === "teadem:expired") {
+    doLogout();
+  }
+});
+
+/* ==================== Seccion Recibos (nativa del shell) ==================== */
+var REC_CTX = { cajas: [], periodos: [], cargado: false };
+
+function money(v) {
+  var n = Math.round((Number(v) || 0) * 100) / 100;
+  var neg = n < 0; if (neg) n = -n;
+  var p = n.toFixed(2).split(".");
+  return (neg ? "-" : "") + "$ " + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + p[1];
+}
+function fmtFechaCorta(v) {
+  var s = String(v == null ? "" : v).slice(0, 10);
+  var p = s.split("-");
+  return p.length === 3 ? (p[2] + "/" + p[1] + "/" + p[0]) : s;
+}
+
+function cargarSeccionRecibos() {
+  if (REC_CTX.cargado) { renderRecPeriodos(); loadRecibos(); return; }
+  $("recLista").innerHTML = "<div class='ld'><i class='bi bi-arrow-repeat'></i> Cargando cajas y per\u00edodos...</div>";
+  Promise.all([api("/caja/cajas"), api("/caja/periodos")]).then(function(r) {
+    REC_CTX.cajas = r[0] || [];
+    REC_CTX.periodos = r[1] || [];
+    REC_CTX.cargado = true;
+    var sc = $("recCaja"), h = "<option value=''>Todas las cajas</option>";
+    REC_CTX.cajas.forEach(function(c) {
+      h += "<option value='" + num(c.id_caja) + "'>" + esc(c.nombre) + (c.ambito ? " \u00b7 " + esc(c.ambito) : "") + "</option>";
+    });
+    sc.innerHTML = h;
+    renderRecPeriodos();
+    loadRecibos();
+  }).catch(function(e) {
+    $("recLista").innerHTML = "<div class='ld'>Error al cargar cajas/per\u00edodos: " + errMsg(e) + "</div>";
+  });
+}
+
+function periodosRec(idCaja) {
+  return REC_CTX.periodos.filter(function(p) { return !idCaja || num(p.id_caja) === num(idCaja); })
+    .sort(function(a, b) { return String(b.periodo).localeCompare(String(a.periodo)); });
+}
+
+function renderRecPeriodos() {
+  var sel = $("recPeriodo");
+  if (!sel) return;
+  var prev = sel.value;
+  var idCaja = num($("recCaja").value);
+  var list = periodosRec(idCaja);
+  var h = "<option value=''>Todos / hist\u00f3ricos</option>";
+  list.forEach(function(p) { h += "<option value='" + num(p.id_periodo) + "'>" + esc(p.periodo) + " \u00b7 " + esc(p.estado) + "</option>"; });
+  sel.innerHTML = h;
+  var existe = prev && list.some(function(p) { return String(num(p.id_periodo)) === String(prev); });
+  if (existe) { sel.value = prev; return; }
+  var abierto = list.filter(function(p) { return String(p.estado).toUpperCase() === "ABIERTO"; })[0];
+  sel.value = abierto ? String(num(abierto.id_periodo)) : "";
+}
+
+function onRecCaja() { renderRecPeriodos(); loadRecibos(); }
+
+function limpiarRecibos() {
+  $("recCaja").value = "";
+  $("recDesde").value = "";
+  $("recHasta").value = "";
+  $("recEstado").value = "";
+  $("recHist").checked = true;
+  renderRecPeriodos();
+  loadRecibos();
+}
+
+function fechaISO(v) {
+  // El backend devuelve la fecha en ISO (2026-12-02) o en dd/mm/aaaa; se
+  // normaliza a ISO para poder ordenar/filtrar y se muestra dd/mm/aaaa.
+  var s = String(v == null ? "" : v).slice(0, 10);
+  var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
+  return m ? (m[3] + "-" + m[2] + "-" + m[1]) : s;
+}
+
+function normalizarRecibos(resp) {
+  var arr = Array.isArray(resp) ? resp : (resp && Array.isArray(resp.recibos) ? resp.recibos : []);
+  return arr.map(function(r) {
+    r = r || {};
+    return {
+      numero: num(r.numero),
+      fecha: fechaISO(r.fecha),
+      iglesia: r.iglesia || r.concepto || "",
+      cantidad: num(r.cantidad),
+      importe: Number(r.importe) || 0,
+      importe_letras: r.importe_letras || "",
+      medio_pago: r.medio_pago || "",
+      id_periodo: num(r.id_periodo),
+      periodo: r.periodo || "",
+      estado: String(r.estado || "ACTIVO").toUpperCase(),
+      origen: String(r.origen || "").toUpperCase(),
+      id_movimiento: num(r.id_movimiento)
+    };
+  });
+}
+
+function periodoAsignable() {
+  var sel = num($("recPeriodo").value);
+  if (sel) {
+    var row = REC_CTX.periodos.filter(function(p) { return num(p.id_periodo) === sel; })[0];
+    if (row && String(row.estado).toUpperCase() === "ABIERTO") return sel;
+  }
+  var idCaja = num($("recCaja").value);
+  var abierto = periodosRec(idCaja).filter(function(p) { return String(p.estado).toUpperCase() === "ABIERTO"; })[0];
+  return abierto ? num(abierto.id_periodo) : 0;
+}
+
+function loadRecibos() {
+  var el = $("recLista");
+  if (!el) return;
+  el.innerHTML = "<div class='ld'><i class='bi bi-arrow-repeat'></i> Cargando recibos...</div>";
+  $("recAviso").innerHTML = "";
+  var ps = [];
+  var per = num($("recPeriodo").value);
+  if (per) ps.push("periodo_id=" + per);
+  if ($("recDesde").value) ps.push("desde=" + encodeURIComponent($("recDesde").value));
+  if ($("recHasta").value) ps.push("hasta=" + encodeURIComponent($("recHasta").value));
+  if ($("recEstado").value) ps.push("estado=" + encodeURIComponent($("recEstado").value));
+  if ($("recHist").checked) ps.push("todos=1");
+  var url = "/caja/recibos" + (ps.length ? "?" + ps.join("&") : "");
+  api(url).then(function(resp) {
+    renderRecibos(normalizarRecibos(resp));
+  }).catch(function(e) {
+    // Compatibilidad: si el backend aun no expone /caja/recibos, se usa el
+    // listado legacy de credenciales (mismos campos base).
+    api("/credenciales/recibos").then(function(list) {
+      renderRecibos(normalizarRecibos(list), "Aviso: el backend no expone /caja/recibos; se muestran los recibos legacy.");
+    }).catch(function() {
+      el.innerHTML = "<div class='ld'>Error al cargar recibos: " + errMsg(e) + "</div>";
+    });
+  });
+}
+
+function renderRecibos(list, aviso) {
+  var el = $("recLista");
+  if (!el) return;
+  var idCaja = num($("recCaja").value);
+  var idsCaja = {};
+  REC_CTX.periodos.forEach(function(p) { if (num(p.id_caja) === idCaja) idsCaja[num(p.id_periodo)] = 1; });
+  var estado = $("recEstado").value;
+  var desde = $("recDesde").value, hasta = $("recHasta").value;
+  var todos = $("recHist").checked;
+  var asig = periodoAsignable();
+  var out = [];
+  list.forEach(function(r) {
+    if (idCaja && r.id_periodo && !idsCaja[r.id_periodo]) return;
+    if (!todos && !r.id_periodo) return;
+    if (estado && r.estado !== estado) return;
+    if (desde && r.fecha && r.fecha < desde) return;
+    if (hasta && r.fecha && r.fecha > hasta) return;
+    // r.fecha ya viene normalizada a ISO por normalizarRecibos()
+    out.push(r);
+  });
+  if (aviso) $("recAviso").innerHTML = "<div class='rec-aviso'><i class='bi bi-exclamation-triangle'></i> " + esc(aviso) + "</div>";
+
+  var total = 0;
+  out.forEach(function(r) { total += r.importe; });
+  $("recTotales").innerHTML =
+    "<div class='box'><div class='v'>" + out.length + "</div><div class='l'>Recibos</div></div>" +
+    "<div class='box'><div class='v'>" + money(total) + "</div><div class='l'>Importe total</div></div>" +
+    "<div class='box'><div class='v'>" + out.filter(function(r) { return !r.id_periodo; }).length + "</div><div class='l'>Hist\u00f3ricos</div></div>";
+
+  if (!out.length) {
+    el.innerHTML = "<div class='ld'>No hay recibos para los filtros elegidos.</div>";
+    return;
+  }
+  var h = "<div class='tbl'><div class='tbl-h'><h3>Listado de recibos (" + out.length + ")</h3></div><div style='overflow-x:auto'><table>" +
+    "<thead><tr><th>N&deg;</th><th>Fecha</th><th>Iglesia / Concepto</th><th>Cant.</th><th>Importe</th><th>Medio</th><th>Per&iacute;odo / Estado</th><th>Origen</th><th></th></tr></thead><tbody>";
+  out.forEach(function(r) {
+    var historico = !r.id_periodo;
+    var perTxt = historico
+      ? "<span class='badge bg-a'>HIST\u00d3RICO</span>"
+      : "<span class='badge bg-p'>" + esc(r.periodo || ("#" + r.id_periodo)) + "</span> <span class='badge " + (r.estado === "ANULADO" ? "bg-r" : "bg-g") + "'>" + esc(r.estado) + "</span>";
+    var acciones = "<button class='btn btn-o btn-sm' onclick='verPdfRecibo(" + r.numero + ")'><i class='bi bi-file-earmark-pdf'></i> Ver PDF</button>";
+    if (historico && asig) {
+      acciones += "<select id='recMedio_" + r.numero + "' title='Medio de pago'><option value='EFECTIVO'>EFECTIVO</option><option value='TRANSFERENCIA'>TRANSFERENCIA</option><option value='TARJETA'>TARJETA</option><option value='OTRO'>OTRO</option></select>" +
+        "<button class='btn btn-p btn-sm' onclick='asignarRecibo(" + r.numero + ", " + asig + ")'><i class='bi bi-link-45deg'></i> Asignar al per\u00edodo</button>";
+    }
+    h += "<tr data-numero='" + r.numero + "'>" +
+      "<td><strong>" + r.numero + "</strong></td>" +
+      "<td>" + esc(fmtFechaCorta(r.fecha)) + "</td>" +
+      "<td>" + esc(r.iglesia || "-") + "</td>" +
+      "<td>" + (r.cantidad || "-") + "</td>" +
+      "<td>" + money(r.importe) + "<span class='rec-letras'>SON " + esc(r.importe_letras || "SIN LETRAS") + "</span></td>" +
+      "<td>" + esc(r.medio_pago || "-") + "</td>" +
+      "<td>" + perTxt + "</td>" +
+      "<td>" + esc(r.origen || (historico ? "MANUAL" : "CAJA")) + "</td>" +
+      "<td><div class='rec-actions'>" + acciones + "</div></td>" +
+      "</tr>";
+  });
+  h += "</tbody></table></div></div>";
+  el.innerHTML = h;
+}
+
+function verPdfRecibo(numero) {
+  var w = null;
+  try { w = window.open("", "_blank"); } catch (e) { w = null; }
+  api("/credenciales/recibo/" + encodeURIComponent(numero)).then(function(d) {
+    var b64 = d && d.pdf_base64 ? String(d.pdf_base64) : "";
+    if (!b64) throw new Error("el servidor no devolvi\u00f3 el PDF");
+    b64 = b64.indexOf(",") >= 0 ? b64.split(",").pop() : b64;
+    var bin = atob(b64);
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([arr], { type: "application/pdf" }));
+    if (w) {
+      w.location.href = url;
+    } else {
+      var a = document.createElement("a");
+      a.href = url; a.target = "_blank"; a.rel = "noopener";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+    setTimeout(function() { try { URL.revokeObjectURL(url); } catch (e) {} }, 60000);
+  }).catch(function(e) {
+    if (w) { try { w.close(); } catch (x) {} }
+    toast("No se pudo abrir el PDF: " + (e && e.message), false);
+  });
+}
+
+function asignarRecibo(numero, idPeriodo) {
+  var sel = $("recMedio_" + numero);
+  var medio = sel ? sel.value : "EFECTIVO";
+  if (!idPeriodo) { toast("Seleccion\u00e1 un per\u00edodo ABIERTO para asignar el recibo", false); return; }
+  api("/caja/recibo/" + encodeURIComponent(numero) + "/asignar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id_periodo: num(idPeriodo), medio_pago: medio })
+  }).then(function() {
+    toast("Recibo N\u00b0 " + numero + " asignado al per\u00edodo", true);
+    loadRecibos();
+  }).catch(function(e) {
+    toast("No se pudo asignar el recibo: " + (e && e.message), false);
+  });
+}
 </script>
 </body>
 </html>

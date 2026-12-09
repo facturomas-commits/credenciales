@@ -32,6 +32,10 @@ app.use(function securityHeaders(req, res, next) {
   next();
 });
 
+// favicon: el navegador lo pide en todas las paginas; se responde 204 para no
+// generar un 404 (ni ruido en logs) en el shell ni en el proxy al backend.
+app.get('/favicon.ico', (req, res) => res.status(204).end());
+
 // Limite de tamano para el body de las rutas propias (no afecta al proxy).
 app.use(['/admin', '/admin/credenciales'], express.json({ limit: PAGE_BODY_LIMIT }));
 
@@ -46,6 +50,10 @@ app.get(['/admin/credenciales', '/admin/credenciales/'], (req, res) =>
 // Caja v1: pagina propia sin modales (se sirve antes del proxy).
 app.get(['/admin/caja', '/admin/caja/'], (req, res) =>
   res.sendFile(path.join(PUBLIC_DIR, 'caja.html')));
+// Unificacion v1: /recibos (y /admin/recibos) abren el shell unico en la
+// seccion Recibos; admin.html detecta la ruta y navega ahi tras el login.
+app.get(['/recibos', '/recibos/', '/admin/recibos', '/admin/recibos/'], (req, res) =>
+  res.sendFile(path.join(PUBLIC_DIR, 'admin.html')));
 
 // (b) Errores del proxy: 502/504 con mensaje generico (sin IP/puerto interno)
 // y registro en consola + logs/proxy-errors.log (fecha, metodo, path, error).

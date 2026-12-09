@@ -116,7 +116,26 @@ tr.fila-link{cursor:pointer}
 .stat .v{font-size:15px}
 .stat .l{font-size:9px}
 }
+/* ============ Embed mode (shell unificado) ============
+   Con ?embed=1 la sesion y el header los aporta el shell admin.html:
+   no se muestra ni el login ni el header propio de Caja. */
+html.embed .login-page{display:none!important}
+html.embed .topbar{display:none!important}
+html.embed .wrap{padding:14px 16px;max-width:100%}
+html.embed .stats{margin-top:0}
+html.embed #embedEstado{display:block}
 </style>
+<script>
+/* Modo embebido (?embed=1): la pagina se carga dentro del shell admin.html.
+   Se marca el documento antes de pintar para evitar el flash del login. */
+(function(){
+  try{
+    var embed=new URLSearchParams(location.search).get("embed")==="1";
+    window.__TEADEM_EMBED__=embed;
+    if(embed)document.documentElement.classList.add("embed");
+  }catch(e){window.__TEADEM_EMBED__=false;}
+})();
+</script>
 </head>
 <body>
 
@@ -128,6 +147,11 @@ tr.fila-link{cursor:pointer}
     <button type="submit" id="loginBtn">Ingresar</button>
     <div class="msg err" id="loginMsg"></div>
   </form>
+</div>
+
+<!-- En embed la sesion la aporta el shell: estado mientras se espera el token -->
+<div class="wrap" id="embedEstado" style="display:none">
+  <div class="card center"><div class="hint" id="embedEstadoTxt">Conectando con el panel principal&hellip;</div></div>
 </div>
 
 <div class="app" id="app">
@@ -159,6 +183,7 @@ tr.fila-link{cursor:pointer}
       <button type="button" class="tab-btn active" data-tab="resumen" onclick="irTab('resumen')"><i class="bi bi-speedometer2"></i>Resumen</button>
       <button type="button" class="tab-btn" data-tab="cobrar" onclick="irTab('cobrar')"><i class="bi bi-cart-check"></i>Cobrar</button>
       <button type="button" class="tab-btn" data-tab="movimientos" onclick="irTab('movimientos')"><i class="bi bi-arrow-left-right"></i>Movimientos</button>
+      <button type="button" class="tab-btn" data-tab="recibos" onclick="irTab('recibos')"><i class="bi bi-receipt"></i>Recibos</button>
       <button type="button" class="tab-btn" data-tab="extracciones" onclick="irTab('extracciones')"><i class="bi bi-arrow-down-circle"></i>Extracciones</button>
       <button type="button" class="tab-btn" data-tab="rendiciones" onclick="irTab('rendiciones')"><i class="bi bi-send"></i>Rendiciones</button>
       <button type="button" class="tab-btn" data-tab="devoluciones" onclick="irTab('devoluciones')"><i class="bi bi-arrow-counterclockwise"></i>Devoluciones</button>
@@ -274,6 +299,21 @@ tr.fila-link{cursor:pointer}
         <div id="movTotales"></div>
       </div>
       <div class="table-wrap" id="movListaWrap"><div class="empty">Cargando movimientos...</div></div>
+    </section>
+
+    <!-- ==================== RECIBOS DEL PERIODO ==================== -->
+    <section class="tabpage" id="tab-recibos">
+      <div class="card">
+        <h3><i class="bi bi-receipt"></i> Recibos del per&iacute;odo</h3>
+        <div class="hint" id="recInfo">Seleccion&aacute; un per&iacute;odo para ver sus recibos.</div>
+        <div class="row mt">
+          <button type="button" class="btn btn-o btn-sm" onclick="cargarRecibos()"><i class="bi bi-arrow-clockwise"></i> Actualizar</button>
+          <span class="hint">Total del per&iacute;odo y acceso al PDF de cada recibo.</span>
+        </div>
+        <div class="totales" id="recTotales"></div>
+        <div class="table-wrap mt" id="recListaWrap"><div class="empty">Cargando recibos...</div></div>
+        <div class="msg" id="recMsg"></div>
+      </div>
     </section>
 
     <!-- ==================== EXTRACCIONES / AJUSTES ==================== -->
@@ -440,6 +480,8 @@ function numeroALetras(importe) {
 <script>
 var A = window.location.origin;
 var TOKEN = "", NIVEL = 0;
+var EMBED = (window.__TEADEM_EMBED__ === true);
+var embedTokenAplicado = "";
 var CAJAS = [], CAJA_ID = 0, PERIODOS = [], PERIODO_ID = 0, PERIODO_ROW = null, DETALLE = null;
 var COBRABLES = [], MOVS = null, MOV_TOTALES = null, RENDICIONES = [], ARQUEOS = [], ARANCELES = [], ORIGENES = [];
 var CERRANDO = false, COBRANDO = false, CIERRE_INIT = false;
@@ -604,6 +646,13 @@ function doLogout(expirada) {
   CAJAS = []; CAJA_ID = 0; PERIODOS = []; PERIODO_ID = 0; PERIODO_ROW = null; DETALLE = null;
   COBRABLES = []; MOVS = null; MOV_TOTALES = null; RENDICIONES = []; ARQUEOS = []; ARANCELES = []; ORIGENES = [];
   q("app").style.display = "none";
+  if (EMBED) {
+    embedEstado("Sesi\u00f3n cerrada. Ingres\u00e1 desde el panel principal.");
+    if (window.parent && window.parent !== window) {
+      try { window.parent.postMessage({ type: "teadem:expired" }, location.origin); } catch (e) {}
+    }
+    return;
+  }
   q("loginPage").style.display = "flex";
   q("loginPass").value = "";
   mostrarMsg("loginMsg", "err", expirada ? "Sesi\u00f3n expirada. Ingres\u00e1 de nuevo." : "");
@@ -674,6 +723,8 @@ function seleccionarPeriodo(id, row) {
   return cargarDetalle().then(function () {
     var t = tabActiva();
     cargarTab(t);
+    if (EMBED) publicarEstadoCaja();
+    return null;
   });
 }
 function cargarDetalle() {
@@ -720,7 +771,9 @@ function onCambiarCaja() {
   CAJA_ID = num(q("cajaSel").value);
   PERIODO_ID = 0; PERIODO_ROW = null; DETALLE = null;
   if (history.replaceState) history.replaceState(null, "", location.pathname);
-  cargarPeriodos(0).catch(function (e) { mostrarMsg("avisoGlobal", "err", "No se pudo cambiar de caja: " + e.message); });
+  cargarPeriodos(0).then(function () {
+    if (EMBED) publicarEstadoCaja();
+  }).catch(function (e) { mostrarMsg("avisoGlobal", "err", "No se pudo cambiar de caja: " + e.message); });
 }
 function onCambiarPeriodo() {
   var id = num(q("periodoSel").value);
@@ -845,8 +898,9 @@ function renderResumen() {
 
   if (!abierto) {
     if (!q("apPeriodo").value) {
-      var lst = periodosDeCaja(CAJA_ID);
-      q("apPeriodo").value = lst.length ? mesSiguiente(lst[0].periodo) : mesActual();
+      // El formulario de apertura propone el MES ACTUAL (YYYY-MM); antes
+      // proponia el mes siguiente al ultimo periodo registrado.
+      q("apPeriodo").value = mesActual();
     }
   }
   if (esAbierto) {
@@ -984,6 +1038,7 @@ function cargarTab(tab) {
   if (tab === "resumen") { renderResumen(); return; }
   if (tab === "cobrar") { renderArancelHint(); return; }
   if (tab === "movimientos") { cargarMovimientos(); return; }
+  if (tab === "recibos") { cargarRecibos(); return; }
   if (tab === "extracciones") { return; }
   if (tab === "rendiciones") { cargarRendiciones(); return; }
   if (tab === "devoluciones") { cargarOrigenes(); return; }
@@ -1592,6 +1647,120 @@ document.addEventListener("keydown", function (ev) {
     for (var i = 0; i < abiertos.length; i++) abiertos[i].style.display = "none";
   }
 });
+
+/* ================= recibos del periodo ================= */
+function cargarRecibos() {
+  var wrap = q("recListaWrap");
+  if (!wrap) return;
+  mostrarMsg("recMsg", "info", "");
+  if (!PERIODO_ID) {
+    q("recInfo").textContent = "Sin per\u00edodo seleccionado.";
+    q("recTotales").innerHTML = "";
+    wrap.innerHTML = "<div class='empty'>Sin per\u00edodo seleccionado.</div>";
+    return;
+  }
+  wrap.innerHTML = "<div class='empty'>Cargando recibos...</div>";
+  api("/caja/recibos?periodo_id=" + PERIODO_ID).then(function (res) {
+    var list = Array.isArray(res) ? res : (res && Array.isArray(res.recibos) ? res.recibos : []);
+    var tot = (res && res.totales) || {};
+    var cant = tot.cantidad !== undefined ? num(tot.cantidad) : list.length;
+    var imp = tot.importe !== undefined ? num(tot.importe) : list.reduce(function (a, r) { return a + num(r.importe); }, 0);
+    var per = perData() || {};
+    q("recInfo").textContent = "Per\u00edodo " + esc(per.periodo || "") + " \u00b7 " + cant + " recibo(s)";
+    q("recTotales").innerHTML = "<span class='chip'>Recibos <b>" + cant + "</b></span><span class='chip'>Total <b>" + formatearImporte(imp) + "</b></span>";
+    if (!list.length) { wrap.innerHTML = "<div class='empty'>El per\u00edodo no tiene recibos registrados.</div>"; return; }
+    var h = "<table><thead><tr><th>N\u00b0</th><th>Fecha</th><th>Iglesia / Concepto</th><th>Cant.</th><th>Importe</th><th>Medio</th><th>Estado</th><th></th></tr></thead><tbody>";
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i], nro = num(r.numero), impR = num(r.importe);
+      h += "<tr><td class='num'>" + (r.numero !== undefined && r.numero !== null ? esc(r.numero) : "\u2014") + "</td>" +
+        "<td class='num'>" + esc(fecha(r.fecha)) + "</td>" +
+        "<td>" + esc(r.iglesia || r.concepto || "\u2014") + "</td>" +
+        "<td class='num'>" + (r.cantidad !== undefined && r.cantidad !== null ? esc(r.cantidad) : "\u2014") + "</td>" +
+        "<td class='num'>" + formatearImporte(impR) + "<div class='hint'>SON " + esc(r.importe_letras || numeroALetras(impR)) + "</div></td>" +
+        "<td>" + esc(r.medio_pago || "\u2014") + "</td>" +
+        "<td>" + (String(r.estado || "ACTIVO") === "ANULADO" ? "<span class='badge bg-r'>ANULADO</span>" : "<span class='badge bg-g'>" + esc(r.estado || "ACTIVO") + "</span>") + "</td>" +
+        "<td><button type='button' class='btn btn-o btn-sm' onclick='verPdfRecibo(" + nro + ")'><i class='bi bi-file-earmark-pdf'></i> PDF</button></td></tr>";
+    }
+    wrap.innerHTML = h + "</tbody></table>";
+  }).catch(function (e) {
+    wrap.innerHTML = "<div class='empty'>No se pudieron cargar los recibos: " + esc(e.message) + "</div>";
+  });
+}
+function verPdfRecibo(numero) {
+  mostrarMsg("recMsg", "info", "Generando PDF...");
+  api("/credenciales/recibo/" + encodeURIComponent(numero)).then(function (d) {
+    mostrarMsg("recMsg", "info", "");
+    if (!d || !d.pdf_base64) { mostrarMsg("recMsg", "err", "El servidor no devolvi\u00f3 el PDF del recibo."); return; }
+    abrirPdfNuevaPestana(d.pdf_base64);
+  }).catch(function (e) { mostrarMsg("recMsg", "err", "No se pudo abrir el PDF: " + e.message); });
+}
+
+/* ============ Embed mode: la sesion y el contexto vienen del shell ============ */
+var embedCtxPend = null;
+function embedEstado(txt) {
+  var es = q("embedEstado"), tx = q("embedEstadoTxt");
+  if (tx) tx.textContent = txt;
+  if (es) es.style.display = "block";
+}
+function embedOcultarEstado() { var es = q("embedEstado"); if (es) es.style.display = "none"; }
+function aplicarSesionEmbed(token, nivel) {
+  token = String(token || "");
+  if (!token) return;
+  var nuevo = token !== embedTokenAplicado;
+  embedTokenAplicado = token;
+  TOKEN = token; NIVEL = num(nivel);
+  q("loginPage").style.display = "none";
+  embedOcultarEstado();
+  q("app").style.display = "block";
+  if (!nuevo) return;
+  iniciarCaja().then(function () {
+    publicarEstadoCaja();
+    if (embedCtxPend) {
+      var p = embedCtxPend; embedCtxPend = null;
+      aplicarContextoEmbed(p.caja_id, p.periodo_id);
+    }
+  });
+}
+function publicarEstadoCaja() {
+  if (!EMBED || !(window.parent && window.parent !== window)) return;
+  try { window.parent.postMessage({ type: "teadem:caja-state", caja_id: CAJA_ID, periodo_id: PERIODO_ID }, location.origin); } catch (e) {}
+}
+function aplicarContextoEmbed(idCaja, idPeriodo) {
+  if (!CAJAS.length) { embedCtxPend = { caja_id: idCaja, periodo_id: idPeriodo }; return; }
+  var ic = num(idCaja), ip = num(idPeriodo);
+  if (ic && CAJAS.some(function (c) { return num(c.id_caja) === ic; }) && ic !== CAJA_ID) {
+    CAJA_ID = ic; renderCajas();
+  }
+  var row = ip ? PERIODOS.filter(function (x) { return num(x.id_periodo) === ip; })[0] : null;
+  if (row) { seleccionarPeriodo(num(row.id_periodo), row).then(publicarEstadoCaja); return; }
+  cargarPeriodos(0).then(publicarEstadoCaja);
+}
+function embedIniciar() {
+  q("loginPage").style.display = "none";
+  q("app").style.display = "none";
+  embedEstado("Conectando con el panel principal\u2026");
+  if (window.parent && window.parent !== window) {
+    try { window.parent.postMessage({ type: "teadem:ready" }, location.origin); } catch (e) {}
+  }
+}
+window.addEventListener("message", function (ev) {
+  if (ev.origin !== location.origin) return;
+  if (window.parent && window.parent !== window && ev.source !== window.parent) return;
+  var d = ev.data;
+  if (!d || typeof d !== "object") return;
+  if (d.type === "teadem:token") aplicarSesionEmbed(d.token, d.nivel);
+  else if (d.type === "teadem:logout") {
+    embedTokenAplicado = ""; TOKEN = ""; NIVEL = 0;
+    q("app").style.display = "none";
+    embedEstado("Sesi\u00f3n cerrada. Ingres\u00e1 desde el panel principal.");
+  } else if (d.type === "teadem:caja-contexto") {
+    aplicarContextoEmbed(d.caja_id, d.periodo_id);
+  }
+});
+if (EMBED) {
+  embedIniciar();
+  setTimeout(function () { if (!TOKEN) embedIniciar(); }, 1200);
+}
 </script>
 </body>
 </html>

@@ -43,11 +43,34 @@ body{background:var(--canvas);font-family:Inter,system-ui,-apple-system,"Segoe U
 @media(max-width:767px){.container.py-4{padding:16px!important}.card{padding:16px!important}#listaBuscar{max-width:100%;width:100%}#listaCard .d-flex.flex-wrap>*{max-width:100%}}
 @media print{body *{visibility:hidden!important}#printTray,#printTray *{visibility:visible!important}#printTray{display:block!important;position:absolute;left:0;top:0;width:120mm;height:240mm}}
 </style>
+<!-- Unificacion v1: tema oscuro solo cuando la pagina va embebida en el shell. -->
+<link rel="stylesheet" href="/assets/embed-dark.css">
+<script>
+/* Modo embebido (?embed=1): se marca el documento y se prepara el tema oscuro.
+   La sesion la provee el shell (admin.html) por postMessage: sin login propio. */
+(function(){
+  try{
+    var embed=new URLSearchParams(location.search).get("embed")==="1";
+    window.__TEADEM_EMBED__=embed;
+    if(embed){
+      document.documentElement.classList.add("embed-dark");
+      document.documentElement.setAttribute("data-bs-theme","dark");
+    }
+  }catch(e){window.__TEADEM_EMBED__=false;}
+})();
+</script>
 </head>
 <body>
 <div class="header d-flex justify-content-between align-items-center">
   <h5 class="m-0"><i class="bi bi-card-heading"></i> Credenciales TEADEM</h5>
   <button class="btn btn-outline-light btn-sm" onclick="logout()"><i class="bi bi-box-arrow-right"></i> Salir</button>
+</div>
+
+<!-- En embed no hay login propio: se espera el token del shell por postMessage -->
+<div class="container py-4" id="embedEstado" style="display:none">
+  <div class="card p-4 mx-auto" style="max-width:420px">
+    <div class="small text-muted" id="embedEstadoTxt">Conectando con el panel principal&hellip;</div>
+  </div>
 </div>
 
 <div class="container py-4">
@@ -257,7 +280,11 @@ body{background:var(--canvas);font-family:Inter,system-ui,-apple-system,"Segoe U
         <div class="mb-2"><label class="form-label small mb-0">Recibimos de (iglesia)</label><input class="form-control form-control-sm" id="r_iglesia"></div>
         <div class="mb-2"><label class="form-label small mb-0">Cantidad de credenciales</label><input type="number" class="form-control form-control-sm" id="r_cantidad" min="1"></div>
         <div class="mb-2"><label class="form-label small mb-0">Importe ($)</label><input class="form-control form-control-sm" id="r_importe"></div>
+        <div class="mb-2"><label class="form-label small mb-0">Medio de pago</label>
+          <select class="form-select form-select-sm" id="r_medio"><option value="EFECTIVO">EFECTIVO</option><option value="TRANSFERENCIA">TRANSFERENCIA</option><option value="TARJETA">TARJETA</option><option value="OTRO">OTRO</option></select>
+        </div>
         <div class="mb-2"><label class="form-label small mb-0">Fecha</label><input type="date" class="form-control form-control-sm" id="r_fecha"></div>
+        <div id="r_resultado"></div>
       </div>
       <div class="modal-footer py-1">
         <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
@@ -395,6 +422,9 @@ function numeroALetras(importe) {
 </script>
 <script>
 var TOKEN="",API=origin,cur=null,modoConsulta=false,previewImgSrc="",previewDni="";
+var NIVEL=0;
+var EMBED=(window.__TEADEM_EMBED__===true);
+var embedTokenAplicado="";
 function q(s){return document.getElementById(s)}
 function api(p,o){
   o=o||{};o.headers=o.headers||{};
@@ -414,10 +444,24 @@ function login(){
   var e=q("email").value.trim(),p=q("pass").value.trim();
   fetch(API+"/usuarios/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:e,password:p})})
   .then(function(r){return r.json()})
-  .then(function(d){if(d.token){TOKEN=d.token;modoConsulta=d.nivel_maximo>=10;q("loginBox").style.display="none";q("mainBox").style.display="block";cargarProvincias();if(!modoConsulta)cargarLista();if(modoConsulta)q("listaCard").style.display="none";}else{q("loginErr").textContent=d.error||"Error";}})
+  .then(function(d){if(d.token){TOKEN=d.token;NIVEL=parseInt(d.nivel_maximo,10)||0;modoConsulta=NIVEL>=10;q("loginBox").style.display="none";q("mainBox").style.display="block";cargarProvincias();if(!modoConsulta)cargarLista();if(modoConsulta)q("listaCard").style.display="none";}else{q("loginErr").textContent=d.error||"Error";}})
   .catch(function(e){q("loginErr").textContent=e.message;});
 }
-function logout(){TOKEN="";cur=null;q("loginBox").style.display="block";q("mainBox").style.display="none";}
+function logout(){
+  TOKEN="";NIVEL=0;cur=null;embedTokenAplicado="";
+  q("mainBox").style.display="none";
+  if(EMBED){
+    // En embed no se muestra el login propio: se avisa que hay que ingresar
+    // desde el panel principal (el shell).
+    var es=q("embedEstado"),tx=q("embedEstadoTxt");
+    if(tx)tx.textContent="Sesión cerrada. Ingresá desde el panel principal.";
+    if(es)es.style.display="block";
+    if(window.parent&&window.parent!==window){try{window.parent.postMessage({type:"teadem:expired"},location.origin);}catch(e){}}
+    return;
+  }
+  q("loginBox").style.display="block";
+  if(q("embedEstado"))q("embedEstado").style.display="none";
+}
 
 function cargarProvincias(){
   api("/provincias").then(function(list){
@@ -1201,6 +1245,8 @@ function reimprimirRecibo(numero){
 
 function abrirRecibo(){
   q("r_iglesia").value="";q("r_cantidad").value="";q("r_importe").value="";
+  if(q("r_medio"))q("r_medio").value="EFECTIVO";
+  if(q("r_resultado"))q("r_resultado").innerHTML="";
   var d=new Date();q("r_fecha").value=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
   new bootstrap.Modal(q("reciboModal")).show();
 }
@@ -1209,13 +1255,27 @@ function generarRecibo(){
   var cantidad=q("r_cantidad").value.trim();
   var importe=q("r_importe").value.trim();
   var fecha=q("r_fecha").value;
+  var medio=q("r_medio")?q("r_medio").value:"EFECTIVO";
   if(!iglesia){alert("Ingrese el nombre de la iglesia");return;}
   if(!cantidad){alert("Ingrese la cantidad");return;}
   if(!importe){alert("Ingrese el importe");return;}
-  api("/credenciales/recibo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({iglesia:iglesia,cantidad:cantidad,importe:importe,fecha:fecha})})
+  if(q("r_resultado"))q("r_resultado").innerHTML="";
+  api("/credenciales/recibo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({iglesia:iglesia,cantidad:cantidad,importe:importe,fecha:fecha,medio_pago:medio})})
   .then(function(d){
     if(d.error){alert(d.error);return;}
-    var b64=d.pdf_base64.split(",")[1]||d.pdf_base64;
+    // Aviso de caja: si el backend asento el recibo en un periodo ABIERTO lo
+    // informa; si no habia caja abierta devuelve aviso y el recibo se emite igual.
+    var res=q("r_resultado");
+    if(res){
+      var aviso=d.aviso?"<div class='text-warning'>"+esc(d.aviso)+"</div>":"";
+      var asentado=(!d.aviso&&(d.id_periodo||d.periodo||d.medio_pago))
+        ? "<div class='text-success'>Asentado en caja"+(d.periodo?" · período "+esc(d.periodo):"")+" · medio "+esc(d.medio_pago||medio)+"</div>"
+        : "";
+      res.innerHTML="<div class='alert alert-success py-2 px-3 mb-0 small'><div class='fw-semibold'>Recibo N&deg; "+(parseInt(d.numero,10)||0)+"</div>"+
+        (d.importe_letras?"<div>SON "+esc(d.importe_letras)+"</div>":"")+asentado+aviso+"</div>";
+    }
+    var b64=String(d.pdf_base64||"").split(",").pop();
+    if(!b64)return;
     var bin=atob(b64);var arr=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
     var blob=new Blob([arr],{type:"application/pdf"});
@@ -1223,7 +1283,6 @@ function generarRecibo(){
     a.href=URL.createObjectURL(blob);
     a.download="recibo_"+(d.numero||"")+".pdf";
     a.click();
-    bootstrap.Modal.getInstance(q("reciboModal")).hide();
   })
   .catch(function(e){alert(e.message);});
 }
@@ -1628,6 +1687,50 @@ function toast(m){alert(m);}
 
 llenarCombos();
 (function(){var d=new Date();var hoy=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);q("fechaDesde").value=hoy;q("fechaHasta").value=hoy;})();
+
+// ---------- Unificacion v1: sesion unica provista por el shell (embed=1) ----------
+function embedMostrarEstado(txt){
+  var es=q("embedEstado"),tx=q("embedEstadoTxt");
+  if(tx)tx.textContent=txt;
+  if(es)es.style.display="block";
+}
+function aplicarSesionEmbed(token,nivel){
+  token=String(token||"");if(!token)return;
+  if(token===embedTokenAplicado)return;
+  embedTokenAplicado=token;
+  TOKEN=token;NIVEL=parseInt(nivel,10)||0;modoConsulta=NIVEL>=10;
+  q("loginBox").style.display="none";
+  if(q("embedEstado"))q("embedEstado").style.display="none";
+  q("mainBox").style.display="block";
+  q("listaCard").style.display=modoConsulta?"none":"";
+  try{cargarProvincias();}catch(e){}
+  if(!modoConsulta){try{cargarLista();}catch(e){}}
+  else if(q("listaInfo"))q("listaInfo").textContent="";
+}
+function embedListo(){
+  var hd=document.querySelector(".header");if(hd)hd.style.display="none";
+  q("loginBox").style.display="none";
+  q("mainBox").style.display="none";
+  embedMostrarEstado("Conectando con el panel principal\u2026");
+  if(window.parent&&window.parent!==window){try{window.parent.postMessage({type:"teadem:ready"},location.origin);}catch(e){}}
+}
+window.addEventListener("message",function(ev){
+  if(ev.origin!==location.origin)return;
+  if(window.parent&&window.parent!==window&&ev.source!==window.parent)return;
+  var d=ev.data;
+  if(!d||typeof d!=="object")return;
+  if(d.type==="teadem:token"){aplicarSesionEmbed(d.token,d.nivel);}
+  else if(d.type==="teadem:logout"){
+    embedTokenAplicado="";TOKEN="";NIVEL=0;cur=null;
+    q("mainBox").style.display="none";
+    embedMostrarEstado("Sesi\u00f3n cerrada. Ingres\u00e1 desde el panel principal.");
+  }
+});
+if(EMBED){
+  embedListo();
+  // Si el shell tarda en responder al handshake, se reintenta una vez.
+  setTimeout(function(){if(!TOKEN)embedListo();},1200);
+}
 </script>
 </body>
 </html>

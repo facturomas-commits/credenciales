@@ -1,0 +1,111 @@
+/* ============================================================================
+   TEADEM - Unificacion v1: tema oscuro para modulos embebidos (embed=1).
+   Se aplica SOLO cuando <html> tiene la clase "embed-dark" (cred/caja embed).
+   Objetivo: integrar la pagina de Credenciales (Bootstrap claro) al shell
+   oscuro sin tocar el layout ni el tema claro cuando NO esta embebida.
+   ========================================================================== */
+html.embed-dark{
+  color-scheme:dark;
+  --ink:#f4f4f5;--muted:#a1a1aa;--line:#27272a;--brand:#6366f1;
+  --surface:#121215;--canvas:#09090b;
+}
+html.embed-dark body{background:#09090b!important;color:#f4f4f5!important}
+
+/* El shell ya aporta barra de navegacion y sesion: sin header propio. */
+html.embed-dark .header{display:none!important}
+html.embed-dark #loginBox{display:none!important}
+html.embed-dark .container.py-4{max-width:100%!important;padding:12px 16px!important}
+
+/* Tarjetas y contenedores */
+html.embed-dark .card{background:#121215!important;border:1px solid #27272a!important;
+  box-shadow:none!important;color:#f4f4f5;border-radius:10px}
+html.embed-dark .card h6,html.embed-dark .card h5,html.embed-dark h1,html.embed-dark h2,
+html.embed-dark h3,html.embed-dark h4,html.embed-dark h5,html.embed-dark h6,
+html.embed-dark .fw-semibold,html.embed-dark .fw-bold{color:#f4f4f5}
+html.embed-dark .text-muted{color:#a1a1aa!important}
+html.embed-dark .text-body{color:#f4f4f5!important}
+html.embed-dark small,html.embed-dark .small{color:#a1a1aa}
+html.embed-dark .border,html.embed-dark .border-top,html.embed-dark .border-bottom,
+html.embed-dark .border-start,html.embed-dark .border-end{border-color:#27272a!important}
+html.embed-dark .bg-white,html.embed-dark .bg-light{background:#121215!important;color:#f4f4f5!important}
+html.embed-dark .vr{background-color:#3f3f46!important}
+html.embed-dark hr{border-color:#27272a;opacity:1}
+html.embed-dark a{color:#a5b4fc}
+html.embed-dark a:hover{color:#c7d2fe}
+
+/* Formularios */
+html.embed-dark .form-label,html.embed-dark label{color:#a1a1aa}
+html.embed-dark .form-control,html.embed-dark .form-select,
+html.embed-dark .form-control:disabled,html.embed-dark .form-select:disabled{
+  background:#1a1a1f!important;border-color:#27272a!important;color:#f4f4f5!important}
+html.embed-dark .form-control::placeholder{color:#71717a!important}
+html.embed-dark .form-select option{background:#1a1a1f;color:#f4f4f5}
+html.embed-dark .form-control:focus,html.embed-dark .form-select:focus{
+  border-color:#6366f1!important;box-shadow:0 0 0 .2rem rgba(99,102,241,.25)!important}
+html.embed-dark .input-group-text{background:#1a1a1f!important;border-color:#27272a!important;color:#a1a1aa!important}
+html.embed-dark .form-check-input{background-color:#1a1a1f;border-color:#52525b}
+html.embed-dark .form-check-input:checked{background-color:#4f46e5;border-color:#4f46e5}
+
+/* Tablas */
+html.embed-dark .table{--bs-table-bg:transparent;--bs-table-color:#f4f4f5;
+  --bs-table-border-color:#27272a;--bs-table-hover-bg:#1a1a1f;--bs-table-hover-color:#f4f4f5;
+  color:#f4f4f5;margin-bottom:0}
+html.embed-dark .table>:not(caption)>*>*{background:transparent!important;
+  border-bottom-color:#27272a!important;color:#f4f4f5!important;box-shadow:none}
+html.embed-dark .table thead th{background:#1a1a1f!important;color:#a1a1aa!important}
+html.embed-dark .table tbody tr:hover>*{background:#1a1a1f!important}
+html.embed-dark .table-responsive{border-color:#27272a}
+
+/* Botones */
+html.embed-dark .btn{--bs-btn-focus-shadow-rgb:99,102,241}
+html.embed-dark .btn-primary{--bs-btn-bg:#4f46e5;--bs-btn-border-color:#4f46e5;
+  --bs-btn-hover-bg:#6366f1;--bs-btn-hover-border-color:#6366f1;
+  --bs-btn-active-bg:#4338ca;--bs-btn-active-border-color:#4338ca;--bs-btn-color:#fff}
+html.embed-dark .btn-success{--bs-btn-bg:#059669;--bs-btn-border-color:#059669;
+  --bs-btn-hover-bg:#10b981;--bs-btn-hover-border-color:#10b981;--bs-btn-color:#fff}
+html.embed-dark .btn-dark{--bs-btn-bg:#27272a;--bs-btn-border-color:#3f3f46;
+  --bs-btn-hover-bg:#3f3f46;--bs-btn-hover-border-color:#52525b;--bs-btn-color:#f4f4f5}
+html.embed-dark .btn-outline-primary{--bs-btn-color:#a5b4fc;--bs-btn-border-color:#4f46e5;
+  --bs-btn-hover-bg:#4f46e5;--bs-btn-hover-border-color:#4f46e5;--bs-btn-hover-color:#fff;
+  --bs-btn-active-bg:#4338ca;--bs-btn-active-color:#fff}
+html.embed-dark .btn-outline-secondary{--bs-btn-color:#e4e4e7;--bs-btn-border-color:#3f3f46;
+  --bs-btn-hover-bg:#27272a;--bs-btn-hover-border-color:#52525b;--bs-btn-hover-color:#fff;
+  --bs-btn-active-bg:#3f3f46;--bs-btn-active-color:#fff}
+html.embed-dark .btn-outline-danger{--bs-btn-color:#f87171;--bs-btn-border-color:#7f1d1d;
+  --bs-btn-hover-bg:#991b1b;--bs-btn-hover-border-color:#991b1b;--bs-btn-hover-color:#fff}
+html.embed-dark .btn-outline-light{--bs-btn-color:#e4e4e7;--bs-btn-border-color:#3f3f46}
+html.embed-dark .btn-link{--bs-btn-color:#a5b4fc;--bs-btn-hover-color:#c7d2fe}
+
+/* Estados / alertas / badges */
+html.embed-dark .alert-success{background:rgba(16,185,129,.12)!important;
+  border-color:rgba(16,185,129,.35)!important;color:#6ee7b7!important}
+html.embed-dark .alert-warning{background:rgba(245,158,11,.12)!important;
+  border-color:rgba(245,158,11,.35)!important;color:#fcd34d!important}
+html.embed-dark .alert-danger{background:rgba(239,68,68,.12)!important;
+  border-color:rgba(239,68,68,.35)!important;color:#fca5a5!important}
+html.embed-dark .alert-info{background:rgba(59,130,246,.12)!important;
+  border-color:rgba(59,130,246,.35)!important;color:#93c5fd!important}
+html.embed-dark .text-danger{color:#f87171!important}
+html.embed-dark .text-success{color:#34d399!important}
+html.embed-dark .text-warning{color:#fbbf24!important}
+html.embed-dark .text-primary{color:#a5b4fc!important}
+html.embed-dark .badge-status{background:#27272a!important;color:#e4e4e7!important}
+
+/* Modales (Credenciales conserva sus modales en embed) */
+html.embed-dark .modal-content{background:#121215!important;border:1px solid #27272a!important;color:#f4f4f5}
+html.embed-dark .modal-header,html.embed-dark .modal-footer{border-color:#27272a!important}
+html.embed-dark .modal-title{color:#f4f4f5}
+html.embed-dark .btn-close{filter:invert(1) grayscale(100%) brightness(180%)}
+html.embed-dark .modal-backdrop{background:#000;opacity:.65}
+
+/* Componentes propios de Credenciales */
+html.embed-dark .photo{border-color:#27272a!important}
+html.embed-dark .cred-thumb{background:#1a1a1f!important;border-color:#27272a!important;color:#71717a}
+html.embed-dark #listaData tbody tr:hover{background:#1a1a1f!important}
+html.embed-dark #listaData th{color:#a1a1aa!important}
+html.embed-dark .rounded-3{background:#18181b!important}
+html.embed-dark .border.rounded-3.bg-white{background:#121215!important}
+html.embed-dark .spinner-border{color:#a5b4fc}
+
+/* Aviso de espera de sesion (embed): la visibilidad la controla el JS */
+html.embed-dark #embedEstado .card{text-align:center}
