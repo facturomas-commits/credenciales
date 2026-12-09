@@ -145,9 +145,10 @@ test('admin.html: el parametro es incluir_inactivos=1 y el formulario sigue pidi
   const block=between(admin,'/* LISTAS_INACTIVOS_BEGIN */','/* LISTAS_INACTIVOS_END */');
   assert.ok(block.includes('?incluir_inactivos=1'),'parametro correcto');
   assert.ok(block.includes('"/" + type'),'la URL se arma desde el tipo de listado');
-  // Los selects de formularios usan loadSelect("/filiales") sin el parametro.
-  assert.ok(admin.includes('loadSelect("f_id_filial", "/filiales", "id_filial", "nombre", 0)'),'select de Filial solo activos');
-  assert.ok(!/loadSelect\([^)]*incluir_inactivos/.test(admin),'ningun select pide inactivos');
+  // Ficha v1: el select de Filial se llena con /filiales activas desde la ficha.
+  assert.ok(admin.includes('api("/filiales")'),'ficha: Filial se carga de /filiales');
+  assert.ok(admin.includes('api("/ministerios?incluir_inactivos=1")'),'ficha: Ministerio de /ministerios (todas)');
+  assert.ok(!/loadSelect\([^)]*incluir_inactivos/.test(admin),'ningun select de formulario pide inactivos');
 });
 
 test('admin.html: helpers de inactivos (URL y badge) funcionan aislados',()=>{
@@ -190,14 +191,16 @@ test('admin.html: Personas muestra Filial y Ministerio si el endpoint los trae',
   assert.match(src,/<th>Ministerio<\/th>/);
 });
 
-test('admin.html: Personas y Miembros tienen boton Editar (y Quitar en miembros)',()=>{
+test('admin.html: Personas y Miembros abren la ficha de persona (pagina completa)',()=>{
   const personas=between(admin,'function loadPersonas()','function loadMiembros()');
-  assert.ok(personas.includes('openForm('),'Personas: Editar abre el formulario de persona');
+  assert.ok(personas.includes('openFicha('),'Personas: Editar abre la ficha');
+  assert.ok(!personas.includes('openForm('),'Personas: Editar ya no usa el modal');
   assert.ok(personas.includes('bi-pencil')&&personas.includes('btnE'),'Personas: boton Editar con icono');
-  assert.ok(personas.includes('bi-pencil'),'Personas: icono de lapiz');
   assert.ok(personas.includes('btnE + " " + btnM'),'Personas: Editar junto a Miembro/Foto/Eliminar');
   const listM=between(admin,'function loadListM(type','var mType');
-  assert.ok(listM.includes('openMiembroForm('),'Miembros: Editar abre openMiembroForm(id_persona)');
+  assert.ok(listM.includes('openFicha('),'Miembros: Editar abre la ficha de la persona');
+  assert.ok(!listM.includes('openMiembroForm('),'Miembros: Editar ya no abre el modal de miembro');
+  assert.ok(listM.includes('Alta como obrero'),'Miembros: accion Alta como obrero (adenda)');
   assert.ok(listM.includes('delItem('),'Miembros: Quitar usa delItem');
   assert.ok(listM.includes('miembros'),'Miembros: Quitar apunta a miembros');
   assert.ok(listM.includes('bi-pencil')&&listM.includes('bi-person-dash'),'Miembros: iconos de editar/quitar');

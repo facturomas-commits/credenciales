@@ -136,6 +136,61 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
   .embed-bar{padding:6px 10px}
   .embed-bar .hint-embed{display:none}
 }
+
+/* ==================== Ficha de persona v1: pagina completa, sin modales ==================== */
+.ficha-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;margin-bottom:14px}
+.ficha-avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:700;color:var(--brand);flex:0 0 auto;overflow:hidden}
+.ficha-avatar img{width:100%;height:100%;object-fit:cover}
+.ficha-id{min-width:0;flex:1}
+.ficha-id h2{font-size:20px;line-height:1.2;margin-bottom:3px;overflow-wrap:anywhere}
+.ficha-id .sub{font-size:12px;color:var(--text2);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ficha-head-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ficha-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--border);margin-bottom:14px;scrollbar-width:thin}
+.ftab{background:transparent;border:0;border-bottom:2px solid transparent;color:var(--text2);padding:10px 14px;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.ftab:hover{color:var(--text)}.ftab.active{color:var(--brand);border-bottom-color:var(--brand)}
+.ftab-panel{display:none}.ftab-panel.active{display:block}
+.ficha-sec{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:14px}
+.ficha-sec h3{font-size:12px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:14px}
+.ficha-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.ficha-grid .fg{margin-bottom:0}
+.ficha-grid .fg-full{grid-column:1/-1}
+.ficha-grid textarea.fi{resize:vertical;min-height:64px}
+.ficha-acciones{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.ficha-acciones .btn:disabled{opacity:.45;cursor:not-allowed}
+.ficha-aviso{font-size:12px;color:var(--text3);margin-top:10px;display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}
+.ficha-aviso i{color:var(--amber)}
+.ficha-msg{font-size:12px;margin-top:10px;min-height:16px}
+.ficha-msg.err{color:var(--red)}.ficha-msg.ok{color:var(--green)}.ficha-msg.info{color:var(--text2)}.ficha-msg.warn{color:var(--amber)}
+.ficha-guard{position:sticky;top:calc(var(--navbar-h) + 8px);z-index:80;display:none;align-items:center;gap:12px;flex-wrap:wrap;background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--radius);padding:12px 16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.ficha-guard.open{display:flex}
+.ficha-guard .txt{font-size:13px;font-weight:700;color:var(--amber);display:flex;gap:8px;align-items:center}
+.ficha-guard .txt i{font-size:17px}
+.ficha-guard .err{font-size:12px;color:var(--red);flex-basis:100%;min-height:0}
+.ficha-guard .acc{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.ficha-empty{text-align:center;color:var(--text3);padding:26px 12px;font-size:13px}
+.ficha-empty i{font-size:26px;display:block;margin-bottom:8px}
+.ficha-tot{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ficha-tot .box{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;min-width:140px}
+.ficha-tot .box .v{font-size:19px;font-weight:700}.ficha-tot .box .l{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px}
+.ficha-obrero-panel{border:1px solid var(--brand);background:var(--brand-bg);border-radius:var(--radius);padding:14px;margin-top:12px}
+.ficha-obrero-panel .ficha-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.fila-alta-obrero td{background:var(--surface2)!important;padding:0}
+.alta-obrero-box{background:var(--brand-bg);border-top:1px solid var(--brand);padding:14px}
+.alta-obrero-box .ficha-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px}
+.ficha-tabla-wrap{overflow-x:auto}
+.ficha-acciones .btn-p:disabled,.ficha-acciones .btn-c:disabled{opacity:.5}
+@media(max-width:768px){
+  .ficha-head{padding:14px;gap:12px}
+  .ficha-avatar{width:52px;height:52px;font-size:19px}
+  .ficha-id h2{font-size:17px}
+  .ficha-tabs{margin-left:-4px;margin-right:-4px}
+  .ftab{padding:9px 11px;font-size:12px}
+  .ficha-grid{grid-template-columns:1fr}
+  .ficha-guard{top:calc(var(--navbar-h) + 4px);padding:10px 12px}
+  .ficha-guard .acc{margin-left:0;width:100%}
+  .ficha-guard .acc .btn{flex:1;justify-content:center}
+  .ficha-tot .box{min-width:110px;flex:1}
+}
 </style>
 </head>
 <body>
@@ -201,6 +256,21 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 <div class="page" id="pg-usuarios"><div class="ld" id="ld-usuarios"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-roles"><div class="ld" id="ld-roles"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 
+<!-- Ficha de persona v1: PAGINA COMPLETA (reemplaza el modal openForm('personas')).
+     Sin modales: formulario inline, pestanas y barra inline de cambios sin guardar. -->
+<div class="page" id="pg-persona" data-ficha="1">
+<div class="ficha-guard" id="fichaGuardBar" role="alert" aria-live="assertive">
+<div class="txt"><i class="bi bi-exclamation-triangle"></i> Cambios sin guardar</div>
+<div class="acc">
+<button class="btn btn-p" id="fichaGuardGuardar" onclick="fichaGuardGuardar()"><i class="bi bi-save"></i> Guardar</button>
+<button class="btn btn-o" id="fichaGuardDescartar" onclick="fichaGuardDescartar()">Descartar</button>
+<button class="btn btn-o" id="fichaGuardCancelar" onclick="fichaGuardCancelar()">Cancelar</button>
+</div>
+<div class="err" id="fichaGuardError"></div>
+</div>
+<div id="fichaContenido"><div class="ld"><i class="bi bi-arrow-repeat"></i> Cargando ficha...</div></div>
+</div>
+
 <!-- Credenciales embebidas: un solo login (el del shell), sin header propio -->
 <div class="page page-embed" id="pg-credenciales">
 <iframe class="embed-frame" id="ifCredenciales" title="Credenciales TEADEM" src="about:blank"></iframe>
@@ -255,9 +325,13 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 var TOKEN = "";
 var NIVEL = 0;
 var A = location.origin;
+// Ficha de persona v1: deep-link ?persona=<id> (o ?persona=nuevo) abre la ficha
+// como pagina completa dentro del shell (no modal) despues del login.
+var PERSONA_URL = "";
+try { PERSONA_URL = new URLSearchParams(location.search).get("persona") || ""; } catch (e) { PERSONA_URL = ""; }
 // Unificacion v1: /recibos (o /admin/recibos) abre el shell directamente en la
 // seccion Recibos despues del login; el resto de las rutas van al Dashboard.
-var PAGINA_INICIAL = /\/recibos\/?$/.test(location.pathname) ? "recibos" : "dashboard";
+var PAGINA_INICIAL = PERSONA_URL ? "persona" : (/\/recibos\/?$/.test(location.pathname) ? "recibos" : "dashboard");
 
 // Helpers de escape: TODA interpolacion de datos de la base (o mensajes de error)
 // dentro de innerHTML/atributos debe pasar por esc() / escJs() / num().
@@ -319,7 +393,12 @@ function doLogin() {
       NIVEL = num(d.nivel_maximo);
       $("lp").style.display = "none";
       $("app").style.display = "block";
-      goPage(PAGINA_INICIAL);
+      if (PERSONA_URL) {
+        // Deep-link: la URL ya trae ?persona=..., no hace falta otro pushState.
+        openFicha(PERSONA_URL === "nuevo" ? 0 : num(PERSONA_URL), { sinHistorial: true, origen: "personas" });
+      } else {
+        goPage(PAGINA_INICIAL);
+      }
       // Sesion unica: los modulos embebidos no vuelven a pedir login.
       enviarSesionAIframes();
     } else {
@@ -357,13 +436,30 @@ $("sn").addEventListener("click", function(e) {
   goPage(it.dataset.p);
 });
 
+// goPage respeta el guard de cambios de la ficha: si hay cambios sin guardar
+// en Datos, se muestra la barra inline y la navegacion queda pendiente.
 function goPage(pg) {
+  if (pg !== "persona" && typeof fichaActiva === "function" && fichaActiva() && fichaDirty()) {
+    fichaPedirGuardado(function() { goPageForzado(pg); });
+    return;
+  }
+  goPageForzado(pg);
+}
+
+function goPageForzado(pg) {
+  if (pg !== "persona" && typeof FICHA !== "undefined" && FICHA.abierta) fichaCerrarSilenciosa();
   document.querySelectorAll(".nav-item").forEach(function(el) { el.classList.remove("active"); });
-  var n = document.querySelector(".nav-item[data-p='" + pg + "']");
+  var navPg = pg === "persona" ? "personas" : pg;
+  var n = document.querySelector(".nav-item[data-p='" + navPg + "']");
   if (n) n.classList.add("active");
   document.querySelectorAll(".page").forEach(function(el) { el.classList.remove("active"); });
   var p = $("pg-" + pg);
   if (p) p.classList.add("active");
+  if (pg === "persona") {
+    $("bread").textContent = FICHA.nuevo ? "Personas / Nueva persona" : "Personas / Ficha";
+    if (window.innerWidth < 768) closeSB();
+    return;
+  }
   $("bread").textContent = n ? n.textContent.trim() : pg;
   if (window.innerWidth < 768) closeSB();
 
@@ -424,7 +520,7 @@ function tblHead(title, count, type) {
   }
   return "<div class='tbl'><div class='tbl-h'><h3>" + esc(title) + " (" + num(count) + ")</h3>" +
     "<input type='text' placeholder='Buscar...' oninput='filterTbl(this)'>" + chk +
-    "<button class='btn btn-p btn-sm' onclick='openForm(\"" + esc(type) + "\")'><i class='bi bi-plus-lg'></i> Nuevo</button></div>" +
+    "<button class='btn btn-p btn-sm' onclick='nuevoItem(\"" + esc(type) + "\")'><i class='bi bi-plus-lg'></i> Nuevo</button></div>" +
     "<div style='overflow-x:auto'><table>";
 }
 function tblFoot() { return "</tbody></table></div></div>"; }
@@ -488,7 +584,8 @@ function loadPersonas() {
     for (var i = 0; i < r.length; i++) {
       var d = r[i];
       var idPersona = num(d.id_persona);
-      var btnE = "<button class='btn btn-o btn-sm' onclick='openForm(\"personas\"," + idPersona + ")'><i class='bi bi-pencil'></i> Editar</button>";
+      // Ficha v1: Editar abre la ficha como pagina completa (ya no el modal).
+      var btnE = "<button class='btn btn-o btn-sm' onclick='openFicha(" + idPersona + ")'><i class='bi bi-pencil'></i> Editar</button>";
       var btnM = "<button class='btn btn-o btn-sm' onclick='openMiembroForm(" + idPersona + ")'><i class='bi bi-person-check'></i> Miembro</button>";
       var btnF = "<button class='btn btn-o btn-sm' onclick='openFoto(\"personas\"," + idPersona + ")'><i class='bi bi-image'></i> Foto</button>";
       var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"personas\"," + idPersona + ")'>Eliminar</button>";
@@ -572,7 +669,15 @@ function loadListM(type, title) {
       var p = d.persona || {};
       var idPersona = num(d.id_persona) || num(p.id_persona);
       var idMiembro = num(d.id_miembro);
-      var acciones = "<button class='btn btn-o btn-sm' onclick='openMiembroForm(" + idPersona + ")'><i class='bi bi-pencil'></i> Editar</button>";
+      // Ficha v1: Editar abre la ficha de la persona (pagina completa).
+      var acciones = "<button class='btn btn-o btn-sm' onclick='openFicha(" + idPersona + ")'><i class='bi bi-pencil'></i> Editar</button>";
+      // Adenda ficha v1: alta de obrero inline desde el listado de Miembros.
+      var esObrero = !!d.es_obrero || num(d.id_obrero_activo) > 0;
+      if (esObrero) {
+        acciones += " <span class='badge bg-g'>Obrero</span>";
+      } else if (idMiembro) {
+        acciones += " <button class='btn btn-o btn-sm' id='btnAltaObrero_" + idMiembro + "' onclick='toggleAltaObreroLista(" + idMiembro + "," + idPersona + ")'><i class='bi bi-person-plus'></i> Alta como obrero</button>";
+      }
       if (idMiembro) {
         acciones += " <button class='btn btn-d btn-sm' onclick='delItem(\"miembros\"," + idMiembro + ")'><i class='bi bi-person-dash'></i> Quitar</button>";
       }
@@ -583,6 +688,9 @@ function loadListM(type, title) {
         estadoBadge(d),
         acciones
       ]);
+      if (idMiembro) {
+        h += "<tr class='fila-alta-obrero' id='altaObreroRow_" + idMiembro + "' style='display:none'><td colspan='5'></td></tr>";
+      }
     });
     el.innerHTML = h + tblFoot();
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
@@ -695,7 +803,15 @@ function respApi(type, id) {
   return api(base + (id ? "/" + id : ""));
 }
 
+function nuevoItem(type) {
+  // Ficha v1: "Nuevo" en Personas abre la ficha vacia; el resto sigue con el modal.
+  if (type === "personas") { openFicha(0); return; }
+  openForm(type);
+}
+
 function openForm(type, id) {
+  // Ficha v1: editar persona NUNCA abre el modal; se redirige a la ficha.
+  if (type === "personas") { openFicha(id); return; }
   mType = type; mId = id || null;
   var label;
   if (type === "personas") label = "Persona";
@@ -1510,6 +1626,1280 @@ function asignarRecibo(numero, idPeriodo) {
     toast("No se pudo asignar el recibo: " + (e && e.message), false);
   });
 }
+
+/* ==================== Ficha de persona v1 (pagina completa, sin modales) ==================== */
+/* Reemplaza el modal openForm('personas'): una sola llamada a GET /personas/:id/ficha,
+   pestanas inline, acciones de credencial reusando endpoints existentes y barra
+   INLINE "Cambios sin guardar" (Guardar/Descartar/Cancelar) + beforeunload. */
+
+/* FICHA_HELPERS_BEGIN */
+var ESTADOS_CIVILES_FALLBACK = [
+  { id_estado: 1, nombre: "Soltero" }, { id_estado: 2, nombre: "Casado" },
+  { id_estado: 3, nombre: "Casada" }, { id_estado: 4, nombre: "Viudo" },
+  { id_estado: 5, nombre: "Viuda" }, { id_estado: 6, nombre: "Soltera" },
+  { id_estado: 7, nombre: "Separada" }, { id_estado: 8, nombre: "Separado" },
+  { id_estado: 9, nombre: "Divorciada" }, { id_estado: 10, nombre: "Divorciado" }
+];
+function fichaMoney(v) {
+  var n = Math.round((Number(v) || 0) * 100) / 100;
+  var neg = n < 0; if (neg) n = -n;
+  var p = n.toFixed(2).split(".");
+  return (neg ? "-" : "") + "$ " + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + p[1];
+}
+function fichaFechaISO(v) {
+  var s = String(v == null ? "" : v).slice(0, 10);
+  var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
+  if (m) return m[3] + "-" + m[2] + "-" + m[1];
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
+}
+function fichaFecha(v) {
+  var iso = fichaFechaISO(v);
+  if (!iso) return String(v == null || v === "" ? "-" : v);
+  return iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4);
+}
+function fichaHoyISO() {
+  var d = new Date();
+  var p = function (x) { return (x < 10 ? "0" : "") + x; };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function fichaDirtyDe(a, b) {
+  return JSON.stringify(a || {}) !== JSON.stringify(b || {});
+}
+function fichaCredFlag(c, name) {
+  if (!c) return false;
+  var v = c[name];
+  if (v === true) return true;
+  if (v === false || v === null || v === undefined || v === "") return false;
+  var s = String(v).toUpperCase();
+  return s === "S" || s === "TRUE" || s === "1" || s === "SI" || s === "SÍ";
+}
+function fichaCredDato(c, claves) {
+  if (!c) return "";
+  for (var i = 0; i < (claves || []).length; i++) {
+    var v = c[claves[i]];
+    if (v !== undefined && v !== null && String(v).trim() !== "") return v;
+  }
+  return "";
+}
+function fichaEstadoCred(c) {
+  if (!c) return "SIN_CREDENCIAL";
+  var est = String(c.estado || "").toUpperCase();
+  if (est === "VIGENTE" || est === "VENCIDA" || est === "BAJA") return est;
+  if (fichaCredFlag(c, "baja")) return "BAJA";
+  var venc = fichaFechaISO(fichaCredDato(c, ["fecha_vencimiento", "vencimiento"]));
+  if (venc && venc < fichaHoyISO()) return "VENCIDA";
+  return "VIGENTE";
+}
+function fichaBadgeEstado(c) {
+  var e = fichaEstadoCred(c);
+  if (e === "BAJA") return "<span class='badge bg-r'>BAJA</span>";
+  if (e === "VENCIDA") return "<span class='badge bg-a'>VENCIDA</span>";
+  if (e === "SIN_CREDENCIAL") return "<span class='badge bg-p'>SIN CREDENCIAL</span>";
+  return "<span class='badge bg-g'>VIGENTE</span>";
+}
+function fichaFlagBadge(on) {
+  return on ? "<span class='badge bg-g'>SÍ</span>" : "<span class='badge bg-r'>NO</span>";
+}
+/* Adenda: Obrero = persona activa + miembro activo + con ministerio. El tipo de
+   obrero es el MINISTERIO de la persona (p. ej. "Obrero Araya - Ministerio: Pastor"). */
+function fichaAltaObreroEstado(d) {
+  d = d || {};
+  var p = d.persona || d;
+  var obreros = Array.isArray(d.obreros) ? d.obreros : [];
+  var obActivo = null;
+  for (var i = 0; i < obreros.length; i++) {
+    var o = obreros[i] || {};
+    var activoObrero = String(o.activo || "S").toUpperCase() !== "N" && !o.fecha_baja;
+    if (activoObrero) { obActivo = o; break; }
+  }
+  var mems = Array.isArray(d.membresias) ? d.membresias : [];
+  var miembro = null;
+  for (var j = 0; j < mems.length; j++) {
+    var m = mems[j] || {};
+    if (String(m.activo || "S").toUpperCase() !== "N") { miembro = m; break; }
+  }
+  var idMiembro = parseInt((obActivo && obActivo.id_miembro) || (miembro && miembro.id_miembro) || d.id_miembro || 0, 10) || 0;
+  var ministerio = String(p.ministerio || d.ministerio || "").trim();
+  var esObrero = !!d.es_obrero || (parseInt(d.id_obrero_activo, 10) || 0) > 0 || !!obActivo;
+  if (esObrero) return { puede: false, obrero: true, motivo: "Ya es obrero activo", id_miembro: idMiembro, ministerio: ministerio, requiereMinisterio: false };
+  if (String(p.activo || "S").toUpperCase() === "N") return { puede: false, obrero: false, motivo: "La persona está inactiva: activala en Datos antes de darla de alta como obrero.", id_miembro: idMiembro, ministerio: ministerio, requiereMinisterio: false };
+  if (!miembro) return { puede: false, obrero: false, motivo: "No es miembro activo: primero registrá la membresía.", id_miembro: 0, ministerio: ministerio, requiereMinisterio: false };
+  if (!ministerio) return { puede: false, obrero: false, motivo: "Sin ministerio cargado: el tipo de obrero se toma del ministerio de la persona.", id_miembro: idMiembro, ministerio: "", requiereMinisterio: true };
+  return { puede: true, obrero: false, motivo: "", id_miembro: idMiembro, ministerio: ministerio, requiereMinisterio: false };
+}
+function fichaAltaObreroBody(v) {
+  v = v || {};
+  var niv = v.nivel_autorizacion;
+  var nivel = (niv === undefined || niv === null || niv === "") ? 1 : parseInt(niv, 10);
+  if (isNaN(nivel)) nivel = 0;
+  return {
+    tipo_obrero: String(v.tipo_obrero || "").trim(),
+    nivel_autorizacion: nivel,
+    fecha_nombramiento: String(v.fecha_nombramiento || "").trim() || fichaHoyISO(),
+    licencia_numero: String(v.licencia_numero || "").trim(),
+    observaciones: String(v.observaciones || "").trim()
+  };
+}
+function fichaValidarAltaObrero(v) {
+  var b = fichaAltaObreroBody(v);
+  if (!b.tipo_obrero) return "El ministerio (tipo de obrero) es obligatorio.";
+  if (!(b.nivel_autorizacion > 0)) return "El nivel de autorización debe ser mayor a 0.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.fecha_nombramiento)) return "La fecha de nombramiento es obligatoria (AAAA-MM-DD).";
+  return "";
+}
+/* FICHA_HELPERS_END */
+
+var FICHA = {
+  abierta: false, id: 0, nuevo: false, origen: "personas", datos: null, persona: null,
+  snapshot: {}, snapshotListo: false, dirty: false, tab: "datos", pendiente: null,
+  catalogos: {
+    provincias: [], filiales: [], ministerios: [], estados: [],
+    cargados: { provincias: false, filiales: false, ministerios: false, estados: false }
+  },
+  filialFueraCatalogo: false, cajaPeriodo: 0, errorGuardado: ""
+};
+var FICHA_LISTENERS = false;
+
+function fichaActiva() {
+  var el = document.getElementById("pg-persona");
+  return !!(FICHA && FICHA.abierta) && !!el && el.classList.contains("active");
+}
+function fichaSnapshotActual() {
+  var out = {};
+  var form = document.getElementById("fichaPanelDatos");
+  if (!form) return out;
+  form.querySelectorAll("[data-f]").forEach(function (el) {
+    var k = el.getAttribute("data-f");
+    out[k] = el.type === "checkbox" ? (el.checked ? "S" : "N") : String(el.value == null ? "" : el.value);
+  });
+  return out;
+}
+function fichaDirty() {
+  if (!FICHA || !FICHA.abierta || !FICHA.snapshotListo) return false;
+  try { return fichaDirtyDe(fichaSnapshotActual(), FICHA.snapshot); }
+  catch (e) { return FICHA.dirty === true; }
+}
+function fichaActualizarDirty() {
+  if (!FICHA.snapshotListo) return;
+  FICHA.dirty = fichaDirtyDe(fichaSnapshotActual(), FICHA.snapshot);
+  var dot = document.getElementById("fichaDirtyDot");
+  if (dot) dot.style.display = FICHA.dirty ? "" : "none";
+}
+function fichaMarcarSnapshot() {
+  FICHA.snapshot = fichaSnapshotActual();
+  FICHA.snapshotListo = true;
+  FICHA.dirty = false;
+  var dot = document.getElementById("fichaDirtyDot");
+  if (dot) dot.style.display = "none";
+}
+function fichaMsgDatos(texto, tipo) {
+  var el = document.getElementById("fichaDatosMsg");
+  if (!el) return;
+  el.className = "ficha-msg " + (tipo || "info");
+  el.textContent = texto || "";
+}
+function fichaSetMsg(el, texto, tipo) {
+  if (!el) return;
+  el.className = "ficha-msg " + (tipo || "info");
+  el.textContent = texto || "";
+}
+
+/* ---------- Navegacion / apertura ---------- */
+function openFicha(idPersona, opciones) {
+  opciones = opciones || {};
+  var id = num(idPersona);
+  var nav = document.querySelector(".nav-item.active");
+  FICHA.abierta = true;
+  FICHA.id = id;
+  FICHA.nuevo = !id;
+  FICHA.datos = null;
+  FICHA.persona = null;
+  FICHA.snapshot = {};
+  FICHA.snapshotListo = false;
+  FICHA.dirty = false;
+  FICHA.tab = "datos";
+  FICHA.pendiente = null;
+  FICHA.errorGuardado = "";
+  FICHA.filialFueraCatalogo = false;
+  FICHA.cajaPeriodo = 0;
+  FICHA.origen = opciones.origen || (nav ? nav.getAttribute("data-p") : "personas");
+  fichaCerrarBarra();
+  goPageForzado("persona");
+  var cont = $("fichaContenido");
+  if (cont) cont.innerHTML = "<div class='ld'><i class='bi bi-arrow-repeat'></i> Cargando ficha...</div>";
+  if (!opciones.sinHistorial) {
+    var q = "?persona=" + (id ? id : "nuevo");
+    if (location.search !== q) {
+      try { history.pushState({ ficha: id || "nuevo" }, "", q); } catch (e) { /* historial no disponible */ }
+    }
+  }
+  if (!FICHA_LISTENERS) {
+    FICHA_LISTENERS = true;
+    var c = $("fichaContenido");
+    if (c) {
+      c.addEventListener("input", function (ev) {
+        var t = ev.target;
+        if (t && t.getAttribute && t.getAttribute("data-f")) fichaActualizarDirty();
+      });
+      c.addEventListener("change", function (ev) {
+        var t = ev.target;
+        if (!t || !t.getAttribute || !t.getAttribute("data-f")) return;
+        if (t.id === "f_id_provincia") onFichaProvincia(t.value);
+        else if (t.id === "f_id_ciudad") onFichaCiudad(t.value);
+        else fichaActualizarDirty();
+      });
+    }
+  }
+  if (id) cargarFicha();
+  else fichaRenderNueva();
+}
+function fichaCerrarSilenciosa() {
+  FICHA.abierta = false;
+  FICHA.pendiente = null;
+  FICHA.dirty = false;
+  fichaCerrarBarra();
+  if (/[?&]persona=/.test(location.search)) {
+    try { history.replaceState({}, "", location.pathname); } catch (e) { /* sin historial */ }
+  }
+}
+function fichaVolver() {
+  var destino = FICHA.origen || "personas";
+  if (fichaDirty()) { fichaPedirGuardado(function () { goPageForzado(destino); }); return; }
+  goPageForzado(destino);
+}
+function cargarFicha(opciones) {
+  opciones = opciones || {};
+  var id = num(FICHA.id);
+  if (!id) { fichaRenderNueva(); return Promise.resolve(null); }
+  if (!opciones.silencioso) {
+    var c = $("fichaContenido");
+    if (c) c.innerHTML = "<div class='ld'><i class='bi bi-arrow-repeat'></i> Cargando ficha...</div>";
+  }
+  return api("/personas/" + id + "/ficha").then(function (d) {
+    if (!d || (!d.persona && !d.id_persona)) throw new Error("La ficha llegó vacía.");
+    FICHA.datos = d;
+    FICHA.persona = d.persona || d;
+    if (Array.isArray(d.estados_civiles) && d.estados_civiles.length) {
+      FICHA.catalogos.estados = d.estados_civiles;
+      FICHA.catalogos.cargados.estados = true;
+    }
+    fichaRender();
+    return d;
+  }).catch(function (e) {
+    FICHA.datos = null;
+    var cont = $("fichaContenido");
+    if (cont) {
+      cont.innerHTML = "<div class='ficha-sec'><h3>No se pudo cargar la ficha</h3>" +
+        "<div class='ficha-msg err'>" + errMsg(e) + "</div>" +
+        "<div class='ficha-acciones'><button class='btn btn-p' onclick='cargarFicha()'><i class='bi bi-arrow-clockwise'></i> Reintentar</button>" +
+        "<button class='btn btn-o' onclick='fichaVolver()'>Volver al listado</button></div></div>";
+    }
+    return null;
+  });
+}
+function fichaRenderNueva() {
+  FICHA.datos = { persona: { activo: "S" }, credencial_actual: null, credenciales: [], movimientos: [], recibos: [], membresias: [], obreros: [], cargos: [], bajas: [], suspensiones: [], fotos: [], auditoria: [], resumen: {} };
+  FICHA.persona = FICHA.datos.persona;
+  fichaRender();
+}
+function recargarFicha() {
+  if (!FICHA.id) return Promise.resolve(null);
+  var tab = FICHA.tab;
+  return cargarFicha({ silencioso: true }).then(function (d) {
+    if (d) fichaMostrarTab(tab);
+    return d;
+  });
+}
+
+/* ---------- Render principal ---------- */
+function fichaRender() {
+  var cont = $("fichaContenido");
+  if (!cont) return;
+  var d = FICHA.datos || {};
+  var p = FICHA.persona || {};
+  var tab = FICHA.tab || "datos";
+  var h = fichaHeaderHTML(p, d);
+  h += fichaTabsHTML(tab);
+  h += "<div class='ftab-panel" + (tab === "datos" ? " active" : "") + "' id='fichaPanelDatos'>" + fichaDatosHTML(p) + "</div>";
+  h += "<div class='ftab-panel" + (tab === "credencial" ? " active" : "") + "' id='fichaPanelCredencial'>" + fichaCredencialHTML(d) + "</div>";
+  h += "<div class='ftab-panel" + (tab === "historial" ? " active" : "") + "' id='fichaPanelHistorial'>" + fichaHistorialHTML(d) + "</div>";
+  h += "<div class='ftab-panel" + (tab === "pagos" ? " active" : "") + "' id='fichaPanelPagos'>" + fichaPagosHTML(d) + "</div>";
+  h += "<div class='ftab-panel" + (tab === "membresia" ? " active" : "") + "' id='fichaPanelMembresia'>" + fichaMembresiaHTML(d) + "</div>";
+  h += "<div class='ftab-panel" + (tab === "suspensiones" ? " active" : "") + "' id='fichaPanelSuspensiones'>" + fichaSuspensionesHTML(d) + "</div>";
+  h += "<div class='ftab-panel" + (tab === "fotos" ? " active" : "") + "' id='fichaPanelFotos'>" + fichaFotosHTML(d) + "</div>";
+  cont.innerHTML = h;
+  fichaCargarCatalogos(p);
+  fichaActualizarDirty();
+}
+function fichaHeaderHTML(p, d) {
+  p = p || {}; d = d || {};
+  var nombre = ((p.nombre || "") + " " + (p.apellido || "")).trim() || (FICHA.nuevo ? "Nueva persona" : "Persona #" + num(FICHA.id));
+  var sub = [];
+  if (p.dni) sub.push("DNI " + esc(p.dni));
+  if (p.filial_nombre) sub.push(esc(p.filial_nombre));
+  if (p.ministerio) sub.push("Ministerio: " + esc(p.ministerio));
+  if (d.es_obrero || (parseInt(d.id_obrero_activo, 10) || 0) > 0) sub.push("Obrero");
+  if (!sub.length) sub.push(FICHA.nuevo ? "Alta de persona" : "Sin datos de contacto");
+  var foto = fichaFotoSrc(p.foto_base64);
+  var ini = String((p.nombre || "")).charAt(0) + String((p.apellido || "")).charAt(0);
+  ini = ini.toUpperCase() || "?";
+  var avatar = foto
+    ? "<div class='ficha-avatar'><img src='" + foto + "' alt='Foto'></div>"
+    : "<div class='ficha-avatar'>" + esc(ini) + "</div>";
+  var badgeActivo = String(p.activo || "S").toUpperCase() === "N"
+    ? "<span class='badge bg-r'>INACTIVO</span>"
+    : "<span class='badge bg-g'>ACTIVO</span>";
+  return "<div class='ficha-head'>" + avatar +
+    "<div class='ficha-id'><h2>" + esc(nombre) + "</h2>" +
+    "<div class='sub'>" + sub.join(" · ") + "</div>" +
+    "<div class='sub' style='margin-top:6px'>" + fichaBadgeEstado(d.credencial_actual) + " " + badgeActivo +
+    " <span id='fichaDirtyDot' class='badge bg-a' style='display:none'>Sin guardar</span></div></div>" +
+    "<div class='ficha-head-actions'>" +
+    "<button class='btn btn-o' onclick='fichaVolver()'><i class='bi bi-arrow-left'></i> Volver al listado</button>" +
+    "<button class='btn btn-p' onclick='fichaGuardarManual()'><i class='bi bi-save'></i> Guardar</button>" +
+    "</div></div>";
+}
+var FICHA_TABS = [
+  ["datos", "Datos", "bi-person-vcard"],
+  ["credencial", "Credencial", "bi-card-checklist"],
+  ["historial", "Historial", "bi-clock-history"],
+  ["pagos", "Pagos y recibos", "bi-cash-stack"],
+  ["membresia", "Membresía y cargos", "bi-person-check"],
+  ["suspensiones", "Suspensiones", "bi-slash-circle"],
+  ["fotos", "Fotos y auditoría", "bi-image"]
+];
+function fichaTabsHTML(tab) {
+  var h = "<div class='ficha-tabs' id='fichaTabs' role='tablist'>";
+  FICHA_TABS.forEach(function (t) {
+    h += "<button class='ftab" + (t[0] === tab ? " active" : "") + "' role='tab' data-tab='" + t[0] + "' onclick='cambiarTabFicha(\"" + t[0] + "\")'><i class='bi " + t[2] + "'></i> " + t[1] + "</button>";
+  });
+  return h + "</div>";
+}
+function cambiarTabFicha(tab) {
+  if (!tab || tab === FICHA.tab) return;
+  if (FICHA.tab === "datos" && fichaDirty()) {
+    fichaPedirGuardado(function () { fichaMostrarTab(tab); });
+    return;
+  }
+  fichaMostrarTab(tab);
+}
+function fichaMostrarTab(tab) {
+  FICHA.tab = tab;
+  document.querySelectorAll("#fichaTabs .ftab").forEach(function (b) {
+    b.classList.toggle("active", b.getAttribute("data-tab") === tab);
+  });
+  var mapa = { datos: "fichaPanelDatos", credencial: "fichaPanelCredencial", historial: "fichaPanelHistorial", pagos: "fichaPanelPagos", membresia: "fichaPanelMembresia", suspensiones: "fichaPanelSuspensiones", fotos: "fichaPanelFotos" };
+  Object.keys(mapa).forEach(function (k) {
+    var el = $(mapa[k]);
+    if (el) el.classList.toggle("active", k === tab);
+  });
+}
+function fichaIrADatos(foco) {
+  fichaMostrarTab("datos");
+  if (foco === "ministerio") {
+    setTimeout(function () {
+      var m = $("f_ministerio");
+      if (m) { try { m.focus(); } catch (e) { /* sin foco */ } }
+    }, 60);
+  }
+}
+
+/* ---------- Formulario Datos ---------- */
+function fichaCampoInp(f, label, val, type, req) {
+  return "<div class='fg'><label class='fl' for='f_" + f + "'>" + esc(label) + (req ? " *" : "") + "</label>" +
+    "<input class='fi' id='f_" + f + "' data-f='" + f + "' type='" + (type || "text") + "' value='" + esc(val == null ? "" : val) + "'></div>";
+}
+function fichaCampoFecha(f, label, val) {
+  return "<div class='fg'><label class='fl' for='f_" + f + "'>" + esc(label) + "</label>" +
+    "<input class='fi' id='f_" + f + "' data-f='" + f + "' type='date' value='" + esc(fichaFechaISO(val)) + "'></div>";
+}
+function fichaCampoSel(f, label, opts) {
+  return "<div class='fg'><label class='fl' for='f_" + f + "'>" + esc(label) + "</label>" +
+    "<select class='fs' id='f_" + f + "' data-f='" + f + "'>" + (opts || "<option value=''>--</option>") + "</select></div>";
+}
+function fichaCampoArea(f, label, val) {
+  return "<div class='fg fg-full'><label class='fl' for='f_" + f + "'>" + esc(label) + "</label>" +
+    "<textarea class='fi' id='f_" + f + "' data-f='" + f + "' rows='3'>" + esc(val == null ? "" : val) + "</textarea></div>";
+}
+function fichaDatosHTML(p) {
+  p = p || {};
+  return "<div class='ficha-sec'><h3>Datos personales</h3><div class='ficha-grid'>" +
+    fichaCampoInp("nombre", "Nombre", p.nombre, "text", true) +
+    fichaCampoInp("apellido", "Apellido", p.apellido, "text", true) +
+    fichaCampoInp("dni", "DNI", p.dni, "text", true) +
+    fichaCampoSel("sexo", "Sexo", "<option value=''>--</option><option value='M'>Masculino</option><option value='F'>Femenino</option>") +
+    fichaCampoFecha("fecha_nacimiento", "Fecha de nacimiento", p.fecha_nacimiento) +
+    fichaCampoSel("id_estado_civil", "Estado civil", "<option value=''>--</option>") +
+    fichaCampoInp("lugar_nacimiento", "Lugar de nacimiento", p.lugar_nacimiento) +
+    "</div></div>" +
+    "<div class='ficha-sec'><h3>Contacto</h3><div class='ficha-grid'>" +
+    fichaCampoInp("email", "Email", p.email, "email") +
+    fichaCampoInp("telefono", "Teléfono", p.telefono) +
+    fichaCampoInp("celular", "Celular", p.celular) +
+    fichaCampoInp("direccion", "Dirección", p.direccion) +
+    fichaCampoInp("barrio", "Barrio", p.barrio) +
+    fichaCampoInp("codigo_postal", "Código postal", p.codigo_postal) +
+    "</div></div>" +
+    "<div class='ficha-sec'><h3>Ubicación</h3><div class='ficha-grid'>" +
+    fichaCampoSel("id_provincia", "Provincia", "<option value=''>--</option>") +
+    fichaCampoSel("id_ciudad", "Ciudad", "<option value=''>--</option>") +
+    fichaCampoInp("localidad", "Localidad", p.localidad) +
+    "</div></div>" +
+    "<div class='ficha-sec'><h3>Organización e iglesia</h3><div class='ficha-grid'>" +
+    fichaCampoSel("id_filial", "Filial", "<option value=''>--</option>") +
+    fichaCampoSel("ministerio", "Ministerio", "<option value=''>--</option>") +
+    fichaCampoInp("titulo_teologico", "Título teológico", p.titulo_teologico) +
+    fichaCampoInp("pastor", "Pastor", p.pastor) +
+    fichaCampoFecha("fecha_bautismo", "Fecha de bautismo", p.fecha_bautismo) +
+    fichaCampoInp("conyuge", "Cónyuge", p.conyuge) +
+    "</div></div>" +
+    "<div class='ficha-sec'><h3>Observaciones y estado</h3><div class='ficha-grid'>" +
+    fichaCampoArea("observaciones", "Observaciones", p.observaciones) +
+    "<div class='fg fg-full'><label class='rec-check'><input type='checkbox' id='f_activo' data-f='activo' " +
+    (String(p.activo || "S").toUpperCase() !== "N" ? "checked" : "") + "> Persona activa</label></div>" +
+    "</div></div>" +
+    "<div class='ficha-acciones'><button class='btn btn-p' id='fichaBtnGuardarDatos' onclick='fichaGuardarManual()'><i class='bi bi-save'></i> Guardar datos</button>" +
+    "<button class='btn btn-o' onclick='fichaRestaurarManual()'><i class='bi bi-arrow-counterclockwise'></i> Revertir</button></div>" +
+    "<div class='ficha-msg' id='fichaDatosMsg'></div>";
+}
+
+/* ---------- Catalogos del formulario (Filial y Ministerio incluidos) ---------- */
+function fichaCargarCatalogos(p) {
+  p = p || {};
+  var c = FICHA.catalogos;
+  var pend = [];
+  if (!c.cargados.provincias) {
+    pend.push(api("/provincias").then(function (l) { c.provincias = l || []; c.cargados.provincias = true; }).catch(function () { c.cargados.provincias = true; }));
+  }
+  if (!c.cargados.filiales) {
+    pend.push(api("/filiales").then(function (l) { c.filiales = l || []; c.cargados.filiales = true; }).catch(function () { c.cargados.filiales = true; }));
+  }
+  if (!c.cargados.ministerios) {
+    pend.push(api("/ministerios?incluir_inactivos=1").then(function (l) { c.ministerios = l || []; c.cargados.ministerios = true; }).catch(function () { c.cargados.ministerios = true; }));
+  }
+  if (!c.cargados.estados) {
+    pend.push(api("/estados-civiles").then(function (l) { c.estados = (Array.isArray(l) && l.length) ? l : ESTADOS_CIVILES_FALLBACK.slice(); c.cargados.estados = true; })
+      .catch(function () { c.estados = ESTADOS_CIVILES_FALLBACK.slice(); c.cargados.estados = true; }));
+  }
+  return Promise.all(pend).then(function () {
+    fichaFillProvincias(p);
+    fichaFillFiliales(p);
+    fichaFillMinisterios(p);
+    fichaFillEstados(p);
+    fichaFillSexo(p);
+    return fichaCargarCiudades(p.id_provincia, p.id_ciudad, p.localidad);
+  }).then(function () { fichaMarcarSnapshot(); }).catch(function () { fichaMarcarSnapshot(); });
+}
+function fichaFillProvincias(p) {
+  var s = $("f_id_provincia"); if (!s) return;
+  var cur = num(p.id_provincia);
+  var h = "<option value=''>--</option>";
+  (FICHA.catalogos.provincias || []).forEach(function (pr) {
+    var id = num(pr.id_provincia);
+    h += "<option value='" + id + "'" + (id === cur ? " selected" : "") + ">" + esc(pr.nombre || ("Provincia " + id)) + "</option>";
+  });
+  s.innerHTML = h;
+  if (cur) s.value = String(cur);
+}
+function fichaFillFiliales(p) {
+  var s = $("f_id_filial"); if (!s) return;
+  var cur = num(p.id_filial), curNombre = p.filial_nombre || "";
+  var h = "<option value=''>--</option>", found = false;
+  FICHA.filialFueraCatalogo = false;
+  (FICHA.catalogos.filiales || []).forEach(function (f) {
+    var id = num(f.id_filial);
+    if (id === cur) found = true;
+    h += "<option value='" + id + "' data-name='" + esc(f.nombre || "") + "'" + (id === cur ? " selected" : "") + ">" + esc(f.nombre || ("Filial " + id)) + "</option>";
+  });
+  if (cur > 0 && !found) {
+    FICHA.filialFueraCatalogo = true;
+    h += "<option value='0' data-fuera-catalogo='1' selected>Actual: " + esc(curNombre || ("Filial #" + cur)) + " (inactiva)</option>";
+  }
+  s.innerHTML = h;
+  if (cur > 0 && found) s.value = String(cur);
+}
+function fichaFillMinisterios(p) {
+  var s = $("f_ministerio"); if (!s) return;
+  var cur = String(p.ministerio || "").trim();
+  var h = "<option value=''>--</option>", found = false;
+  (FICHA.catalogos.ministerios || []).forEach(function (m) {
+    var n = String(m.nombre || "").trim();
+    if (!n) return;
+    if (n === cur) found = true;
+    h += "<option value='" + esc(n) + "' data-id='" + num(m.id_ministerio || m.id) + "'" + (n === cur ? " selected" : "") + ">" + esc(n) + "</option>";
+  });
+  if (cur && !found) h += "<option value='" + esc(cur) + "' data-fuera-catalogo='1' selected>Actual: " + esc(cur) + "</option>";
+  s.innerHTML = h;
+  if (cur && found) s.value = cur;
+}
+function fichaFillEstados(p) {
+  var s = $("f_id_estado_civil"); if (!s) return;
+  var curId = num(p.id_estado_civil), curNom = String(p.estado_civil_nombre || p.estado_civil || "").trim();
+  var h = "<option value=''>--</option>", found = false;
+  (FICHA.catalogos.estados || []).forEach(function (e) {
+    var id = num(e.id_estado || e.id);
+    var n = String(e.nombre || "").trim();
+    var match = (curId && id === curId) || (!curId && curNom && n.toLowerCase() === curNom.toLowerCase());
+    if (match) found = true;
+    h += "<option value='" + id + "'" + (match ? " selected" : "") + ">" + esc(n || ("Estado " + id)) + "</option>";
+  });
+  if (curNom && !found) h += "<option value='" + (curId || "") + "' data-fuera-catalogo='1' selected>Actual: " + esc(curNom) + "</option>";
+  s.innerHTML = h;
+  if (found) s.value = String(curId);
+}
+function fichaFillSexo(p) {
+  var s = $("f_sexo"); if (!s) return;
+  var v = String(p.sexo || "").toUpperCase();
+  s.value = (v === "M" || v === "F") ? v : "";
+}
+function fichaCargarCiudades(idProv, idCiudad, localidad) {
+  var s = $("f_id_ciudad");
+  if (!s) return Promise.resolve();
+  var prov = num(idProv);
+  if (!prov) { s.innerHTML = "<option value=''>--</option>"; return Promise.resolve(); }
+  return api("/provincias/" + prov + "/ciudades").then(function (list) {
+    var cur = num(idCiudad), nom = String(localidad || "").trim().toLowerCase();
+    var h = "<option value=''>--</option>";
+    (list || []).forEach(function (c) {
+      var id = num(c.id_ciudad), n = String(c.nombre || c.ciudad || "");
+      var match = (cur && id === cur) || (!cur && nom && n.toLowerCase() === nom);
+      h += "<option value='" + id + "'" + (match ? " selected" : "") + ">" + esc(n) + "</option>";
+    });
+    s.innerHTML = h;
+  }).catch(function () { s.innerHTML = "<option value=''>--</option>"; });
+}
+function onFichaProvincia(v) {
+  var s = $("f_id_ciudad");
+  if (s) s.innerHTML = "<option value=''>Cargando...</option>";
+  var loc = $("f_localidad");
+  fichaCargarCiudades(v, 0, loc ? loc.value : "").then(function () { fichaActualizarDirty(); });
+  fichaActualizarDirty();
+}
+function onFichaCiudad(v) {
+  var s = $("f_id_ciudad");
+  var loc = $("f_localidad");
+  if (s && loc && v && s.selectedIndex >= 0) {
+    var op = s.options[s.selectedIndex];
+    if (op && op.value) loc.value = op.text;
+  }
+  fichaActualizarDirty();
+}
+
+/* ---------- Guard de cambios: barra INLINE (sin modales) ---------- */
+function fichaCerrarBarra() {
+  var bar = document.getElementById("fichaGuardBar");
+  if (bar) bar.classList.remove("open");
+  var err = document.getElementById("fichaGuardError");
+  if (err) err.textContent = "";
+}
+function fichaBarraAbierta() {
+  var bar = document.getElementById("fichaGuardBar");
+  return !!(bar && bar.classList.contains("open"));
+}
+function fichaPedirGuardado(pendiente) {
+  if (!fichaDirty()) { if (typeof pendiente === "function") pendiente(); return false; }
+  FICHA.pendiente = (typeof pendiente === "function") ? pendiente : null;
+  var bar = document.getElementById("fichaGuardBar");
+  if (bar) bar.classList.add("open");
+  var err = document.getElementById("fichaGuardError");
+  if (err) err.textContent = "";
+  var g = document.getElementById("fichaGuardGuardar");
+  if (g) { g.disabled = false; g.innerHTML = "<i class='bi bi-save'></i> Guardar"; }
+  var d = document.getElementById("fichaGuardDescartar");
+  if (d) d.disabled = false;
+  var c = document.getElementById("fichaGuardCancelar");
+  if (c) c.disabled = false;
+  return true;
+}
+function fichaResolverSalida(ejecutar) {
+  var pend = FICHA.pendiente;
+  FICHA.pendiente = null;
+  fichaCerrarBarra();
+  if (ejecutar && typeof pend === "function") pend();
+}
+function fichaGuardGuardar() {
+  var err = document.getElementById("fichaGuardError");
+  if (err) err.textContent = "";
+  var g = document.getElementById("fichaGuardGuardar");
+  if (g) { g.disabled = true; g.innerHTML = "<i class='bi bi-arrow-repeat'></i> Guardando..."; }
+  guardarFichaDatos().then(function (ok) {
+    if (ok) { fichaResolverSalida(true); }
+    else {
+      if (g) { g.disabled = false; g.innerHTML = "<i class='bi bi-save'></i> Guardar"; }
+      if (err) err.textContent = FICHA.errorGuardado || "No se pudo guardar. Revisá los datos e intentá nuevamente.";
+    }
+  });
+}
+function fichaGuardDescartar() {
+  fichaRestaurarSnapshot();
+  fichaResolverSalida(true);
+}
+function fichaGuardCancelar() {
+  fichaResolverSalida(false);
+}
+function fichaRestaurarSnapshot() {
+  if (!FICHA.snapshotListo) return;
+  var form = $("fichaPanelDatos");
+  if (form) {
+    Object.keys(FICHA.snapshot).forEach(function (k) {
+      var el = form.querySelector("[data-f='" + k + "']");
+      if (!el) return;
+      var v = FICHA.snapshot[k];
+      if (el.type === "checkbox") el.checked = String(v).toUpperCase() === "S";
+      else el.value = v == null ? "" : v;
+    });
+  }
+  fichaActualizarDirty();
+}
+function fichaGuardarManual() {
+  if (fichaBarraAbierta()) { fichaGuardGuardar(); return; }
+  guardarFichaDatos();
+}
+function fichaRestaurarManual() {
+  fichaRestaurarSnapshot();
+  fichaMsgDatos("Cambios revertidos.", "info");
+}
+function fichaFormBody() {
+  var b = {};
+  var form = $("fichaPanelDatos");
+  if (!form) return b;
+  form.querySelectorAll("[data-f]").forEach(function (el) {
+    var k = el.getAttribute("data-f");
+    if (el.type === "checkbox") b[k] = el.checked ? "S" : "N";
+    else b[k] = String(el.value == null ? "" : el.value).trim();
+  });
+  ["id_provincia", "id_ciudad", "id_estado_civil", "id_filial"].forEach(function (k) {
+    if (Object.prototype.hasOwnProperty.call(b, k)) b[k] = parseInt(b[k], 10) || 0;
+  });
+  var mi = $("f_ministerio");
+  if (mi && mi.selectedIndex >= 0) {
+    var op = mi.options[mi.selectedIndex];
+    var idm = num(op && op.getAttribute("data-id"));
+    if (idm > 0) b.id_ministerio = idm;
+  }
+  // Filial historica fuera de catalogo sin cambios: no reenviar para no borrarla.
+  if (FICHA.filialFueraCatalogo && !(parseInt(b.id_filial, 10) > 0)) delete b.id_filial;
+  return b;
+}
+function guardarFichaDatos() {
+  FICHA.errorGuardado = "";
+  var form = $("fichaPanelDatos");
+  if (!form) return Promise.resolve(false);
+  var body = fichaFormBody();
+  var faltan = [];
+  if (!body.nombre) faltan.push("nombre");
+  if (!body.apellido) faltan.push("apellido");
+  if (!body.dni) faltan.push("DNI");
+  if (faltan.length) {
+    FICHA.errorGuardado = "Completá los campos obligatorios: " + faltan.join(", ") + ".";
+    fichaMsgDatos(FICHA.errorGuardado, "err");
+    return Promise.resolve(false);
+  }
+  if (FICHA.nuevo && !/^[MF]$/.test(String(body.sexo || "").toUpperCase())) {
+    FICHA.errorGuardado = "Seleccioná el sexo (Masculino/Femenino) para crear la persona.";
+    fichaMsgDatos(FICHA.errorGuardado, "err");
+    return Promise.resolve(false);
+  }
+  var url = FICHA.nuevo ? "/personas" : "/personas/" + num(FICHA.id);
+  var method = FICHA.nuevo ? "POST" : "PUT";
+  var btn = $("fichaBtnGuardarDatos");
+  if (btn) { btn.disabled = true; btn.innerHTML = "<i class='bi bi-arrow-repeat'></i> Guardando..."; }
+  function fin() {
+    var b = $("fichaBtnGuardarDatos");
+    if (b) { b.disabled = false; b.innerHTML = "<i class='bi bi-save'></i> Guardar datos"; }
+  }
+  return api(url, { method: method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(function (r) {
+      if (r && r.error) throw new Error(r.error);
+      if (FICHA.nuevo) {
+        var creada = num(r && (r.id_persona || (r.persona && r.persona.id_persona)));
+        if (!creada) throw new Error("El servidor no devolvió el ID de la persona creada.");
+        FICHA.id = creada;
+        FICHA.nuevo = false;
+        try { history.replaceState({ ficha: creada }, "", "?persona=" + creada); } catch (e) { /* sin historial */ }
+        return cargarFicha().then(function () {
+          fin();
+          fichaMsgDatos("Persona creada y guardada.", "ok");
+          toast("Persona creada", true);
+          return true;
+        });
+      }
+      if (r && (r.persona || r.nombre)) {
+        FICHA.persona = Object.assign({}, FICHA.persona || {}, r.persona || r);
+        if (FICHA.datos) FICHA.datos.persona = FICHA.persona;
+      }
+      fichaActualizarHeader();
+      FICHA.snapshot = fichaSnapshotActual();
+      FICHA.snapshotListo = true;
+      FICHA.dirty = false;
+      var dot = $("fichaDirtyDot");
+      if (dot) dot.style.display = "none";
+      fin();
+      fichaMsgDatos(r && r.aviso ? ("Datos guardados. " + r.aviso) : "Datos guardados.", r && r.aviso ? "warn" : "ok");
+      toast("Datos guardados", true);
+      return true;
+    })
+    .catch(function (e) {
+      fin();
+      FICHA.errorGuardado = (e && e.message) || "No se pudo guardar.";
+      fichaMsgDatos("No se pudo guardar: " + FICHA.errorGuardado, "err");
+      return false;
+    });
+}
+function fichaActualizarHeader() {
+  var cont = $("fichaContenido");
+  if (!cont) return;
+  var head = cont.querySelector(".ficha-head");
+  if (!head) return;
+  var tmp = document.createElement("div");
+  tmp.innerHTML = fichaHeaderHTML(FICHA.persona || {}, FICHA.datos || {});
+  var nuevo = tmp.firstElementChild;
+  if (nuevo) { head.parentNode.replaceChild(nuevo, head); fichaActualizarDirty(); }
+}
+
+/* ---------- Credencial actual + acciones ---------- */
+function fichaDato(label, valHtml) {
+  return "<div class='fg'><label class='fl'>" + esc(label) + "</label><div style='font-size:13px;padding-top:4px'>" + valHtml + "</div></div>";
+}
+function fichaCredencialHTML(d) {
+  d = d || {};
+  var c = d.credencial_actual;
+  var h = "<div class='ficha-sec'><h3>Credencial actual</h3>";
+  if (!c) {
+    h += "<div class='ficha-empty'><i class='bi bi-card-checklist'></i>Sin credencial registrada. Podés generarla desde las acciones.</div>";
+  } else {
+    var baja = fichaCredFlag(c, "baja");
+    var pagada = fichaCredFlag(c, "pagado");
+    var sinCargo = fichaCredFlag(c, "sin_cargo");
+    h += "<div style='display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px'>" + fichaBadgeEstado(c) +
+      " <span class='badge " + (baja ? "bg-r" : "bg-g") + "'>" + (baja ? "DADA DE BAJA" : "HABILITADA") + "</span>" +
+      " <span class='badge " + ((pagada || sinCargo) ? "bg-g" : "bg-a") + "'>" + (sinCargo ? "SIN CARGO" : (pagada ? "PAGADA" : "PENDIENTE DE PAGO")) + "</span></div>";
+    h += "<div class='ficha-grid'>" +
+      fichaDato("Generada", esc(fichaFecha(fichaCredDato(c, ["fecha_generada", "fecha_generacion", "fecha"])))) +
+      fichaDato("Impresión", esc(fichaFecha(fichaCredDato(c, ["fecha_impresion", "fecha_impreso", "fecha_impresion"]))) + " " + fichaFlagBadge(fichaCredFlag(c, "impreso"))) +
+      fichaDato("Entrega", esc(fichaFecha(fichaCredDato(c, ["fecha_entrega", "fecha_entregado"]))) + " " + fichaFlagBadge(fichaCredFlag(c, "entregado"))) +
+      fichaDato("Pago", esc(fichaFecha(fichaCredDato(c, ["fecha_pago", "fecha_pagado"]))) + " " + fichaFlagBadge(pagada)) +
+      fichaDato("Vencimiento", esc(fichaFecha(fichaCredDato(c, ["fecha_vencimiento", "vencimiento"])))) +
+      fichaDato("Baja", esc(fichaFecha(fichaCredDato(c, ["fecha_baja"]))) + " " + fichaFlagBadge(baja)) +
+      fichaDato("Importe pagado", esc(fichaMoney(fichaCredDato(c, ["importe_pagado", "importe"])))) +
+      fichaDato("Medio de pago", esc(fichaCredDato(c, ["medio_pago"]) || "-")) +
+      fichaDato("Arancel vigente", esc(fichaMoney(d.arancel_vigente || (c && c.arancel_vigente)))) +
+      fichaDato("Deuda", "<b>" + esc(fichaMoney(d.deuda || (c && c.deuda))) + "</b>") +
+      "</div>";
+  }
+  var tiene = !!c;
+  var bajaC = tiene && fichaCredFlag(c, "baja");
+  h += "<div class='ficha-acciones'>" +
+    "<button class='btn btn-p' id='fichaBtnGenerar' onclick='fichaAccion(\"generar\")'><i class='bi bi-plus-circle'></i> Generar</button>" +
+    "<button class='btn btn-o' id='fichaBtnImprimir' onclick='fichaAccion(\"imprimir\")'" + (tiene && !bajaC ? "" : " disabled") + "><i class='bi bi-printer'></i> Imprimir</button>" +
+    "<button class='btn btn-o' id='fichaBtnEntregar' onclick='fichaAccion(\"entregar\")'" + (tiene && !bajaC ? "" : " disabled") + "><i class='bi bi-box-arrow-up'></i> Entregar</button>" +
+    "<button class='btn btn-o' id='fichaBtnPago' onclick='fichaAbrirPago()'" + (tiene && !bajaC ? "" : " disabled") + "><i class='bi bi-cash-coin'></i> Pago</button>" +
+    "<button class='btn " + (bajaC ? "btn-o" : "btn-d") + "' id='fichaBtnBaja' onclick='fichaAbrirBaja()'" + (tiene ? "" : " disabled") + ">" +
+    (bajaC ? "<i class='bi bi-arrow-counterclockwise'></i> Reactivar" : "<i class='bi bi-x-circle'></i> Dar de baja") + "</button>" +
+    "</div>" +
+    "<div class='ficha-msg' id='fichaAccionMsg'></div>" +
+    "<div id='fichaPagoPanel' style='display:none'></div>" +
+    "<div id='fichaBajaPanel' style='display:none'></div>";
+  return h + "</div>";
+}
+function fichaAccion(tipo) {
+  var msg = $("fichaAccionMsg");
+  var dni = FICHA.persona && FICHA.persona.dni;
+  if (!dni) { fichaSetMsg(msg, "La ficha no tiene DNI: no se pueden ejecutar acciones de credencial.", "err"); return; }
+  fichaSetMsg(msg, "Procesando...", "info");
+  var p;
+  if (tipo === "generar") {
+    p = api("/credenciales/generar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dni: String(dni) }) });
+  } else if (tipo === "imprimir") {
+    p = api("/credenciales/impresion/" + encodeURIComponent(dni), { method: "PUT" });
+  } else if (tipo === "entregar") {
+    p = api("/credenciales/entrega/" + encodeURIComponent(dni), { method: "PUT" });
+  } else { fichaSetMsg(msg, "Acción desconocida.", "err"); return; }
+  p.then(function (r) {
+    if (r && r.error) throw new Error(r.error);
+    var m = (r && (r.mensaje || r.aviso)) || "Operación realizada.";
+    fichaSetMsg(msg, m, "ok");
+    toast(m, true);
+    recargarFicha();
+  }).catch(function (e) { fichaSetMsg(msg, "No se pudo completar la acción: " + (e && e.message), "err"); });
+}
+function fichaCerrarPago() {
+  var box = $("fichaPagoPanel");
+  if (box) { box.innerHTML = ""; box.style.display = "none"; }
+  FICHA.cajaPeriodo = 0;
+}
+function fichaAbrirPago() {
+  var d = FICHA.datos || {};
+  var c = d.credencial_actual;
+  var box = $("fichaPagoPanel");
+  if (!box) return;
+  var imp = Number(d.deuda || 0) || Number(d.arancel_vigente || 0) || Number(c && (c.arancel_vigente || c.deuda)) || 0;
+  FICHA.cajaPeriodo = 0;
+  box.style.display = "block";
+  box.innerHTML = "<div class='ficha-obrero-panel'><div class='ficha-grid'>" +
+    "<div class='fg'><label class='fl' for='fichaPagoMedio'>Medio de pago</label><select class='fs' id='fichaPagoMedio'><option value='EFECTIVO'>EFECTIVO</option><option value='TRANSFERENCIA'>TRANSFERENCIA</option><option value='TARJETA'>TARJETA</option><option value='OTRO'>OTRO</option></select></div>" +
+    "<div class='fg'><label class='fl' for='fichaPagoImporte'>Importe</label><input class='fi' type='number' step='0.01' min='0' id='fichaPagoImporte' value='" + imp + "'></div>" +
+    "</div><div class='ficha-aviso' id='fichaPagoCaja'><i class='bi bi-info-circle'></i><span id='fichaPagoCajaTxt'>Consultando caja...</span></div>" +
+    "<div class='ficha-acciones'><button class='btn btn-p' id='fichaBtnConfirmarPago' onclick='fichaConfirmarPago()'><i class='bi bi-check2-circle'></i> Confirmar pago</button>" +
+    "<button class='btn btn-o' onclick='fichaCerrarPago()'><i class='bi bi-x-lg'></i> Cancelar</button></div>" +
+    "<div class='ficha-msg' id='fichaPagoMsg'></div></div>";
+  api("/caja/resumen").then(function (r) {
+    var per = r && r.periodo;
+    var txt = $("fichaPagoCajaTxt");
+    if (per && num(per.id_periodo)) {
+      FICHA.cajaPeriodo = num(per.id_periodo);
+      if (txt) txt.textContent = "Caja abierta: período " + (per.periodo || ("#" + FICHA.cajaPeriodo)) + ". El cobro se registrará en la caja.";
+    } else {
+      FICHA.cajaPeriodo = 0;
+      if (txt) txt.textContent = "No hay período de caja abierto: el pago se registrará por la vía legacy (credencial).";
+    }
+    var inp = $("fichaPagoImporte");
+    if (inp && Number(inp.value) <= 0) {
+      var ar = Number(r && (r.arancel && r.arancel.importe)) || Number(r && r.arancel_importe) || 0;
+      if (ar > 0) inp.value = String(ar);
+    }
+  }).catch(function () {
+    FICHA.cajaPeriodo = 0;
+    var txt = $("fichaPagoCajaTxt");
+    if (txt) txt.textContent = "No se pudo consultar la caja: el pago se registrará por la vía legacy (credencial).";
+  });
+}
+function fichaConfirmarPago() {
+  var msg = $("fichaPagoMsg");
+  var dni = FICHA.persona && FICHA.persona.dni;
+  if (!dni) { fichaSetMsg(msg, "La ficha no tiene DNI.", "err"); return; }
+  var inp = $("fichaPagoImporte");
+  var imp = Number(inp && inp.value);
+  if (!isFinite(imp) || imp < 0) { fichaSetMsg(msg, "El importe no puede ser negativo.", "err"); return; }
+  var medio = $("fichaPagoMedio") ? $("fichaPagoMedio").value : "EFECTIVO";
+  var btn = $("fichaBtnConfirmarPago");
+  if (btn) { btn.disabled = true; btn.innerHTML = "Procesando..."; }
+  function fin() { var b = $("fichaBtnConfirmarPago"); if (b) { b.disabled = false; b.innerHTML = "<i class='bi bi-check2-circle'></i> Confirmar pago"; } }
+  if (FICHA.cajaPeriodo > 0) {
+    api("/caja/periodo/" + FICHA.cajaPeriodo + "/cobro", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dnis: [String(dni)], medio_pago: medio, importe_total: imp, sin_cargo: imp === 0, concepto: "Credencial" })
+    }).then(function (res) {
+      if (res && res.error) throw new Error(res.error);
+      var rec = res && res.recibo;
+      var m = "Cobro registrado en caja" + (rec ? (" · Recibo N° " + num(rec.numero)) : "") + ".";
+      fichaSetMsg(msg, m, "ok");
+      toast(m, true);
+      fin();
+      recargarFicha();
+    }).catch(function (e) {
+      fichaSetMsg(msg, "No se pudo registrar el pago en caja: " + (e && e.message), "err");
+      fin();
+    });
+  } else {
+    api("/credenciales/pago/" + encodeURIComponent(dni), { method: "PUT" }).then(function (r) {
+      var m = (r && (r.aviso || r.mensaje)) || "Pago registrado (vía legacy, sin período de caja abierto).";
+      fichaSetMsg(msg, m, "warn");
+      toast(m, true);
+      fin();
+      recargarFicha();
+    }).catch(function (e) {
+      fichaSetMsg(msg, "No se pudo registrar el pago: " + (e && e.message), "err");
+      fin();
+    });
+  }
+}
+function fichaCerrarBaja() {
+  var box = $("fichaBajaPanel");
+  if (box) { box.innerHTML = ""; box.style.display = "none"; }
+}
+function fichaAbrirBaja() {
+  var box = $("fichaBajaPanel");
+  if (!box) return;
+  var c = FICHA.datos && FICHA.datos.credencial_actual;
+  var baja = fichaCredFlag(c, "baja");
+  box.style.display = "block";
+  box.innerHTML = "<div class='ficha-obrero-panel'><div class='ficha-aviso'><i class='bi bi-exclamation-triangle'></i><span>" +
+    (baja ? "¿Reactivar la credencial de esta persona? La operación queda registrada en auditoría." : "¿Confirmar la baja de la credencial? La operación queda registrada en auditoría.") +
+    "</span></div><div class='ficha-acciones'>" +
+    "<button class='btn btn-d' id='fichaBtnConfirmarBaja' onclick='fichaConfirmarBaja()'>" + (baja ? "Reactivar" : "Confirmar baja") + "</button>" +
+    "<button class='btn btn-o' onclick='fichaCerrarBaja()'>Cancelar</button></div>" +
+    "<div class='ficha-msg' id='fichaBajaMsg'></div></div>";
+}
+function fichaConfirmarBaja() {
+  var msg = $("fichaBajaMsg");
+  var dni = FICHA.persona && FICHA.persona.dni;
+  if (!dni) { fichaSetMsg(msg, "La ficha no tiene DNI.", "err"); return; }
+  var c = FICHA.datos && FICHA.datos.credencial_actual;
+  var nueva = fichaCredFlag(c, "baja") ? "N" : "S";
+  var btn = $("fichaBtnConfirmarBaja");
+  if (btn) { btn.disabled = true; btn.innerHTML = "Procesando..."; }
+  api("/credenciales/baja/" + encodeURIComponent(dni), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ baja: nueva }) })
+    .then(function (r) {
+      var m = (r && (r.mensaje || r.aviso)) || (nueva === "S" ? "Credencial dada de baja." : "Credencial reactivada.");
+      toast(m, true);
+      recargarFicha();
+    })
+    .catch(function (e) {
+      fichaSetMsg(msg, "No se pudo actualizar la baja: " + (e && e.message), "err");
+      if (btn) { btn.disabled = false; btn.innerHTML = (nueva === "S" ? "Confirmar baja" : "Reactivar"); }
+    });
+}
+
+/* ---------- Historial ---------- */
+function fichaHistorialHTML(d) {
+  var list = Array.isArray(d && d.credenciales) ? d.credenciales.slice() : [];
+  if (!list.length) return "<div class='ficha-sec'><h3>Historial de credenciales</h3><div class='ficha-empty'><i class='bi bi-clock-history'></i>Sin credenciales registradas para esta persona.</div></div>";
+  list.sort(function (a, b) {
+    return String(fichaCredDato(b, ["fecha_generada", "fecha_generacion", "fecha"])).localeCompare(String(fichaCredDato(a, ["fecha_generada", "fecha_generacion", "fecha"])));
+  });
+  var h = "<div class='ficha-sec'><h3>Historial de credenciales (" + list.length + ")</h3><div class='ficha-tabla-wrap'><table><thead><tr>" +
+    "<th>Generada</th><th>Vencimiento</th><th>Impresión</th><th>Entrega</th><th>Pago</th><th>Importe</th><th>Medio</th><th>Estado</th></tr></thead><tbody>";
+  list.forEach(function (c) {
+    h += "<tr>" +
+      "<td>" + esc(fichaFecha(fichaCredDato(c, ["fecha_generada", "fecha_generacion", "fecha"]))) + "</td>" +
+      "<td>" + esc(fichaFecha(fichaCredDato(c, ["fecha_vencimiento", "vencimiento"]))) + "</td>" +
+      "<td>" + fichaFlagBadge(fichaCredFlag(c, "impreso")) + "</td>" +
+      "<td>" + fichaFlagBadge(fichaCredFlag(c, "entregado")) + "</td>" +
+      "<td>" + fichaFlagBadge(fichaCredFlag(c, "pagado")) + "</td>" +
+      "<td>" + esc(fichaMoney(fichaCredDato(c, ["importe_pagado", "importe"]))) + "</td>" +
+      "<td>" + esc(fichaCredDato(c, ["medio_pago"]) || "-") + "</td>" +
+      "<td>" + fichaBadgeEstado(c) + "</td></tr>";
+  });
+  return h + "</tbody></table></div></div>";
+}
+
+/* ---------- Pagos y recibos ---------- */
+function fichaResumen(d) {
+  d = d || {};
+  var r = d.resumen || {};
+  var movs = Array.isArray(d.movimientos) ? d.movimientos : [];
+  var pagado = Number(r.pagado_total || r.cobrado_total || 0);
+  var devuelto = Number(r.devuelto_total || 0);
+  if (!pagado) {
+    movs.forEach(function (m) {
+      var imp = Number(m.importe || 0);
+      var ingreso = m.es_ingreso === "S" || m.es_ingreso === true || String(m.tipo || "").toUpperCase().indexOf("COBRO") >= 0;
+      if (ingreso) pagado += imp;
+    });
+  }
+  if (!devuelto) {
+    movs.forEach(function (m) {
+      var imp = Number(m.importe || 0);
+      var egreso = m.es_ingreso === "N" || m.es_ingreso === false || String(m.tipo || "").toUpperCase().indexOf("DEVOL") >= 0;
+      if (egreso) devuelto += imp;
+    });
+  }
+  return {
+    pagado_total: pagado,
+    devuelto_total: devuelto,
+    deuda: Number(r.deuda || d.deuda || 0),
+    arancel: Number(r.arancel || d.arancel_vigente || 0),
+    credenciales_count: num(r.credenciales_count) || (Array.isArray(d.credenciales) ? d.credenciales.length : 0),
+    recibos_count: num(r.recibos_count) || (Array.isArray(d.recibos) ? d.recibos.length : 0)
+  };
+}
+function fichaPagosHTML(d) {
+  d = d || {};
+  var res = fichaResumen(d);
+  var movs = Array.isArray(d.movimientos) ? d.movimientos : [];
+  var recs = Array.isArray(d.recibos) ? d.recibos : [];
+  var h = "<div class='ficha-sec'><h3>Pagos y recibos</h3><div class='ficha-tot'>" +
+    "<div class='box'><div class='v'>" + esc(fichaMoney(res.pagado_total)) + "</div><div class='l'>Cobrado</div></div>" +
+    "<div class='box'><div class='v'>" + esc(fichaMoney(res.devuelto_total)) + "</div><div class='l'>Devuelto</div></div>" +
+    "<div class='box'><div class='v'>" + esc(fichaMoney(res.deuda)) + "</div><div class='l'>Deuda</div></div>" +
+    "<div class='box'><div class='v'>" + num(res.recibos_count) + "</div><div class='l'>Recibos</div></div>" +
+    "</div>";
+  h += "<h3>Movimientos de caja (" + movs.length + ")</h3>";
+  if (!movs.length) h += "<div class='ficha-empty'><i class='bi bi-cash-stack'></i>Sin movimientos de caja vinculados.</div>";
+  else {
+    h += "<div class='ficha-tabla-wrap'><table><thead><tr><th>Tipo</th><th>Fecha</th><th>Importe</th><th>Medio</th><th>Estado</th><th>Período</th><th>Concepto</th></tr></thead><tbody>";
+    movs.forEach(function (m) {
+      h += "<tr><td>" + esc(m.tipo || "-") + "</td><td>" + esc(fichaFecha(m.fecha)) + "</td><td>" + esc(fichaMoney(m.importe)) + "</td><td>" +
+        esc(m.medio_pago || "-") + "</td><td>" + esc(m.estado || "-") + "</td><td>" + esc(m.periodo || (m.id_periodo ? ("#" + num(m.id_periodo)) : "-")) +
+        "</td><td>" + esc(m.concepto || "-") + "</td></tr>";
+    });
+    h += "</tbody></table></div>";
+  }
+  h += "<h3 style='margin-top:16px'>Recibos (" + recs.length + ")</h3>";
+  if (!recs.length) h += "<div class='ficha-empty'><i class='bi bi-receipt'></i>Sin recibos vinculados.</div>";
+  else {
+    h += "<div class='ficha-tabla-wrap'><table><thead><tr><th>N°</th><th>Fecha</th><th>Importe</th><th>Medio</th><th>Estado</th><th>Período</th></tr></thead><tbody>";
+    recs.forEach(function (r) {
+      h += "<tr><td><strong>" + num(r.numero) + "</strong></td><td>" + esc(fichaFecha(r.fecha)) + "</td><td>" + esc(fichaMoney(r.importe)) +
+        "</td><td>" + esc(r.medio_pago || "-") + "</td><td>" + esc(r.estado || "-") + "</td><td>" + esc(r.periodo || "-") + "</td></tr>";
+    });
+    h += "</tbody></table></div>";
+  }
+  if (num(d.recibos_sin_vinculo) > 0) {
+    h += "<div class='ficha-aviso'><i class='bi bi-info-circle'></i><span>" + num(d.recibos_sin_vinculo) + " recibo(s) histórico(s) no atribuibles a esta persona.</span></div>";
+  }
+  return h + "</div>";
+}
+
+/* ---------- Membresia, obrero, cargos y bajas ---------- */
+function fichaTablaSimple(headers, rows) {
+  if (!rows.length) return "";
+  var h = "<div class='ficha-tabla-wrap'><table><thead><tr>";
+  headers.forEach(function (x) { h += "<th>" + esc(x) + "</th>"; });
+  h += "</tr></thead><tbody>" + rows.join("") + "</tbody></table></div>";
+  return h;
+}
+function fichaObrerosTabla(obreros) {
+  if (!obreros.length) return "<div class='ficha-empty'><i class='bi bi-person-workspace'></i>Sin registros de obrero.</div>";
+  var rows = obreros.map(function (o) {
+    return "<tr><td>" + esc(o.tipo_obrero || o.ministerio || o.nombre_ministerio || "-") + "</td><td>" + esc(o.nivel_autorizacion || "-") +
+      "</td><td>" + esc(fichaFecha(o.fecha_nombramiento || o.fecha_registro)) + "</td><td>" + esc(o.licencia_numero || "-") + "</td><td>" +
+      (String(o.activo || "S").toUpperCase() === "N" ? "<span class='badge bg-r'>Inactivo</span>" : "<span class='badge bg-g'>Activo</span>") + "</td></tr>";
+  });
+  return fichaTablaSimple(["Tipo / Ministerio", "Nivel", "Nombramiento", "Licencia", "Estado"], rows);
+}
+function fichaMembresiaHTML(d) {
+  d = d || {};
+  var h = "";
+  var mems = Array.isArray(d.membresias) ? d.membresias : [];
+  h += "<div class='ficha-sec'><h3>Membresía</h3>";
+  if (!mems.length) h += "<div class='ficha-empty'><i class='bi bi-person-dash'></i>No está registrado como miembro.</div>";
+  else {
+    var m = null;
+    for (var i = 0; i < mems.length; i++) { if (String(mems[i].activo || "S").toUpperCase() !== "N") { m = mems[i]; break; } }
+    m = m || mems[0];
+    h += "<div class='ficha-grid'>" +
+      fichaDato("Filial", esc(m.filial_nombre || "-")) +
+      fichaDato("Estado", estadoBadge(m)) +
+      fichaDato("Fecha de ingreso", esc(fichaFecha(m.fecha_ingreso))) +
+      fichaDato("Tipo de ingreso", esc(m.tipo_ingreso || "-")) +
+      "</div>";
+    if (mems.length > 1) {
+      var rowsM = mems.map(function (x) {
+        return "<tr><td>" + esc(x.filial_nombre || "-") + "</td><td>" + esc(fichaFecha(x.fecha_ingreso)) + "</td><td>" + esc(x.tipo_ingreso || "-") + "</td><td>" + estadoBadge(x) + "</td></tr>";
+      });
+      h += "<div style='margin-top:12px'>" + fichaTablaSimple(["Filial", "Ingreso", "Tipo", "Estado"], rowsM) + "</div>";
+    }
+  }
+  h += "</div>";
+  var obreros = Array.isArray(d.obreros) ? d.obreros : [];
+  var est = fichaAltaObreroEstado(d);
+  h += "<div class='ficha-sec'><h3>Obrero</h3>";
+  if (est.obrero) {
+    h += "<div style='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px'><span class='badge bg-g'>Obrero</span><span class='ficha-msg info' style='margin:0'>" + esc(est.motivo) + "</span></div>" + fichaObrerosTabla(obreros);
+  } else if (est.puede) {
+    h += "<div class='ficha-aviso'><i class='bi bi-info-circle'></i><span>No es obrero activo. El tipo de obrero se toma del ministerio de la persona: <b>" + esc(est.ministerio) + "</b>.</span></div>" +
+      "<div class='ficha-acciones'><button class='btn btn-p' id='fichaBtnAltaObrero' onclick='fichaAbrirAltaObrero()'><i class='bi bi-person-plus'></i> Alta como obrero</button></div>" +
+      "<div id='fichaAltaObreroPanel'></div>";
+  } else {
+    h += "<div class='ficha-aviso'><i class='bi bi-exclamation-circle'></i><span>" + esc(est.motivo) + "</span>" +
+      (est.requiereMinisterio ? " <button class='btn btn-o btn-sm' onclick='fichaIrADatos(\"ministerio\")'><i class='bi bi-pencil'></i> Cargar ministerio en Datos</button>" : "") + "</div>" +
+      (obreros.length ? fichaObrerosTabla(obreros) : "");
+  }
+  h += "</div>";
+  var cargos = Array.isArray(d.cargos) ? d.cargos : [];
+  h += "<div class='ficha-sec'><h3>Cargos</h3>";
+  if (!cargos.length) h += "<div class='ficha-empty'><i class='bi bi-award'></i>Sin cargos registrados.</div>";
+  else {
+    var rowsC = cargos.map(function (c) {
+      return "<tr><td>" + esc(c.cargo || c.nombre_cargo || "-") + "</td><td>" + esc(fichaFecha(c.fecha_desde || c.fecha_inicio)) + "</td><td>" +
+        esc(fichaFecha(c.fecha_hasta || c.fecha_fin)) + "</td><td>" + esc(c.documento_acta || "-") + "</td></tr>";
+    });
+    h += fichaTablaSimple(["Cargo", "Desde", "Hasta", "Acta"], rowsC);
+  }
+  h += "</div>";
+  var bajas = Array.isArray(d.bajas) ? d.bajas : [];
+  h += "<div class='ficha-sec'><h3>Bajas de membresía</h3>";
+  if (!bajas.length) h += "<div class='ficha-empty'><i class='bi bi-person-dash'></i>Sin bajas registradas.</div>";
+  else {
+    var rowsB = bajas.map(function (b) {
+      return "<tr><td>" + esc(fichaFecha(b.fecha_baja)) + "</td><td>" + esc(b.motivo || b.descripcion || "-") + "</td><td>" + esc(b.usuario || b.registrado_por || "-") + "</td></tr>";
+    });
+    h += fichaTablaSimple(["Fecha", "Motivo", "Registrado por"], rowsB);
+  }
+  return h + "</div>";
+}
+var FICHA_MEM_CACHE = {};
+function fichaCargarMinisteriosSiFalta() {
+  if (FICHA.catalogos.cargados.ministerios && FICHA.catalogos.ministerios.length) return Promise.resolve(FICHA.catalogos.ministerios);
+  return api("/ministerios?incluir_inactivos=1").then(function (list) {
+    FICHA.catalogos.ministerios = list || [];
+    FICHA.catalogos.cargados.ministerios = true;
+    return FICHA.catalogos.ministerios;
+  }).catch(function () { FICHA.catalogos.cargados.ministerios = true; return FICHA.catalogos.ministerios; });
+}
+function fichaAltaObreroPanelHTML(est, prefix) {
+  prefix = prefix || "fichaObrero";
+  var opts = "";
+  (FICHA.catalogos.ministerios || []).forEach(function (m) {
+    var n = String(m.nombre || "").trim();
+    if (!n) return;
+    opts += "<option value='" + esc(n) + "'" + (n === est.ministerio ? " selected" : "") + ">" + esc(n) + "</option>";
+  });
+  if (!opts) opts = "<option value='" + esc(est.ministerio) + "' selected>" + esc(est.ministerio) + "</option>";
+  var hoy = fichaHoyISO();
+  return "<div class='ficha-obrero-panel'>" +
+    "<div class='ficha-msg info' style='margin-top:0;margin-bottom:10px'>Ministerio: <b>" + esc(est.ministerio) + "</b> · tipo de obrero precargado desde el catálogo.</div>" +
+    "<div class='ficha-grid'>" +
+    "<div class='fg'><label class='fl' for='" + prefix + "_tipo'>Ministerio / tipo de obrero</label><select class='fs' id='" + prefix + "_tipo'>" + opts + "</select></div>" +
+    "<div class='fg'><label class='fl' for='" + prefix + "_nivel'>Nivel de autorización</label><input class='fi' type='number' min='1' id='" + prefix + "_nivel' value='1'></div>" +
+    "<div class='fg'><label class='fl' for='" + prefix + "_fecha'>Fecha de nombramiento</label><input class='fi' type='date' id='" + prefix + "_fecha' value='" + hoy + "'></div>" +
+    "<div class='fg'><label class='fl' for='" + prefix + "_lic'>Licencia (opcional)</label><input class='fi' id='" + prefix + "_lic' value=''></div>" +
+    "<div class='fg fg-full'><label class='fl' for='" + prefix + "_obs'>Observaciones</label><input class='fi' id='" + prefix + "_obs'></div>" +
+    "</div><div class='ficha-acciones'>" +
+    "<button class='btn btn-p' id='" + prefix + "_confirmar' onclick='fichaConfirmarAltaObrero(\"" + prefix + "\"," + num(est.id_miembro) + ")'><i class='bi bi-check2-circle'></i> Confirmar alta</button>" +
+    "<button class='btn btn-o' onclick='fichaCerrarAltaObrero(\"" + prefix + "\")'>Cancelar</button></div>" +
+    "<div class='ficha-msg' id='" + prefix + "_msg'></div></div>";
+}
+function fichaAbrirAltaObrero() {
+  var est = fichaAltaObreroEstado(FICHA.datos);
+  var box = $("fichaAltaObreroPanel");
+  if (!box) return;
+  if (!est.puede) { box.innerHTML = "<div class='ficha-msg err'>" + esc(est.motivo) + "</div>"; return; }
+  fichaCargarMinisteriosSiFalta().then(function () {
+    box.innerHTML = fichaAltaObreroPanelHTML(est, "fichaObrero");
+  });
+}
+function fichaCerrarAltaObrero(prefix) {
+  prefix = prefix || "fichaObrero";
+  if (prefix === "fichaObrero") {
+    var box = $("fichaAltaObreroPanel");
+    if (box) box.innerHTML = "";
+  } else {
+    var tr = $("altaObreroRow_" + prefix.replace("obl", ""));
+    if (tr) { tr.style.display = "none"; tr.cells[0].innerHTML = ""; }
+  }
+}
+function fichaConfirmarAltaObrero(prefix, idMiembro) {
+  prefix = prefix || "fichaObrero";
+  var msg = $(prefix + "_msg");
+  var v = {
+    tipo_obrero: $(prefix + "_tipo") ? $(prefix + "_tipo").value : "",
+    nivel_autorizacion: $(prefix + "_nivel") ? $(prefix + "_nivel").value : 1,
+    fecha_nombramiento: $(prefix + "_fecha") ? $(prefix + "_fecha").value : "",
+    licencia_numero: $(prefix + "_lic") ? $(prefix + "_lic").value : "",
+    observaciones: $(prefix + "_obs") ? $(prefix + "_obs").value : ""
+  };
+  var err = fichaValidarAltaObrero(v);
+  if (err) { fichaSetMsg(msg, err, "err"); return; }
+  var id = num(idMiembro) || fichaAltaObreroEstado(FICHA.datos).id_miembro;
+  if (!id) { fichaSetMsg(msg, "No se encontró la membresía para el alta.", "err"); return; }
+  var btn = $(prefix + "_confirmar");
+  if (btn) { btn.disabled = true; btn.innerHTML = "Procesando..."; }
+  api("/miembros/" + id + "/alta-obrero", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fichaAltaObreroBody(v)) })
+    .then(function (r) {
+      if (r && r.error) throw new Error(r.error);
+      toast("Alta como obrero registrada", true);
+      if (prefix === "fichaObrero") {
+        cargarFicha({ silencioso: true }).then(function () { fichaMostrarTab("membresia"); });
+      } else {
+        loadListM("miembros");
+      }
+    })
+    .catch(function (e) {
+      var txt = String((e && e.message) || "");
+      if (/409|obrero activo|ya tiene/i.test(txt)) txt = "Ya es obrero activo: no se duplica el alta.";
+      fichaSetMsg(msg, txt || "No se pudo registrar el alta.", "err");
+      if (btn) { btn.disabled = false; btn.innerHTML = "<i class='bi bi-check2-circle'></i> Confirmar alta"; }
+    });
+}
+/* Adenda: alta de obrero desde la lista de Miembros, con panel inline en la fila. */
+function toggleAltaObreroLista(idMiembro, idPersona) {
+  var mid = num(idMiembro), pid = num(idPersona);
+  var tr = $("altaObreroRow_" + mid);
+  if (!tr) return;
+  if (tr.style.display !== "none") { tr.style.display = "none"; tr.cells[0].innerHTML = ""; return; }
+  var td = tr.cells[0];
+  td.innerHTML = "<div class='alta-obrero-box'><div class='ld'><i class='bi bi-arrow-repeat'></i> Cargando datos de la persona...</div></div>";
+  tr.style.display = "";
+  Promise.all([api("/personas/" + pid + "/ficha"), fichaCargarMinisteriosSiFalta()]).then(function (r) {
+    var d = r[0] || {};
+    var est = fichaAltaObreroEstado(d);
+    if (est.obrero) {
+      td.innerHTML = "<div class='alta-obrero-box'><div class='ficha-msg warn'>Ya es obrero activo: la acción está deshabilitada.</div><div class='ficha-acciones'><button class='btn btn-o btn-sm' onclick='toggleAltaObreroLista(" + mid + "," + pid + ")'>Cerrar</button></div></div>";
+      return;
+    }
+    if (!est.puede) {
+      td.innerHTML = "<div class='alta-obrero-box'><div class='ficha-msg err'>" + esc(est.motivo) + "</div>" +
+        (est.requiereMinisterio ? "<div class='ficha-acciones'><button class='btn btn-p btn-sm' onclick='cerrarAltaObreroListaYFicha(" + mid + "," + pid + ")'><i class='bi bi-pencil'></i> Editar persona y cargar ministerio</button></div>" : "") +
+        "<div class='ficha-acciones'><button class='btn btn-o btn-sm' onclick='toggleAltaObreroLista(" + mid + "," + pid + ")'>Cerrar</button></div></div>";
+      return;
+    }
+    td.innerHTML = "<div class='alta-obrero-box'>" + fichaAltaObreroPanelHTML(est, "obl" + mid) + "</div>";
+  }).catch(function (e) {
+    td.innerHTML = "<div class='alta-obrero-box'><div class='ficha-msg err'>No se pudo cargar la ficha: " + esc((e && e.message) || "") + "</div></div>";
+  });
+}
+function cerrarAltaObreroListaYFicha(idMiembro, idPersona) {
+  var tr = $("altaObreroRow_" + num(idMiembro));
+  if (tr) { tr.style.display = "none"; tr.cells[0].innerHTML = ""; }
+  openFicha(num(idPersona), { origen: "miembros" });
+  setTimeout(function () { fichaIrADatos("ministerio"); }, 800);
+}
+
+/* ---------- Suspensiones ---------- */
+function fichaSuspensionesHTML(d) {
+  var list = Array.isArray(d && d.suspensiones) ? d.suspensiones : [];
+  var h = "<div class='ficha-sec'><h3>Suspensiones de credencial</h3>";
+  if (!list.length) return h + "<div class='ficha-empty'><i class='bi bi-slash-circle'></i>Sin suspensiones registradas.</div></div>";
+  var rows = list.map(function (s) {
+    return "<tr><td>" + esc(s.credencial || s.id_credencial || "-") + "</td><td>" + esc(s.numero || s.numero_credencial || "-") + "</td><td>" +
+      esc(s.motivo || "-") + "</td><td>" + esc(fichaFecha(s.fecha_desde || s.fecha_inicio)) + "</td><td>" + esc(fichaFecha(s.fecha_hasta || s.fecha_fin)) +
+      "</td><td>" + (s.levantado_por || s.activo === "N" ? esc(s.levantado_por || "Levantada") : "<span class='badge bg-r'>Activa</span>") +
+      "</td><td>" + esc(s.descripcion || s.observaciones || "-") + "</td></tr>";
+  });
+  return h + fichaTablaSimple(["Credencial", "N°", "Motivo", "Desde", "Hasta", "Estado", "Descripción"], rows) + "</div>";
+}
+
+/* ---------- Fotos y auditoria ---------- */
+function fichaFotoSrc(b64) {
+  var s = String(b64 == null ? "" : b64).trim();
+  if (!s || !/^[A-Za-z0-9+/=\s]+$/.test(s) || s.length < 32) return "";
+  return "data:image/jpeg;base64," + s.replace(/\s+/g, "");
+}
+function fichaFotosHTML(d) {
+  d = d || {};
+  var fotos = Array.isArray(d.fotos) ? d.fotos : [];
+  var aud = Array.isArray(d.auditoria) ? d.auditoria : [];
+  var h = "<div class='ficha-sec'><h3>Fotos (" + fotos.length + ")</h3>";
+  if (!fotos.length) h += "<div class='ficha-empty'><i class='bi bi-image'></i>Sin historial de fotos.</div>";
+  else {
+    h += "<div class='ficha-grid'>";
+    fotos.forEach(function (f) {
+      var src = fichaFotoSrc(f.foto_base64 || f.foto);
+      h += "<div class='fg'><div style='width:100%;height:110px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center'>" +
+        (src ? "<img src='" + src + "' style='width:100%;height:100%;object-fit:cover' alt='Foto'>" : "<i class='bi bi-image' style='font-size:26px;color:var(--text3)'></i>") +
+        "</div><div style='font-size:12px;color:var(--text2);margin-top:6px'>" + esc(fichaFecha(f.fecha || f.fecha_registro)) + " · " +
+        esc(f.origen || f.tipo || "Foto") + "</div><div style='font-size:11px;color:var(--text3)'>" + esc(f.descripcion || f.usuario || "") + "</div></div>";
+    });
+    h += "</div>";
+  }
+  h += "<h3 style='margin-top:16px'>Auditoría (" + aud.length + ")</h3>";
+  if (!aud.length) h += "<div class='ficha-empty'><i class='bi bi-journal-text'></i>Sin registros de auditoría.</div>";
+  else {
+    var rows = aud.map(function (a) {
+      return "<tr><td>" + esc(fichaFecha(a.fecha || a.fecha_hora)) + "</td><td>" + esc(a.usuario || a.usuario_nombre || "-") + "</td><td>" +
+        esc(a.accion || a.operacion || "-") + "</td><td>" + esc(a.tabla || a.entidad || "-") + "</td><td>" + esc(String(a.datos || a.detalle || a.descripcion || "-").slice(0, 160)) + "</td></tr>";
+    });
+    h += fichaTablaSimple(["Fecha", "Usuario", "Acción", "Tabla", "Datos"], rows);
+  }
+  return h + "</div>";
+}
+
+/* ---------- Navegacion del navegador y cierre de pestana ---------- */
+window.addEventListener("popstate", function () {
+  var qs = "";
+  try { qs = new URLSearchParams(location.search).get("persona") || ""; } catch (e) { qs = ""; }
+  if (qs) {
+    if (!FICHA.abierta) openFicha(qs === "nuevo" ? 0 : num(qs), { sinHistorial: true, origen: "personas" });
+    return;
+  }
+  if (!FICHA.abierta) return;
+  if (fichaDirty()) {
+    try { history.pushState({ ficha: FICHA.id || "nuevo" }, "", "?persona=" + (FICHA.id || "nuevo")); } catch (e) { /* sin historial */ }
+    fichaPedirGuardado(function () { goPageForzado(FICHA.origen || "personas"); });
+    return;
+  }
+  goPageForzado(FICHA.origen || "personas");
+});
+window.addEventListener("beforeunload", function (e) {
+  if (fichaDirty()) {
+    e.preventDefault();
+    e.returnValue = "";
+    return "";
+  }
+});
 </script>
 </body>
 </html>
