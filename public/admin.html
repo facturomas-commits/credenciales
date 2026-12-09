@@ -179,6 +179,31 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 .alta-obrero-box .ficha-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px}
 .ficha-tabla-wrap{overflow-x:auto}
 .ficha-acciones .btn-p:disabled,.ficha-acciones .btn-c:disabled{opacity:.5}
+/* Task-22: cargos, responsables, obrero y "Sin cargo" (todo inline, sin modales). */
+.ficha-form-inline{border:1px solid var(--brand);background:var(--brand-bg);border-radius:var(--radius);padding:14px;margin-top:12px}
+.ficha-form-inline .ficha-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.ficha-form-inline textarea.fi{min-height:58px;resize:vertical}
+.ficha-form-titulo{font-size:12px;font-weight:700;color:var(--brand);text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ficha-check{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--text2);cursor:pointer;padding:6px 0}
+.ficha-check input{accent-color:var(--brand);width:15px;height:15px;flex:0 0 auto}
+.ficha-tabla-wrap table td .btn-sm{margin:1px 3px 1px 0}
+.ficha-tabla-acc{white-space:nowrap}
+.ficha-sincargo{border:1px solid var(--border);background:var(--surface2);border-radius:var(--radius);padding:14px;margin-top:14px}
+.ficha-sincargo .ficha-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.ficha-sincargo-tit{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px}
+.ficha-sincargo-tit i{color:var(--brand)}
+.ficha-confirm{font-size:13px;color:var(--text);margin-bottom:10px;display:flex;gap:6px;align-items:flex-start}
+.ficha-confirm i{color:var(--amber);font-size:17px}
+.ficha-subtit{font-size:12px;color:var(--text3);margin:-6px 0 10px}
+/* Ficha Datos: filial con responsable (solo lectura) y buscador de pastor inline. */
+.ficha-filial-info{font-size:12px;color:var(--text2);margin-top:2px;min-height:16px}
+.ficha-filial-info b{color:var(--text)}
+.ficha-pastor-sel{font-size:13px;padding:8px 12px;border:1px dashed var(--border);border-radius:var(--radius-sm);background:var(--surface2);margin-bottom:8px;color:var(--text);overflow-wrap:anywhere}
+.ficha-pastor-buscar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ficha-pastor-buscar .fi{flex:1 1 190px;width:auto}
+.ficha-pastor-resultados{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.ficha-pastor-op{text-align:left;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius-sm);padding:8px 10px;font-size:12px;cursor:pointer}
+.ficha-pastor-op:hover{border-color:var(--brand);background:var(--brand-bg)}
 @media(max-width:768px){
   .ficha-head{padding:14px;gap:12px}
   .ficha-avatar{width:52px;height:52px;font-size:19px}
@@ -190,6 +215,8 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
   .ficha-guard .acc{margin-left:0;width:100%}
   .ficha-guard .acc .btn{flex:1;justify-content:center}
   .ficha-tot .box{min-width:110px;flex:1}
+  .ficha-form-inline .ficha-grid,.ficha-sincargo .ficha-grid{grid-template-columns:1fr}
+  .ficha-tabla-acc{white-space:normal}
 }
 </style>
 </head>
@@ -1747,18 +1774,245 @@ function fichaValidarAltaObrero(v) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(b.fecha_nombramiento)) return "La fecha de nombramiento es obligatoria (AAAA-MM-DD).";
   return "";
 }
+
+/* ===== Task-22: helpers puros de cargos, responsables, obrero y "Sin cargo" ===== */
+var FICHA_CARGOS_SUGERIDOS = ["Pastor", "Presbítero", "Anciano", "Diácono", "Diaconisa", "Evangelista", "Misionero/a", "Responsable de Filial", "Responsable de Anexo", "Secretario", "Tesorero", "Otro"];
+function fichaSoloFecha(v) {
+  var s = String(v == null ? "" : v).trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
+}
+function fichaEnteroOpcional(v, minimo) {
+  var s = String(v == null ? "" : v).trim();
+  if (!/^\d+$/.test(s)) return null;
+  var n = parseInt(s, 10);
+  if (isNaN(n) || n < (minimo == null ? 0 : minimo)) return null;
+  return n;
+}
+function fichaEmailValido(s) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || "").trim());
+}
+function fichaCargoId(c) {
+  c = c || {};
+  return parseInt(c.id_historial_cargo || c.id_historial || c.id_cargo || c.id, 10) || 0;
+}
+function fichaCargoDesdeFicha(c) {
+  c = c || {};
+  return {
+    cargo: String(c.cargo || c.nombre_cargo || "").trim(),
+    id_filial: num(c.id_filial) > 0 ? num(c.id_filial) : 0,
+    id_anexo: num(c.id_anexo) > 0 ? num(c.id_anexo) : 0,
+    fecha_designacion: fichaSoloFecha(c.fecha_designacion || c.fecha_desde || c.fecha_inicio),
+    fecha_cese: fichaSoloFecha(c.fecha_cese || c.fecha_hasta || c.fecha_fin),
+    documento_nombramiento: (c.documento_nombramiento == null || c.documento_nombramiento === "" ? "" : String(c.documento_nombramiento)),
+    nivel_autoridad: (c.nivel_autoridad == null || c.nivel_autoridad === "" ? "" : String(c.nivel_autoridad)),
+    firma_requerida: String(c.firma_requerida || "N").toUpperCase() === "S" ? "S" : "N",
+    activo: String(c.activo || "S").toUpperCase() === "N" ? "N" : "S",
+    observaciones: String(c.observaciones || "").trim()
+  };
+}
+function fichaCargoAmbito(c) {
+  c = c || {};
+  if (num(c.id_anexo) > 0 || c.anexo_nombre) return "Anexo: " + (c.anexo_nombre || ("#" + num(c.id_anexo)));
+  if (num(c.id_filial) > 0 || c.filial_nombre) return "Filial: " + (c.filial_nombre || ("#" + num(c.id_filial)));
+  return "—";
+}
+function fichaCargosSugeridos() { return FICHA_CARGOS_SUGERIDOS.slice(); }
+function fichaCargoBody(v) {
+  v = v || {};
+  return {
+    cargo: String(v.cargo || "").trim(),
+    id_filial: num(v.id_filial) > 0 ? num(v.id_filial) : null,
+    id_anexo: num(v.id_anexo) > 0 ? num(v.id_anexo) : null,
+    fecha_designacion: fichaSoloFecha(v.fecha_designacion),
+    fecha_cese: fichaSoloFecha(v.fecha_cese),
+    documento_nombramiento: fichaEnteroOpcional(v.documento_nombramiento, 1),
+    nivel_autoridad: fichaEnteroOpcional(v.nivel_autoridad, 0),
+    firma_requerida: String(v.firma_requerida || "N").toUpperCase() === "S" ? "S" : "N",
+    activo: String(v.activo || "S").toUpperCase() === "N" ? "N" : "S",
+    observaciones: String(v.observaciones || "").trim()
+  };
+}
+function fichaValidarCargo(v) {
+  v = v || {};
+  var b = fichaCargoBody(v);
+  if (!b.cargo) return "El cargo es obligatorio.";
+  if (!b.fecha_designacion) return "La fecha de designación es obligatoria (AAAA-MM-DD).";
+  if (String(v.fecha_cese || "").trim() && !b.fecha_cese) return "La fecha de cese no es válida (AAAA-MM-DD).";
+  if (b.fecha_cese && b.fecha_cese < b.fecha_designacion) return "La fecha de cese no puede ser anterior a la designación.";
+  var doc = String(v.documento_nombramiento == null ? "" : v.documento_nombramiento).trim();
+  if (doc && b.documento_nombramiento === null) return "El documento de nombramiento debe ser un número entero positivo.";
+  var niv = String(v.nivel_autoridad == null ? "" : v.nivel_autoridad).trim();
+  if (niv && b.nivel_autoridad === null) return "El nivel de autoridad debe ser un número entero.";
+  if (b.id_filial && b.id_anexo) return "Elegí Filial o Anexo, no ambos.";
+  return "";
+}
+function fichaResponsableId(r, tipo) {
+  r = r || {};
+  if (String(tipo || "filial").toLowerCase() === "anexo") return parseInt(r.id_responsable_anexo || r.id, 10) || 0;
+  return parseInt(r.id_responsable_filial || r.id, 10) || 0;
+}
+function fichaResponsableDesdeFicha(r) {
+  r = r || {};
+  return {
+    cargo: String(r.cargo || "").trim(),
+    fecha_designacion: fichaSoloFecha(r.fecha_designacion),
+    fecha_cese: fichaSoloFecha(r.fecha_cese),
+    documento_acta: (function () { var d = fichaEnteroOpcional(r.documento_acta, 1); return d === null ? 0 : d; })(),
+    telefono_contacto: String(r.telefono_contacto || "").trim(),
+    email_contacto: String(r.email_contacto || "").trim(),
+    observaciones: String(r.observaciones || "").trim(),
+    activo: String(r.activo || "S").toUpperCase() === "N" ? "N" : "S"
+  };
+}
+function fichaResponsableBody(v, tipo) {
+  tipo = String(tipo || "filial").toLowerCase() === "anexo" ? "anexo" : "filial";
+  v = v || {};
+  var b = fichaResponsableDesdeFicha(v);
+  if (num(v.id_persona) > 0) b.id_persona = num(v.id_persona);
+  if (tipo === "anexo") b.id_anexo = num(v.id_anexo) > 0 ? num(v.id_anexo) : null;
+  else b.id_filial = num(v.id_filial) > 0 ? num(v.id_filial) : null;
+  return b;
+}
+function fichaValidarResponsable(v, tipo) {
+  tipo = String(tipo || "filial").toLowerCase() === "anexo" ? "anexo" : "filial";
+  v = v || {};
+  var b = fichaResponsableBody(v, tipo);
+  if (!b.cargo) return "El cargo es obligatorio.";
+  if (tipo === "anexo" ? !b.id_anexo : !b.id_filial) return tipo === "anexo" ? "Elegí el anexo." : "Elegí la filial.";
+  if (!b.fecha_designacion) return "La fecha de designación es obligatoria (AAAA-MM-DD).";
+  if (String(v.fecha_cese || "").trim() && !b.fecha_cese) return "La fecha de cese no es válida (AAAA-MM-DD).";
+  if (b.fecha_cese && b.fecha_cese < b.fecha_designacion) return "La fecha de cese no puede ser anterior a la designación.";
+  if (b.email_contacto && !fichaEmailValido(b.email_contacto)) return "El email de contacto no es válido.";
+  return "";
+}
+function fichaObreroDesdeFicha(o) {
+  o = o || {};
+  return {
+    tipo_obrero: String(o.tipo_obrero || o.ministerio || o.nombre_ministerio || "").trim(),
+    nivel_autorizacion: (o.nivel_autorizacion == null || o.nivel_autorizacion === "" ? "1" : String(o.nivel_autorizacion)),
+    fecha_nombramiento: fichaSoloFecha(o.fecha_nombramiento || o.fecha_registro),
+    fecha_ordenacion: fichaSoloFecha(o.fecha_ordenacion),
+    licencia_numero: String(o.licencia_numero || "").trim(),
+    fecha_vencimiento_lic: fichaSoloFecha(o.fecha_vencimiento_lic),
+    areas_servicio: String(o.areas_servicio || "").trim(),
+    id_supervisor: (o.id_supervisor == null || o.id_supervisor === "" || num(o.id_supervisor) <= 0 ? "" : String(o.id_supervisor)),
+    capacitaciones: String(o.capacitaciones || "").trim(),
+    activo: String(o.activo || "S").toUpperCase() === "N" ? "N" : "S",
+    observaciones: String(o.observaciones || "").trim()
+  };
+}
+function fichaObreroBody(v) {
+  v = v || {};
+  var niv = fichaEnteroOpcional(v.nivel_autorizacion, 0);
+  return {
+    tipo_obrero: String(v.tipo_obrero || "").trim(),
+    nivel_autorizacion: niv === null ? 1 : niv,
+    fecha_nombramiento: fichaSoloFecha(v.fecha_nombramiento),
+    fecha_ordenacion: fichaSoloFecha(v.fecha_ordenacion),
+    licencia_numero: String(v.licencia_numero || "").trim(),
+    fecha_vencimiento_lic: fichaSoloFecha(v.fecha_vencimiento_lic),
+    areas_servicio: String(v.areas_servicio || "").trim(),
+    id_supervisor: fichaEnteroOpcional(v.id_supervisor, 1),
+    capacitaciones: String(v.capacitaciones || "").trim(),
+    activo: String(v.activo || "S").toUpperCase() === "N" ? "N" : "S",
+    observaciones: String(v.observaciones || "").trim()
+  };
+}
+function fichaValidarObrero(v) {
+  v = v || {};
+  var b = fichaObreroBody(v);
+  if (!b.tipo_obrero) return "El tipo de obrero es obligatorio.";
+  if (!(b.nivel_autorizacion > 0)) return "El nivel de autorización debe ser mayor a 0.";
+  if (!b.fecha_nombramiento) return "La fecha de nombramiento es obligatoria (AAAA-MM-DD).";
+  if (String(v.fecha_ordenacion || "").trim() && !b.fecha_ordenacion) return "La fecha de ordenación no es válida (AAAA-MM-DD).";
+  if (String(v.fecha_vencimiento_lic || "").trim() && !b.fecha_vencimiento_lic) return "El vencimiento de la licencia no es válido (AAAA-MM-DD).";
+  return "";
+}
+function fichaSinCargoBody(v) {
+  v = v || {};
+  var on = v.sin_cargo === true || String(v.sin_cargo == null ? "" : v.sin_cargo).toUpperCase() === "S";
+  return { sin_cargo: on ? "S" : "N", motivo: on ? String(v.motivo || "").trim() : "" };
+}
+function fichaValidarSinCargo(v) {
+  v = v || {};
+  var b = fichaSinCargoBody(v);
+  if (b.sin_cargo === "S" && !b.motivo) return "Ingresá el motivo del Sin cargo.";
+  if (b.motivo.length > 200) return "El motivo no puede superar los 200 caracteres.";
+  return "";
+}
+
+function fichaBusquedaPersona(q) {
+  var s = String(q == null ? "" : q).trim();
+  if (!s) return { ok: false, q: "", mensaje: "Ingresá DNI o apellido para buscar." };
+  if (s.length < 2) return { ok: false, q: s, mensaje: "Ingresá al menos 2 caracteres (DNI o apellido)." };
+  return { ok: true, q: s, mensaje: "" };
+}
+function fichaPastorDesdeFicha(p) {
+  p = p || {};
+  var per = p.pastor_persona || p.pastor_datos || null;
+  if (per && (per.nombre_completo || per.apellido || per.nombre || per.dni)) {
+    return {
+      id: num(per.id_persona || per.id),
+      nombre: String(per.nombre_completo || ((per.apellido || "") + ", " + (per.nombre || "")).replace(/^, /, "")).trim(),
+      dni: String(per.dni || "")
+    };
+  }
+  return {
+    id: num(p.id_pastor_persona),
+    nombre: String(p.pastor || "").trim(),
+    dni: String(p.pastor_dni || p.dni_pastor || "")
+  };
+}
+function fichaFilialResponsable(catalogo, idFilial) {
+  var id = num(idFilial), f = null;
+  (catalogo || []).forEach(function (x) { if (num(x.id_filial) === id) f = x; });
+  if (!f) return { encontrada: false, id: id, nombre: "", responsable: null };
+  var resp = null, rr = f.responsable || null;
+  if (rr) resp = {
+    id_persona: num(rr.id_persona || rr.id),
+    nombre: String(rr.nombre_completo || rr.nombre || rr.persona_nombre || "").trim(),
+    dni: String(rr.dni || rr.persona_dni || "").trim(),
+    cargo: String(rr.cargo || "").trim()
+  };
+  else if (f.responsable_nombre) resp = {
+    id_persona: num(f.responsable_id_persona),
+    nombre: String(f.responsable_nombre).trim(),
+    dni: String(f.responsable_dni || "").trim(),
+    cargo: ""
+  };
+  return { encontrada: true, id: id, nombre: String(f.nombre || "").trim(), responsable: resp };
+}
+function fichaAnexoDatos(d, p) {
+  d = d || {}; p = p || {};
+  var nombre = String(p.anexo_nombre || "").trim();
+  var id = num(p.id_anexo);
+  if (!nombre && !id) {
+    var mems = Array.isArray(d.membresias) ? d.membresias : [];
+    for (var i = 0; i < mems.length; i++) {
+      var m = mems[i] || {};
+      if (String(m.activo || "S").toUpperCase() === "N") continue;
+      if (num(m.id_anexo) > 0 || m.anexo_nombre) { id = num(m.id_anexo); nombre = String(m.anexo_nombre || "").trim(); break; }
+    }
+  }
+  return { id: id, nombre: nombre };
+}
 /* FICHA_HELPERS_END */
 
 var FICHA = {
   abierta: false, id: 0, nuevo: false, origen: "personas", datos: null, persona: null,
   snapshot: {}, snapshotListo: false, dirty: false, tab: "datos", pendiente: null,
   catalogos: {
-    provincias: [], filiales: [], ministerios: [], estados: [],
-    cargados: { provincias: false, filiales: false, ministerios: false, estados: false }
+    provincias: [], filiales: [], ministerios: [], estados: [], anexos: [],
+    cargados: { provincias: false, filiales: false, ministerios: false, estados: false, anexos: false }
   },
-  filialFueraCatalogo: false, cajaPeriodo: 0, errorGuardado: ""
+  filialFueraCatalogo: false, cajaPeriodo: 0, errorGuardado: "",
+  responsables: { filial: [], anexo: [], cargando: false, error: "", cargado: false }
 };
 var FICHA_LISTENERS = false;
+/* Task-22: estado de los formularios inline de cargos, responsables y obrero. */
+var FICHA_CARGO_UI = { editar: 0, confirmar: 0, msg: "", tipoMsg: "" };
+var FICHA_RESP_UI = { editar: 0, tipo: "filial", confirmar: 0, msg: "", tipoMsg: "" };
+var FICHA_OBRERO_UI = { editar: 0, msg: "", tipoMsg: "" };
 
 function fichaActiva() {
   var el = document.getElementById("pg-persona");
@@ -1846,6 +2100,7 @@ function openFicha(idPersona, opciones) {
         if (!t || !t.getAttribute || !t.getAttribute("data-f")) return;
         if (t.id === "f_id_provincia") onFichaProvincia(t.value);
         else if (t.id === "f_id_ciudad") onFichaCiudad(t.value);
+        else if (t.id === "f_id_filial") onFichaFilial(t.value);
         else fichaActualizarDirty();
       });
     }
@@ -1929,14 +2184,22 @@ function fichaRender() {
   h += "<div class='ftab-panel" + (tab === "fotos" ? " active" : "") + "' id='fichaPanelFotos'>" + fichaFotosHTML(d) + "</div>";
   cont.innerHTML = h;
   fichaCargarCatalogos(p);
+  fichaActualizarAnexoInfo();
   fichaActualizarDirty();
+  // Task-22: los responsables de filial/anexo se piden por persona al abrir la seccion.
+  if (tab === "membresia" && FICHA.id) fichaCargarResponsables();
 }
 function fichaHeaderHTML(p, d) {
   p = p || {}; d = d || {};
   var nombre = ((p.nombre || "") + " " + (p.apellido || "")).trim() || (FICHA.nuevo ? "Nueva persona" : "Persona #" + num(FICHA.id));
   var sub = [];
   if (p.dni) sub.push("DNI " + esc(p.dni));
-  if (p.filial_nombre) sub.push(esc(p.filial_nombre));
+  var filHead = fichaFilialDatos(p);
+  if (filHead.nombre) sub.push("Filial: " + esc(filHead.nombre));
+  if (filHead.anexo) sub.push("Anexo: " + esc(filHead.anexo));
+  if (filHead.localidad) sub.push("Localidad: " + esc(filHead.localidad));
+  var pastHead = fichaPastorDesdeFicha(p);
+  if (pastHead.nombre) sub.push("Pastor: " + esc(pastHead.nombre) + (pastHead.dni ? " — DNI " + esc(pastHead.dni) : ""));
   if (p.ministerio) sub.push("Ministerio: " + esc(p.ministerio));
   if (d.es_obrero || (parseInt(d.id_obrero_activo, 10) || 0) > 0) sub.push("Obrero");
   if (!sub.length) sub.push(FICHA.nuevo ? "Alta de persona" : "Sin datos de contacto");
@@ -1993,6 +2256,7 @@ function fichaMostrarTab(tab) {
     var el = $(mapa[k]);
     if (el) el.classList.toggle("active", k === tab);
   });
+  if (tab === "membresia" && FICHA.id) fichaCargarResponsables();
 }
 function fichaIrADatos(foco) {
   fichaMostrarTab("datos");
@@ -2021,6 +2285,35 @@ function fichaCampoArea(f, label, val) {
   return "<div class='fg fg-full'><label class='fl' for='f_" + f + "'>" + esc(label) + "</label>" +
     "<textarea class='fi' id='f_" + f + "' data-f='" + f + "' rows='3'>" + esc(val == null ? "" : val) + "</textarea></div>";
 }
+function fichaPastorHTML(p, campo) {
+  campo = campo || "pastor";
+  var past = fichaPastorDesdeFicha(p || {});
+  var sel = past.nombre ? (past.nombre + (past.dni ? " — DNI " + past.dni : "")) : "Sin pastor asignado";
+  return "<div class='fg fg-full'><label class='fl'>Pastor</label>" +
+    "<div id='fichaPastorSel' class='ficha-pastor-sel'>" + esc(sel) + "</div>" +
+    "<input type='hidden' id='f_" + campo + "' data-f='" + campo + "' value='" + esc(p && p.pastor) + "'>" +
+    "<input type='hidden' id='f_pastor_dni' value='" + esc(past.dni) + "'>" +
+    "<input type='hidden' id='f_pastor_persona' data-f='id_pastor_persona' value='" + esc(past.id > 0 ? past.id : "") + "'>" +
+    "<div class='ficha-pastor-buscar'>" +
+    "<input class='fi' id='f_pastorBuscar' placeholder='Buscar pastor por DNI o apellido' autocomplete='off' onkeydown='fichaPastorKey(event)'>" +
+    "<button class='btn btn-o' type='button' id='fichaBtnPastorBuscar' onclick='fichaPastorBuscar()'><i class='bi bi-search'></i> Buscar</button>" +
+    "<button class='btn btn-o' type='button' id='fichaBtnPastorQuitar' onclick='fichaPastorQuitar()'><i class='bi bi-x-lg'></i> Quitar</button>" +
+    "</div><div id='fichaPastorResultados' class='ficha-msg' style='margin-top:6px'></div></div>";
+}
+function fichaFilialDatos(p) {
+  p = p || {};
+  var fil = fichaFilialResponsable(FICHA.catalogos.filiales || [], p.id_filial);
+  var anexo = fichaAnexoDatos(FICHA.datos || {}, p);
+  return {
+    id: num(p.id_filial),
+    nombre: String(p.filial_nombre || fil.nombre || "").trim(),
+    localidad: String(p.localidad || "").trim(),
+    provincia: String(p.provincia_nombre || "").trim(),
+    anexo: anexo.nombre,
+    id_anexo: anexo.id
+  };
+}
+
 function fichaDatosHTML(p) {
   p = p || {};
   return "<div class='ficha-sec'><h3>Datos personales</h3><div class='ficha-grid'>" +
@@ -2047,9 +2340,11 @@ function fichaDatosHTML(p) {
     "</div></div>" +
     "<div class='ficha-sec'><h3>Organización e iglesia</h3><div class='ficha-grid'>" +
     fichaCampoSel("id_filial", "Filial", "<option value=''>--</option>") +
+    "<div class='fg fg-full'><label class='fl'>Responsable de la filial (solo lectura)</label><div class='ficha-filial-info' id='fichaFilialInfo'>Sin filial seleccionada.</div></div>" +
+    "<div class='fg fg-full'><label class='fl'>Anexo de la membresía</label><div class='ficha-filial-info' id='fichaAnexoInfo'>Sin anexo registrado.</div></div>" +
     fichaCampoSel("ministerio", "Ministerio", "<option value=''>--</option>") +
     fichaCampoInp("titulo_teologico", "Título teológico", p.titulo_teologico) +
-    fichaCampoInp("pastor", "Pastor", p.pastor) +
+    fichaPastorHTML(p, "pastor") +
     fichaCampoFecha("fecha_bautismo", "Fecha de bautismo", p.fecha_bautismo) +
     fichaCampoInp("conyuge", "Cónyuge", p.conyuge) +
     "</div></div>" +
@@ -2088,7 +2383,14 @@ function fichaCargarCatalogos(p) {
     fichaFillEstados(p);
     fichaFillSexo(p);
     return fichaCargarCiudades(p.id_provincia, p.id_ciudad, p.localidad);
-  }).then(function () { fichaMarcarSnapshot(); }).catch(function () { fichaMarcarSnapshot(); });
+  }).then(function () {
+    fichaMarcarSnapshot();
+    fichaActualizarHeader();
+    fichaMostrarResponsableFilial(FICHA.persona && FICHA.persona.id_filial);
+  }).catch(function () {
+    fichaMarcarSnapshot();
+    fichaActualizarHeader();
+  });
 }
 function fichaFillProvincias(p) {
   var s = $("f_id_provincia"); if (!s) return;
@@ -2117,6 +2419,7 @@ function fichaFillFiliales(p) {
   }
   s.innerHTML = h;
   if (cur > 0 && found) s.value = String(cur);
+  fichaMostrarResponsableFilial(cur);
 }
 function fichaFillMinisterios(p) {
   var s = $("f_ministerio"); if (!s) return;
@@ -2152,6 +2455,12 @@ function fichaFillSexo(p) {
   var v = String(p.sexo || "").toUpperCase();
   s.value = (v === "M" || v === "F") ? v : "";
 }
+function fichaActualizarAnexoInfo() {
+  var el = $("fichaAnexoInfo");
+  if (!el) return;
+  var an = fichaAnexoDatos(FICHA.datos || {}, FICHA.persona || {});
+  el.innerHTML = an.nombre ? ("<b>" + esc(an.nombre) + "</b>" + (an.id > 0 ? " (Anexo #" + an.id + ")" : "")) : "Sin anexo registrado en la membresía.";
+}
 function fichaCargarCiudades(idProv, idCiudad, localidad) {
   var s = $("f_id_ciudad");
   if (!s) return Promise.resolve();
@@ -2182,6 +2491,122 @@ function onFichaCiudad(v) {
     var op = s.options[s.selectedIndex];
     if (op && op.value) loc.value = op.text;
   }
+  fichaActualizarDirty();
+}
+
+function onFichaFilial(v) {
+  // Localidad y Provincia son la RESIDENCIA de la persona: no se autocompletan
+  // desde la filial. Sólo se muestra el responsable de la filial elegida.
+  fichaMostrarResponsableFilial(v);
+  fichaActualizarDirty();
+}
+/* Responsable activo de la filial elegida: se muestra SOLO LECTURA debajo del
+   select, con la accion "Usar como Pastor" (fija id_pastor_persona, editable).
+   Fuente: GET /filiales extendido (campo responsable: nombre_completo/dni). */
+var FICHA_RESPONSABLE_FILIAL = null;
+function fichaMostrarResponsableFilial(idFilial) {
+  var box = $("fichaFilialInfo");
+  if (!box) return;
+  var id = num(idFilial);
+  if (!id) { FICHA_RESPONSABLE_FILIAL = null; box.className = "ficha-filial-info"; box.textContent = "Sin filial seleccionada: no hay responsable para mostrar."; return; }
+  var fil = fichaFilialResponsable(FICHA.catalogos.filiales || [], id);
+  var resp = fil.responsable;
+  FICHA_RESPONSABLE_FILIAL = resp || null;
+  if (resp && resp.nombre) {
+    box.className = "ficha-filial-info";
+    box.innerHTML = "Responsable: <b>" + esc(resp.nombre) + "</b>" + (resp.dni ? " — DNI " + esc(resp.dni) : "") +
+      " <button type='button' class='btn btn-o btn-sm' id='fichaBtnUsarRespPastor' onclick='fichaPastorDesdeResponsableFilial()'><i class='bi bi-person-check'></i> Usar como Pastor</button>" +
+      "<div class='ficha-msg' id='fichaFilialUsarMsg' style='margin-top:4px'></div>";
+    return;
+  }
+  box.className = "ficha-filial-info";
+  box.textContent = (fil.encontrada ? "La filial no tiene responsable activo registrado." : "Filial fuera del catálogo: no hay responsable para mostrar.");
+}
+/* Fija el responsable de la filial como Pastor de la persona (id_pastor_persona).
+   Sólo actualiza el formulario: se persiste al Guardar los datos. */
+function fichaPastorDesdeResponsableFilial() {
+  var resp = FICHA_RESPONSABLE_FILIAL;
+  var box = $("fichaFilialUsarMsg");
+  if (!resp || !(resp.id_persona > 0)) {
+    if (box) { box.className = "ficha-msg warn"; box.textContent = "El responsable de la filial no tiene una persona asociada: elegí el pastor con la búsqueda."; }
+    return;
+  }
+  if ($("f_pastor")) $("f_pastor").value = resp.nombre;
+  if ($("f_pastor_dni")) $("f_pastor_dni").value = resp.dni;
+  if ($("f_pastor_persona")) $("f_pastor_persona").value = String(resp.id_persona);
+  fichaPastorRender(resp.nombre, resp.dni);
+  var res = $("fichaPastorResultados");
+  if (res) { res.className = "ficha-msg ok"; res.textContent = "Pastor: " + resp.nombre + (resp.dni ? " — DNI " + resp.dni : "") + ". Guardá los datos para aplicarlo."; }
+  if (box) { box.className = "ficha-msg ok"; box.textContent = "Responsable fijado como Pastor (pendiente de Guardar)."; }
+  fichaActualizarDirty();
+}
+/* ---------- Pastor: buscador inline por DNI o apellido (GET /personas/buscar) ---------- */
+var FICHA_PASTOR = { resultados: [] };
+function fichaPastorRender(nom, dni) {
+  var el = $("fichaPastorSel");
+  if (!el) return;
+  if (!nom) { el.textContent = "Sin pastor asignado"; return; }
+  el.textContent = nom + (dni ? " — DNI " + dni : "");
+}
+function fichaPastorSincronizar() {
+  var nom = $("f_pastor") ? $("f_pastor").value : "";
+  var dni = $("f_pastor_dni") ? $("f_pastor_dni").value : "";
+  fichaPastorRender(nom, dni);
+}
+function fichaPastorKey(ev) {
+  if (ev && (ev.key === "Enter" || ev.keyCode === 13)) { ev.preventDefault(); fichaPastorBuscar(); }
+}
+function fichaPastorBuscar() {
+  var inp = $("f_pastorBuscar"), box = $("fichaPastorResultados");
+  if (!inp || !box) return;
+  var valid = fichaBusquedaPersona(inp.value);
+  if (!valid.ok) { box.className = "ficha-msg warn"; box.textContent = valid.mensaje; return; }
+  box.className = "ficha-msg info";
+  box.textContent = "Buscando pastor...";
+  api("/personas/buscar?q=" + encodeURIComponent(valid.q)).then(function (list) {
+    var arr = Array.isArray(list) ? list : [];
+    FICHA_PASTOR.resultados = arr.slice(0, 10);
+    var box2 = $("fichaPastorResultados");
+    if (!box2) return;
+    if (!arr.length) { box2.className = "ficha-msg warn"; box2.textContent = "Sin resultados para «" + valid.q + "»."; return; }
+    var h = "<div class='ficha-pastor-resultados'>";
+    arr.slice(0, 10).forEach(function (per, i) {
+      var nom = ((per.apellido || "") + ", " + (per.nombre || "")).replace(/^, /, "").trim() || ("Persona #" + num(per.id_persona));
+      h += "<button type='button' class='ficha-pastor-op' id='fichaPastorOpcion_" + i + "' onclick='fichaPastorElegir(" + i + ")'>" +
+        esc(nom) + (per.dni ? " — DNI " + esc(per.dni) : "") + "</button>";
+    });
+    h += "</div>";
+    box2.className = "ficha-msg info";
+    box2.innerHTML = h;
+  }).catch(function (e) {
+    var box3 = $("fichaPastorResultados");
+    if (!box3) return;
+    box3.className = "ficha-msg warn";
+    box3.textContent = "La búsqueda de pastores no está disponible: " + String((e && e.message) || "");
+  });
+}
+function fichaPastorElegir(i) {
+  var per = FICHA_PASTOR.resultados[num(i)];
+  if (!per) return;
+  var nom = ((per.apellido || "") + ", " + (per.nombre || "")).replace(/^, /, "").trim();
+  var id = num(per.id_persona || per.id);
+  var dni = String(per.dni || "");
+  if ($("f_pastor")) $("f_pastor").value = nom;
+  if ($("f_pastor_dni")) $("f_pastor_dni").value = dni;
+  if ($("f_pastor_persona")) $("f_pastor_persona").value = id ? String(id) : "";
+  fichaPastorRender(nom, dni);
+  if ($("f_pastorBuscar")) $("f_pastorBuscar").value = "";
+  var box = $("fichaPastorResultados");
+  if (box) { box.className = "ficha-msg ok"; box.textContent = "Pastor asignado: " + nom + (dni ? " — DNI " + dni : "") + ". Guardá los datos para aplicarlo."; }
+  fichaActualizarDirty();
+}
+function fichaPastorQuitar() {
+  if ($("f_pastor")) $("f_pastor").value = "";
+  if ($("f_pastor_dni")) $("f_pastor_dni").value = "";
+  if ($("f_pastor_persona")) $("f_pastor_persona").value = "";
+  fichaPastorRender("", "");
+  var box = $("fichaPastorResultados");
+  if (box) { box.className = "ficha-msg info"; box.textContent = "Pastor quitado. Guardá los datos para aplicar el cambio."; }
   fichaActualizarDirty();
 }
 
@@ -2249,6 +2674,7 @@ function fichaRestaurarSnapshot() {
       else el.value = v == null ? "" : v;
     });
   }
+  fichaPastorSincronizar();
   fichaActualizarDirty();
 }
 function fichaGuardarManual() {
@@ -2268,7 +2694,7 @@ function fichaFormBody() {
     if (el.type === "checkbox") b[k] = el.checked ? "S" : "N";
     else b[k] = String(el.value == null ? "" : el.value).trim();
   });
-  ["id_provincia", "id_ciudad", "id_estado_civil", "id_filial"].forEach(function (k) {
+  ["id_provincia", "id_ciudad", "id_estado_civil", "id_filial", "id_pastor_persona"].forEach(function (k) {
     if (Object.prototype.hasOwnProperty.call(b, k)) b[k] = parseInt(b[k], 10) || 0;
   });
   var mi = $("f_ministerio");
@@ -2371,9 +2797,11 @@ function fichaCredencialHTML(d) {
     var baja = fichaCredFlag(c, "baja");
     var pagada = fichaCredFlag(c, "pagado");
     var sinCargo = fichaCredFlag(c, "sin_cargo");
+    var motivoSC = String(fichaCredDato(c, ["motivo_sin_cargo", "motivo"]) || "").trim();
     h += "<div style='display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px'>" + fichaBadgeEstado(c) +
       " <span class='badge " + (baja ? "bg-r" : "bg-g") + "'>" + (baja ? "DADA DE BAJA" : "HABILITADA") + "</span>" +
-      " <span class='badge " + ((pagada || sinCargo) ? "bg-g" : "bg-a") + "'>" + (sinCargo ? "SIN CARGO" : (pagada ? "PAGADA" : "PENDIENTE DE PAGO")) + "</span></div>";
+      " <span class='badge " + ((pagada || sinCargo) ? "bg-g" : "bg-a") + "' id='fichaSincargoBadge'>" + (sinCargo ? "SIN CARGO" : (pagada ? "PAGADA" : "PENDIENTE DE PAGO")) + "</span>" +
+      (sinCargo && motivoSC ? " <span class='ficha-subtit' id='fichaSinCargoMotivoBadge'>Motivo: " + esc(motivoSC) + "</span>" : "") + "</div>";
     h += "<div class='ficha-grid'>" +
       fichaDato("Generada", esc(fichaFecha(fichaCredDato(c, ["fecha_generada", "fecha_generacion", "fecha"])))) +
       fichaDato("Impresión", esc(fichaFecha(fichaCredDato(c, ["fecha_impresion", "fecha_impreso", "fecha_impresion"]))) + " " + fichaFlagBadge(fichaCredFlag(c, "impreso"))) +
@@ -2383,14 +2811,19 @@ function fichaCredencialHTML(d) {
       fichaDato("Baja", esc(fichaFecha(fichaCredDato(c, ["fecha_baja"]))) + " " + fichaFlagBadge(baja)) +
       fichaDato("Importe pagado", esc(fichaMoney(fichaCredDato(c, ["importe_pagado", "importe"])))) +
       fichaDato("Medio de pago", esc(fichaCredDato(c, ["medio_pago"]) || "-")) +
+      fichaDato("Filial", (function () { var pf = fichaFilialDatos(d.persona || FICHA.persona || {}); return esc(pf.nombre || "-"); })()) +
+      fichaDato("Anexo", (function () { var pf = fichaFilialDatos(d.persona || FICHA.persona || {}); return esc(pf.anexo || "-"); })()) +
+      fichaDato("Localidad", (function () { var pf = fichaFilialDatos(d.persona || FICHA.persona || {}); return esc(pf.localidad || "-"); })()) +
+      fichaDato("Pastor", (function () { var pp = fichaPastorDesdeFicha(d.persona || FICHA.persona || {}); return pp.nombre ? (esc(pp.nombre) + (pp.dni ? " — DNI " + esc(pp.dni) : "")) : "-"; })()) +
       fichaDato("Arancel vigente", esc(fichaMoney(d.arancel_vigente || (c && c.arancel_vigente)))) +
-      fichaDato("Deuda", "<b>" + esc(fichaMoney(d.deuda || (c && c.deuda))) + "</b>") +
+      fichaDato("Deuda", "<b id='fichaDeudaValor'>" + esc(fichaMoney(d.deuda != null ? d.deuda : (c && c.deuda))) + "</b>") +
       "</div>";
+    h += fichaSinCargoPanelHTML(c);
   }
   var tiene = !!c;
   var bajaC = tiene && fichaCredFlag(c, "baja");
   h += "<div class='ficha-acciones'>" +
-    "<button class='btn btn-p' id='fichaBtnGenerar' onclick='fichaAccion(\"generar\")'><i class='bi bi-plus-circle'></i> Generar</button>" +
+    "<button class='btn btn-p' id='fichaBtnGenerar' onclick='fichaAbrirGenerar()'><i class='bi bi-plus-circle'></i> Generar</button>" +
     "<button class='btn btn-o' id='fichaBtnImprimir' onclick='fichaAccion(\"imprimir\")'" + (tiene && !bajaC ? "" : " disabled") + "><i class='bi bi-printer'></i> Imprimir</button>" +
     "<button class='btn btn-o' id='fichaBtnEntregar' onclick='fichaAccion(\"entregar\")'" + (tiene && !bajaC ? "" : " disabled") + "><i class='bi bi-box-arrow-up'></i> Entregar</button>" +
     "<button class='btn btn-o' id='fichaBtnPago' onclick='fichaAbrirPago()'" + (tiene && !bajaC ? "" : " disabled") + "><i class='bi bi-cash-coin'></i> Pago</button>" +
@@ -2398,6 +2831,7 @@ function fichaCredencialHTML(d) {
     (bajaC ? "<i class='bi bi-arrow-counterclockwise'></i> Reactivar" : "<i class='bi bi-x-circle'></i> Dar de baja") + "</button>" +
     "</div>" +
     "<div class='ficha-msg' id='fichaAccionMsg'></div>" +
+    "<div id='fichaGenerarPanel' style='display:none'></div>" +
     "<div id='fichaPagoPanel' style='display:none'></div>" +
     "<div id='fichaBajaPanel' style='display:none'></div>";
   return h + "</div>";
@@ -2408,9 +2842,8 @@ function fichaAccion(tipo) {
   if (!dni) { fichaSetMsg(msg, "La ficha no tiene DNI: no se pueden ejecutar acciones de credencial.", "err"); return; }
   fichaSetMsg(msg, "Procesando...", "info");
   var p;
-  if (tipo === "generar") {
-    p = api("/credenciales/generar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dni: String(dni) }) });
-  } else if (tipo === "imprimir") {
+  if (tipo === "generar") { fichaAbrirGenerar(); return; }
+  if (tipo === "imprimir") {
     p = api("/credenciales/impresion/" + encodeURIComponent(dni), { method: "PUT" });
   } else if (tipo === "entregar") {
     p = api("/credenciales/entrega/" + encodeURIComponent(dni), { method: "PUT" });
@@ -2422,6 +2855,104 @@ function fichaAccion(tipo) {
     toast(m, true);
     recargarFicha();
   }).catch(function (e) { fichaSetMsg(msg, "No se pudo completar la acción: " + (e && e.message), "err"); });
+}
+
+/* ---------- Task-22: Generar credencial con opcion "Sin cargo (motivo)" ---------- */
+function fichaAbrirGenerar() {
+  var box = $("fichaGenerarPanel");
+  var msg = $("fichaAccionMsg");
+  var dni = FICHA.persona && FICHA.persona.dni;
+  if (!box) return;
+  if (!dni) { fichaSetMsg(msg, "La ficha no tiene DNI: no se puede generar la credencial.", "err"); return; }
+  box.style.display = "";
+  box.innerHTML = "<div class='ficha-obrero-panel'>" +
+    "<div class='ficha-form-titulo'><i class='bi bi-plus-circle'></i> Generar credencial</div>" +
+    "<div class='ficha-aviso' style='margin-top:0'><i class='bi bi-info-circle'></i><span>Si es un caso especial (obrero, invitado, becado), marcá <b>Sin cargo (motivo)</b>: la credencial queda registrada sin deuda.</span></div>" +
+    "<label class='ficha-check' for='fichaGenSinCargo'><input type='checkbox' id='fichaGenSinCargo' onchange='fichaGenCambio()'> Sin cargo (motivo)</label>" +
+    "<div class='fg' id='fichaGenMotivoWrap' style='display:none;margin-top:8px'><label class='fl' for='fichaGenMotivoSinCargo'>Motivo sin cargo</label>" +
+    "<input class='fi' id='fichaGenMotivoSinCargo' maxlength='200' placeholder='Obrero, invitado, becado...'></div>" +
+    "<div class='ficha-acciones'><button class='btn btn-p' id='fichaBtnConfirmarGenerar' onclick='fichaConfirmarGenerar()'><i class='bi bi-check2-circle'></i> Generar credencial</button>" +
+    "<button class='btn btn-o' onclick='fichaCerrarGenerar()'><i class='bi bi-x-lg'></i> Cancelar</button></div>" +
+    "<div class='ficha-msg' id='fichaGenerarMsg'></div></div>";
+  if (box.scrollIntoView) box.scrollIntoView({ block: "nearest" });
+}
+function fichaGenCambio() {
+  var chk = $("fichaGenSinCargo"), wrap = $("fichaGenMotivoWrap");
+  if (wrap) wrap.style.display = (chk && chk.checked) ? "" : "none";
+  if (chk && chk.checked && $("fichaGenMotivoSinCargo")) $("fichaGenMotivoSinCargo").focus();
+}
+function fichaCerrarGenerar() {
+  var box = $("fichaGenerarPanel");
+  if (box) { box.style.display = "none"; box.innerHTML = ""; }
+}
+function fichaConfirmarGenerar() {
+  var msg = $("fichaGenerarMsg");
+  var dni = FICHA.persona && FICHA.persona.dni;
+  if (!dni) { fichaSetMsg(msg, "La ficha no tiene DNI.", "err"); return; }
+  var chk = $("fichaGenSinCargo");
+  var motivoEl = $("fichaGenMotivoSinCargo");
+  var v = { sin_cargo: !!(chk && chk.checked), motivo: motivoEl ? motivoEl.value : "" };
+  var err = fichaValidarSinCargo(v);
+  if (err) { fichaSetMsg(msg, err, "err"); if (motivoEl) motivoEl.focus(); return; }
+  var body = { dni: String(dni) };
+  if (v.sin_cargo) { body.sin_cargo = true; body.motivo_sin_cargo = String(v.motivo).trim(); }
+  var btn = $("fichaBtnConfirmarGenerar");
+  if (btn) { btn.disabled = true; btn.innerHTML = "<i class='bi bi-hourglass-split'></i> Generando..."; }
+  fichaSetMsg(msg, "Generando credencial...", "info");
+  api("/credenciales/generar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) {
+    if (r && r.error) throw new Error(r.error);
+    var m = (r && (r.mensaje || r.aviso)) || "Credencial generada.";
+    if (v.sin_cargo) m += " Sin cargo: " + String(v.motivo).trim() + ".";
+    fichaCerrarGenerar();
+    fichaSetMsg($("fichaAccionMsg"), m, "ok");
+    toast(m, true);
+    return recargarFicha().then(function () { fichaMostrarTab("credencial"); });
+  }).catch(function (e) {
+    var b = $("fichaBtnConfirmarGenerar");
+    if (b) { b.disabled = false; b.innerHTML = "<i class='bi bi-check2-circle'></i> Generar credencial"; }
+    fichaSetMsg(msg, "No se pudo generar: " + (e && e.message), "err");
+  });
+}
+/* ---------- Task-22: marcar/desmarcar "Sin cargo" con motivo (inline) ---------- */
+function fichaSinCargoPanelHTML(c) {
+  var on = fichaCredFlag(c, "sin_cargo");
+  var motivo = String(fichaCredDato(c, ["motivo_sin_cargo", "motivo"]) || "");
+  return "<div class='ficha-sincargo' id='fichaSinCargoPanel'>" +
+    "<div class='ficha-sincargo-tit'><i class='bi bi-person-dash'></i> Credencial sin cargo" +
+    " <span class='badge " + (on ? "bg-g" : "bg-a") + "' id='fichaSinCargoEstado'>" + (on ? "SIN CARGO" : "CON CARGO") + "</span></div>" +
+    "<div class='ficha-grid'>" +
+    "<div class='fg'><label class='fl'>Sin cargo</label><label class='ficha-check' for='fichaSinCargoChk'><input type='checkbox' id='fichaSinCargoChk'" + (on ? " checked" : "") + "> Emitir esta credencial sin cargo</label></div>" +
+    "<div class='fg ficha-fg-full'><label class='fl' for='fichaSinCargoMotivo'>Motivo</label><input class='fi' id='fichaSinCargoMotivo' maxlength='200' value='" + esc(motivo) + "' placeholder='Obrero, invitado, becado...'></div>" +
+    "</div>" +
+    "<div class='ficha-aviso' style='margin-top:4px'><i class='bi bi-info-circle'></i><span>Con Sin cargo la deuda queda en 0 y no se cobra por caja.</span></div>" +
+    "<div class='ficha-acciones'><button class='btn btn-p' id='fichaBtnSinCargoGuardar' onclick='fichaGuardarSinCargo()'><i class='bi bi-save'></i> Guardar sin cargo</button></div>" +
+    "<div class='ficha-msg' id='fichaSinCargoMsg'></div></div>";
+}
+function fichaGuardarSinCargo() {
+  var msg = $("fichaSinCargoMsg");
+  var dni = FICHA.persona && FICHA.persona.dni;
+  if (!dni) { fichaSetMsg(msg, "La ficha no tiene DNI.", "err"); return; }
+  var chk = $("fichaSinCargoChk"), mot = $("fichaSinCargoMotivo");
+  var v = { sin_cargo: !!(chk && chk.checked), motivo: mot ? mot.value : "" };
+  var err = fichaValidarSinCargo(v);
+  if (err) { fichaSetMsg(msg, err, "err"); if (mot) mot.focus(); return; }
+  var body = fichaSinCargoBody(v);
+  var btn = $("fichaBtnSinCargoGuardar");
+  if (btn) { btn.disabled = true; btn.innerHTML = "<i class='bi bi-hourglass-split'></i> Guardando..."; }
+  fichaSetMsg(msg, "Guardando...", "info");
+  api("/credenciales/sin-cargo/" + encodeURIComponent(dni), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) {
+    if (r && r.error) throw new Error(r.error);
+    var m = body.sin_cargo === "S" ? "Credencial marcada sin cargo: deuda 0." : "Sin cargo quitado: la deuda se recalcula.";
+    toast(m, true);
+    return recargarFicha().then(function () {
+      fichaMostrarTab("credencial");
+      fichaSetMsg($("fichaSinCargoMsg"), m, "ok");
+    });
+  }).catch(function (e) {
+    var b = $("fichaBtnSinCargoGuardar");
+    if (b) { b.disabled = false; b.innerHTML = "<i class='bi bi-save'></i> Guardar sin cargo"; }
+    fichaSetMsg(msg, "No se pudo guardar: " + (e && e.message), "err");
+  });
 }
 function fichaCerrarPago() {
   var box = $("fichaPagoPanel");
@@ -2675,30 +3206,28 @@ function fichaMembresiaHTML(d) {
   h += "</div>";
   var obreros = Array.isArray(d.obreros) ? d.obreros : [];
   var est = fichaAltaObreroEstado(d);
-  h += "<div class='ficha-sec'><h3>Obrero</h3>";
+  h += "<div class='ficha-sec' id='fichaSecObrero'><h3>Obrero</h3>";
   if (est.obrero) {
-    h += "<div style='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px'><span class='badge bg-g'>Obrero</span><span class='ficha-msg info' style='margin:0'>" + esc(est.motivo) + "</span></div>" + fichaObrerosTabla(obreros);
+    h += "<div style='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px'><span class='badge bg-g'>Obrero</span><span class='ficha-msg info' style='margin:0'>" + esc(est.motivo) + "</span></div>";
   } else if (est.puede) {
     h += "<div class='ficha-aviso'><i class='bi bi-info-circle'></i><span>No es obrero activo. El tipo de obrero se toma del ministerio de la persona: <b>" + esc(est.ministerio) + "</b>.</span></div>" +
       "<div class='ficha-acciones'><button class='btn btn-p' id='fichaBtnAltaObrero' onclick='fichaAbrirAltaObrero()'><i class='bi bi-person-plus'></i> Alta como obrero</button></div>" +
       "<div id='fichaAltaObreroPanel'></div>";
   } else {
     h += "<div class='ficha-aviso'><i class='bi bi-exclamation-circle'></i><span>" + esc(est.motivo) + "</span>" +
-      (est.requiereMinisterio ? " <button class='btn btn-o btn-sm' onclick='fichaIrADatos(\"ministerio\")'><i class='bi bi-pencil'></i> Cargar ministerio en Datos</button>" : "") + "</div>" +
-      (obreros.length ? fichaObrerosTabla(obreros) : "");
+      (est.requiereMinisterio ? " <button class='btn btn-o btn-sm' onclick='fichaIrADatos(\"ministerio\")'><i class='bi bi-pencil'></i> Cargar ministerio en Datos</button>" : "") + "</div>";
   }
+  if (obreros.length) h += fichaObrerosTabla(obreros);
+  h += "<div id='fichaObreroForm'></div><div class='ficha-msg' id='fichaObreroMsg'></div>";
   h += "</div>";
   var cargos = Array.isArray(d.cargos) ? d.cargos : [];
-  h += "<div class='ficha-sec'><h3>Cargos</h3>";
-  if (!cargos.length) h += "<div class='ficha-empty'><i class='bi bi-award'></i>Sin cargos registrados.</div>";
-  else {
-    var rowsC = cargos.map(function (c) {
-      return "<tr><td>" + esc(c.cargo || c.nombre_cargo || "-") + "</td><td>" + esc(fichaFecha(c.fecha_desde || c.fecha_inicio)) + "</td><td>" +
-        esc(fichaFecha(c.fecha_hasta || c.fecha_fin)) + "</td><td>" + esc(c.documento_acta || "-") + "</td></tr>";
-    });
-    h += fichaTablaSimple(["Cargo", "Desde", "Hasta", "Acta"], rowsC);
-  }
+  h += "<div class='ficha-sec' id='fichaSecCargos'><h3>Cargos y nombramientos</h3>";
+  h += "<div class='ficha-acciones' style='margin-top:0;margin-bottom:10px'><button class='btn btn-p' id='fichaBtnCargoAgregar' onclick='fichaAbrirCargo(-1)'><i class='bi bi-plus-circle'></i> Agregar cargo</button></div>";
+  if (!cargos.length) h += "<div class='ficha-empty'><i class='bi bi-award'></i>Sin cargos registrados en el historial.</div>";
+  else h += fichaCargosTabla(cargos);
+  h += "<div id='fichaCargoForm'></div><div class='ficha-msg' id='fichaCargoMsg'></div>";
   h += "</div>";
+  h += fichaResponsablesSeccionHTML();
   var bajas = Array.isArray(d.bajas) ? d.bajas : [];
   h += "<div class='ficha-sec'><h3>Bajas de membresía</h3>";
   if (!bajas.length) h += "<div class='ficha-empty'><i class='bi bi-person-dash'></i>Sin bajas registradas.</div>";
@@ -2710,6 +3239,570 @@ function fichaMembresiaHTML(d) {
   }
   return h + "</div>";
 }
+
+/* =====================================================================
+   Task-22: cargos (HISTORIAL_CARGOS), responsables filial/anexo y obrero.
+   Todo se edita con formularios INLINE (sin modales, sin alert/confirm).
+   ===================================================================== */
+function fichaCargoMsg(texto, tipo) {
+  var el = $("fichaCargoMsg");
+  if (!el) return;
+  el.className = "ficha-msg " + (tipo || "info");
+  el.textContent = texto || "";
+}
+function fichaCargarFilialesSiFalta() {
+  if (FICHA.catalogos.cargados.filiales && FICHA.catalogos.filiales.length) return Promise.resolve(FICHA.catalogos.filiales);
+  return api("/filiales").then(function (l) {
+    FICHA.catalogos.filiales = l || [];
+    FICHA.catalogos.cargados.filiales = true;
+    return FICHA.catalogos.filiales;
+  }).catch(function () { FICHA.catalogos.cargados.filiales = true; return FICHA.catalogos.filiales; });
+}
+function fichaCargarAnexosSiFalta() {
+  if (FICHA.catalogos.cargados.anexos && FICHA.catalogos.anexos.length) return Promise.resolve(FICHA.catalogos.anexos);
+  return api("/anexos").then(function (l) {
+    FICHA.catalogos.anexos = l || [];
+    FICHA.catalogos.cargados.anexos = true;
+    return FICHA.catalogos.anexos;
+  }).catch(function () { FICHA.catalogos.cargados.anexos = true; return FICHA.catalogos.anexos; });
+}
+function fichaOpcionesFiliales(sel) {
+  var h = "<option value=''>-- Sin filial --</option>";
+  (FICHA.catalogos.filiales || []).forEach(function (f) {
+    var id = num(f.id_filial);
+    h += "<option value='" + id + "'" + (num(sel) === id ? " selected" : "") + ">" + esc(f.nombre || ("Filial " + id)) + "</option>";
+  });
+  if (num(sel) > 0 && !(FICHA.catalogos.filiales || []).some(function (f) { return num(f.id_filial) === num(sel); })) {
+    h += "<option value='" + num(sel) + "' selected>Filial #" + num(sel) + " (histórica)</option>";
+  }
+  return h;
+}
+function fichaOpcionesAnexos(sel) {
+  var h = "<option value=''>-- Sin anexo --</option>";
+  (FICHA.catalogos.anexos || []).forEach(function (a) {
+    var id = num(a.id_anexo);
+    h += "<option value='" + id + "'" + (num(sel) === id ? " selected" : "") + ">" + esc(a.nombre || ("Anexo " + id)) + (a.filial_nombre ? " (" + esc(a.filial_nombre) + ")" : "") + "</option>";
+  });
+  if (num(sel) > 0 && !(FICHA.catalogos.anexos || []).some(function (a) { return num(a.id_anexo) === num(sel); })) {
+    h += "<option value='" + num(sel) + "' selected>Anexo #" + num(sel) + " (histórico)</option>";
+  }
+  return h;
+}
+function fichaCargoDe(idx) {
+  var list = (FICHA.datos && Array.isArray(FICHA.datos.cargos)) ? FICHA.datos.cargos : [];
+  return list[num(idx)] || null;
+}
+function fichaCargosTabla(cargos) {
+  if (!cargos.length) return "";
+  var rows = cargos.map(function (c, i) {
+    var id = fichaCargoId(c);
+    var activo = String(c.activo || "S").toUpperCase() !== "N";
+    var cese = fichaSoloFecha(c.fecha_cese || c.fecha_hasta || c.fecha_fin);
+    var designacion = fichaSoloFecha(c.fecha_designacion || c.fecha_desde || c.fecha_inicio);
+    var doc = (c.documento_nombramiento == null || c.documento_nombramiento === "") ? "-" : String(c.documento_nombramiento);
+    var nivel = (c.nivel_autoridad == null || c.nivel_autoridad === "") ? "-" : String(c.nivel_autoridad);
+    var acc = "<td class='ficha-tabla-acc'>" +
+      "<button class='btn btn-o btn-sm' id='fichaCargoEdit_" + i + "' onclick='fichaAbrirCargo(" + i + ")'><i class='bi bi-pencil'></i> Editar</button>" +
+      (activo ? "<button class='btn btn-o btn-sm' id='fichaCargoFin_" + i + "' onclick='fichaFinalizarCargo(" + i + ")'><i class='bi bi-flag'></i> Finalizar</button>" : "") +
+      "<button class='btn btn-d btn-sm' id='fichaCargoDel_" + i + "' onclick='fichaConfirmarEliminarCargo(" + i + ")'><i class='bi bi-trash'></i> Eliminar</button></td>";
+    return "<tr data-id='" + id + "'><td>" + esc(c.cargo || c.nombre_cargo || "-") + "</td><td>" + esc(fichaCargoAmbito(c)) + "</td><td>" +
+      esc(fichaFecha(designacion)) + "</td><td>" + esc(fichaFecha(cese)) + "</td><td>" + esc(doc) + "</td><td>" + esc(nivel) + "</td><td>" +
+      (String(c.firma_requerida || "N").toUpperCase() === "S" ? "Sí" : "No") + "</td><td>" +
+      (activo ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td>" + acc + "</tr>";
+  });
+  return fichaTablaSimple(["Cargo", "Ámbito", "Designación", "Cese", "Documento", "Nivel", "Firma", "Activo", "Acciones"], rows);
+}
+function fichaCargoFormHTML(c) {
+  var v = fichaCargoDesdeFicha(c || {});
+  var id = fichaCargoId(c || {});
+  var ambito = v.id_anexo > 0 ? "anexo" : (v.id_filial > 0 ? "filial" : "");
+  var sugerencias = FICHA_CARGOS_SUGERIDOS.map(function (s) { return "<option value='" + esc(s) + "'></option>"; }).join("");
+  return "<div class='ficha-form-inline' id='fichaCargoFormBox'>" +
+    "<div class='ficha-form-titulo'><i class='bi bi-award'></i> " + (id ? ("Editar cargo #" + id) : "Nuevo cargo y nombramiento") + "</div>" +
+    "<div class='ficha-grid'>" +
+    "<div class='fg'><label class='fl' for='fichaCargo_cargo'>Cargo *</label><input class='fi' id='fichaCargo_cargo' list='fichaCargoSugerencias' value='" + esc(v.cargo) + "' placeholder='Pastor, Presbítero, Diácono...' autocomplete='off'><datalist id='fichaCargoSugerencias'>" + sugerencias + "</datalist></div>" +
+    "<div class='fg'><label class='fl' for='fichaCargo_ambito'>Ámbito</label><select class='fs' id='fichaCargo_ambito' onchange='fichaCargoCambiarAmbito()'><option value=''" + (ambito === "" ? " selected" : "") + ">Sin filial ni anexo</option><option value='filial'" + (ambito === "filial" ? " selected" : "") + ">Filial</option><option value='anexo'" + (ambito === "anexo" ? " selected" : "") + ">Anexo</option></select></div>" +
+    "<div class='fg' id='fichaCargoFilialWrap'><label class='fl' for='fichaCargo_id_filial'>Filial</label><select class='fs' id='fichaCargo_id_filial'>" + fichaOpcionesFiliales(v.id_filial) + "</select></div>" +
+    "<div class='fg' id='fichaCargoAnexoWrap'><label class='fl' for='fichaCargo_id_anexo'>Anexo</label><select class='fs' id='fichaCargo_id_anexo'>" + fichaOpcionesAnexos(v.id_anexo) + "</select></div>" +
+    "<div class='fg'><label class='fl' for='fichaCargo_fecha_designacion'>Fecha de designación *</label><input class='fi' type='date' id='fichaCargo_fecha_designacion' value='" + esc(v.fecha_designacion) + "'></div>" +
+    "<div class='fg'><label class='fl' for='fichaCargo_fecha_cese'>Fecha de cese</label><input class='fi' type='date' id='fichaCargo_fecha_cese' value='" + esc(v.fecha_cese) + "'></div>" +
+    "<div class='fg'><label class='fl' for='fichaCargo_documento'>Documento de nombramiento</label><input class='fi' type='number' min='1' step='1' id='fichaCargo_documento' value='" + esc(v.documento_nombramiento) + "' placeholder='N° interno'></div>" +
+    "<div class='fg'><label class='fl' for='fichaCargo_nivel'>Nivel de autoridad</label><input class='fi' type='number' min='0' step='1' id='fichaCargo_nivel' value='" + esc(v.nivel_autoridad) + "'></div>" +
+    "<div class='fg'><label class='fl' for='fichaCargo_firma'>Firma requerida</label><select class='fs' id='fichaCargo_firma'><option value='N'" + (v.firma_requerida === "N" ? " selected" : "") + ">No</option><option value='S'" + (v.firma_requerida === "S" ? " selected" : "") + ">Sí</option></select></div>" +
+    "<div class='fg'><label class='fl'>Activo</label><label class='ficha-check' for='fichaCargo_activo'><input type='checkbox' id='fichaCargo_activo'" + (v.activo !== "N" ? " checked" : "") + "> Cargo activo</label></div>" +
+    "<div class='fg ficha-fg-full'><label class='fl' for='fichaCargo_observaciones'>Observaciones</label><textarea class='fi' id='fichaCargo_observaciones'>" + esc(v.observaciones) + "</textarea></div>" +
+    "</div>" +
+    "<div class='ficha-acciones'><button class='btn btn-p' id='fichaCargoGuardar' onclick='fichaGuardarCargo()'><i class='bi bi-save'></i> Guardar cargo</button>" +
+    "<button class='btn btn-o' id='fichaCargoCancelar' onclick='fichaCerrarCargo()'><i class='bi bi-x-lg'></i> Cancelar</button></div>" +
+    "<div class='ficha-msg' id='fichaCargoFormMsg'></div></div>";
+}
+function fichaRenderCargoForm() {
+  var box = $("fichaCargoForm");
+  if (!box) return;
+  var ui = FICHA_CARGO_UI;
+  if (ui.confirmar >= 0) {
+    var c = fichaCargoDe(ui.confirmar);
+    if (!c) { box.innerHTML = ""; return; }
+    box.innerHTML = "<div class='ficha-form-inline' id='fichaCargoFormBox'><div class='ficha-form-titulo'><i class='bi bi-trash'></i> Eliminar cargo</div>" +
+      "<div class='ficha-confirm'><i class='bi bi-exclamation-triangle'></i><span>¿Eliminar el cargo <b>" + esc(c.cargo || c.nombre_cargo || "-") + "</b>? Se da de baja lógica (activo N y cese si no tiene) y no se borra el historial.</span></div>" +
+      "<div class='ficha-acciones'><button class='btn btn-d' id='fichaCargoConfirmarEliminar' onclick='fichaEliminarCargo()'><i class='bi bi-trash'></i> Sí, eliminar</button>" +
+      "<button class='btn btn-o' id='fichaCargoCancelarEliminar' onclick='fichaCerrarCargo()'>Cancelar</button></div>" +
+      "<div class='ficha-msg' id='fichaCargoFormMsg'></div></div>";
+    return;
+  }
+  var datos = ui.editar >= 0 ? fichaCargoDe(ui.editar) : null;
+  box.innerHTML = fichaCargoFormHTML(datos);
+  fichaCargoCambiarAmbito(true);
+}
+function fichaCargoCambiarAmbito(silencioso) {
+  var sel = $("fichaCargo_ambito");
+  if (!sel) return;
+  var fil = $("fichaCargoFilialWrap"), ane = $("fichaCargoAnexoWrap");
+  if (fil) fil.style.display = sel.value === "filial" ? "" : "none";
+  if (ane) ane.style.display = sel.value === "anexo" ? "" : "none";
+}
+function fichaAbrirCargo(idx) {
+  var i = parseInt(idx, 10);
+  if (isNaN(i)) i = -1;
+  var c = i >= 0 ? fichaCargoDe(i) : null;
+  if (i >= 0 && !c) { fichaCargoMsg("No se encontró el cargo seleccionado.", "err"); return; }
+  Promise.all([fichaCargarFilialesSiFalta(), fichaCargarAnexosSiFalta()]).then(function () {
+    FICHA_CARGO_UI = { editar: i, confirmar: -1, msg: "", tipoMsg: "" };
+    fichaRenderCargoForm();
+    var box = $("fichaCargoFormBox");
+    if (box && box.scrollIntoView) box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+}
+function fichaCerrarCargo() {
+  FICHA_CARGO_UI = { editar: -1, confirmar: -1, msg: "", tipoMsg: "" };
+  var box = $("fichaCargoForm");
+  if (box) box.innerHTML = "";
+}
+function fichaCargoFormValores() {
+  return {
+    cargo: $("fichaCargo_cargo") ? $("fichaCargo_cargo").value : "",
+    id_filial: $("fichaCargo_id_filial") ? $("fichaCargo_id_filial").value : "",
+    id_anexo: $("fichaCargo_id_anexo") ? $("fichaCargo_id_anexo").value : "",
+    fecha_designacion: $("fichaCargo_fecha_designacion") ? $("fichaCargo_fecha_designacion").value : "",
+    fecha_cese: $("fichaCargo_fecha_cese") ? $("fichaCargo_fecha_cese").value : "",
+    documento_nombramiento: $("fichaCargo_documento") ? $("fichaCargo_documento").value : "",
+    nivel_autoridad: $("fichaCargo_nivel") ? $("fichaCargo_nivel").value : "",
+    firma_requerida: $("fichaCargo_firma") ? $("fichaCargo_firma").value : "N",
+    activo: $("fichaCargo_activo") && !$("fichaCargo_activo").checked ? "N" : "S",
+    observaciones: $("fichaCargo_observaciones") ? $("fichaCargo_observaciones").value : ""
+  };
+}
+function fichaGuardarCargo() {
+  var fmsg = $("fichaCargoFormMsg");
+  var v = fichaCargoFormValores();
+  var ambito = $("fichaCargo_ambito") ? $("fichaCargo_ambito").value : "";
+  if (ambito !== "filial") v.id_filial = "";
+  if (ambito !== "anexo") v.id_anexo = "";
+  var err = fichaValidarCargo(v);
+  if (err) { fichaSetMsg(fmsg, err, "err"); return; }
+  var body = fichaCargoBody(v);
+  var editar = FICHA_CARGO_UI.editar;
+  var c = editar >= 0 ? fichaCargoDe(editar) : null;
+  var id = c ? fichaCargoId(c) : 0;
+  var btn = $("fichaCargoGuardar");
+  if (btn) { btn.disabled = true; btn.innerHTML = "<i class='bi bi-hourglass-split'></i> Guardando..."; }
+  fichaSetMsg(fmsg, "Guardando cargo...", "info");
+  var url = id ? "/cargos/" + id : "/personas/" + num(FICHA.id) + "/cargos";
+  api(url, { method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) {
+    if (r && r.error) throw new Error(r.error);
+    var m = (r && (r.mensaje || r.aviso)) || (id ? "Cargo actualizado." : "Cargo registrado.");
+    toast(m, true);
+    FICHA_CARGO_UI = { editar: -1, confirmar: -1, msg: "", tipoMsg: "" };
+    return recargarFicha().then(function () {
+      fichaMostrarTab("membresia");
+      fichaCargoMsg(m, "ok");
+    });
+  }).catch(function (e) {
+    var b = $("fichaCargoGuardar");
+    if (b) { b.disabled = false; b.innerHTML = "<i class='bi bi-save'></i> Guardar cargo"; }
+    fichaSetMsg(fmsg, "No se pudo guardar el cargo: " + (e && e.message), "err");
+  });
+}
+function fichaFinalizarCargo(idx) {
+  var c = fichaCargoDe(idx);
+  if (!c) { fichaCargoMsg("No se encontró el cargo seleccionado.", "err"); return; }
+  var id = fichaCargoId(c);
+  var v = fichaCargoDesdeFicha(c);
+  v.fecha_cese = fichaHoyISO();
+  v.activo = "N";
+  if (!id) { fichaCargoMsg("El cargo no tiene identificador: no se puede finalizar.", "err"); return; }
+  fichaCargoMsg("Finalizando cargo...", "info");
+  api("/cargos/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fichaCargoBody(v)) }).then(function (r) {
+    if (r && r.error) throw new Error(r.error);
+    toast("Cargo finalizado (cese " + fichaFecha(fichaHoyISO()) + ")", true);
+    FICHA_CARGO_UI = { editar: -1, confirmar: -1, msg: "", tipoMsg: "" };
+    return recargarFicha().then(function () { fichaMostrarTab("membresia"); fichaCargoMsg("Cargo finalizado: cese de hoy y activo N.", "ok"); });
+  }).catch(function (e) { fichaCargoMsg("No se pudo finalizar el cargo: " + (e && e.message), "err"); });
+}
+function fichaConfirmarEliminarCargo(idx) {
+  var c = fichaCargoDe(idx);
+  if (!c) { fichaCargoMsg("No se encontró el cargo seleccionado.", "err"); return; }
+  FICHA_CARGO_UI = { editar: -1, confirmar: num(idx), msg: "", tipoMsg: "" };
+  fichaRenderCargoForm();
+  var box = $("fichaCargoFormBox");
+  if (box && box.scrollIntoView) box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function fichaEliminarCargo() {
+  var idx = FICHA_CARGO_UI.confirmar;
+  var c = fichaCargoDe(idx);
+  if (!c) { fichaCargoMsg("No se encontró el cargo seleccionado.", "err"); return; }
+  var id = fichaCargoId(c);
+  if (!id) { fichaCargoMsg("El cargo no tiene identificador: no se puede eliminar.", "err"); return; }
+  var fmsg = $("fichaCargoFormMsg");
+  fichaSetMsg(fmsg, "Eliminando cargo...", "info");
+  var btn = $("fichaCargoConfirmarEliminar");
+  if (btn) btn.disabled = true;
+  api("/cargos/" + id, { method: "DELETE" }).then(function (r) {
+    if (r && r.error) throw new Error(r.error);
+    toast("Cargo eliminado (baja lógica)", true);
+    FICHA_CARGO_UI = { editar: -1, confirmar: -1, msg: "", tipoMsg: "" };
+    return recargarFicha().then(function () { fichaMostrarTab("membresia"); fichaCargoMsg("Cargo eliminado con baja lógica (activo N).", "ok"); });
+  }).catch(function (e) {
+    var b = $("fichaCargoConfirmarEliminar");
+    if (b) b.disabled = false;
+    fichaSetMsg(fmsg, "No se pudo eliminar el cargo: " + (e && e.message), "err");
+  });
+}
+
+/* ---------- Responsables de Filial / Anexo de la persona ---------- */
+function fichaResponsablesSeccionHTML() {
+  return "<div class='ficha-sec' id='fichaSecResponsables'><h3>Responsables de Filial/Anexo</h3>" +
+    "<div class='ficha-acciones' style='margin-top:0;margin-bottom:10px'><button class='btn btn-p' id='fichaBtnRespAgregar' onclick='fichaAbrirResponsable(&quot;filial&quot;,-1)'><i class='bi bi-plus-circle'></i> Agregar responsable</button></div>" +
+    "<div id='fichaRespContenido'><div class='ld' style='padding:16px'><i class='bi bi-arrow-repeat'></i> Cargando responsables...</div></div>" +
+    "<div id='fichaRespForm'></div><div class='ficha-msg' id='fichaRespMsg'></div></div>";
+}
+function fichaCargarResponsables() {
+  if (!FICHA.id) return Promise.resolve(null);
+  var box = $("fichaRespContenido");
+  if (!box) return Promise.resolve(null);
+  if (FICHA.responsables.cargando && FICHA.responsables.cargado) return Promise.resolve(null);
+  FICHA.responsables.cargando = true;
+  if (!FICHA.responsables.cargado) box.innerHTML = "<div class='ld' style='padding:16px'><i class='bi bi-arrow-repeat'></i> Cargando responsables...</div>";
+  var idPersona = FICHA.id;
+  return Promise.all([
+    api("/responsables-filial?id_persona=" + encodeURIComponent(idPersona)).catch(function (e) { return { __error: (e && e.message) || "error" }; }),
+    api("/responsables-anexo?id_persona=" + encodeURIComponent(idPersona)).catch(function (e) { return { __error: (e && e.message) || "error" }; })
+  ]).then(function (r) {
+    if (num(FICHA.id) !== num(idPersona)) return null;
+    var errs = [];
+    if (r[0] && r[0].__error) errs.push("filial: " + r[0].__error);
+    if (r[1] && r[1].__error) errs.push("anexo: " + r[1].__error);
+    FICHA.responsables.filial = Array.isArray(r[0]) ? r[0] : [];
+    FICHA.responsables.anexo = Array.isArray(r[1]) ? r[1] : [];
+    FICHA.responsables.error = errs.join(" · ");
+    FICHA.responsables.cargado = true;
+    FICHA.responsables.cargando = false;
+    var box2 = $("fichaRespContenido");
+    if (box2) box2.innerHTML = fichaResponsablesListaHTML();
+    return { filial: FICHA.responsables.filial, anexo: FICHA.responsables.anexo };
+  }).catch(function (e) {
+    FICHA.responsables.cargando = false;
+    var box3 = $("fichaRespContenido");
+    if (box3) box3.innerHTML = "<div class='ficha-msg err'>No se pudieron cargar los responsables: " + esc((e && e.message) || "") + "</div>";
+    return null;
+  });
+}
+function fichaResponsableDe(tipo, idx) {
+  var list = tipo === "anexo" ? FICHA.responsables.anexo : FICHA.responsables.filial;
+  return (list || [])[num(idx)] || null;
+}
+function fichaResponsablesTabla(tipo, list) {
+  if (!list || !list.length) return "<div class='ficha-empty'><i class='bi bi-person-vcard'></i>Sin responsables de " + (tipo === "anexo" ? "anexo" : "filial") + " para esta persona.</div>";
+  var rows = list.map(function (r, i) {
+    var id = fichaResponsableId(r, tipo);
+    var activo = String(r.activo || "S").toUpperCase() !== "N";
+    var lugar = tipo === "anexo" ? (r.anexo_nombre || "-") : (r.filial_nombre || "-");
+    return "<tr data-id='" + id + "'><td>" + esc(r.cargo || "-") + "</td><td>" + esc(lugar) + "</td><td>" + esc(fichaFecha(r.fecha_designacion)) + "</td><td>" +
+      esc(fichaFecha(r.fecha_cese)) + "</td><td>" + esc(r.documento_acta || "-") + "</td><td>" + esc(r.telefono_contacto || "-") + "</td><td>" +
+      esc(r.email_contacto || "-") + "</td><td>" + (activo ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td>" +
+      "<td class='ficha-tabla-acc'><button class='btn btn-o btn-sm' id='fichaRespEdit_" + tipo + "_" + i + "' onclick='fichaAbrirResponsable(&quot;" + tipo + "&quot;," + i + ")'><i class='bi bi-pencil'></i> Editar</button>" +
+      (activo ? "<button class='btn btn-o btn-sm' id='fichaRespFin_" + tipo + "_" + i + "' onclick='fichaFinalizarResponsable(&quot;" + tipo + "&quot;," + i + ")'><i class='bi bi-flag'></i> Finalizar</button>" : "") +
+      "</td></tr>";
+  });
+  return fichaTablaSimple(["Cargo", "Filial/Anexo", "Designación", "Cese", "Acta", "Teléfono", "Email", "Estado", "Acciones"], rows);
+}
+function fichaResponsablesListaHTML() {
+  var h = "";
+  if (FICHA.responsables.error) h += "<div class='ficha-msg warn'>No se pudieron leer todos los responsables: " + esc(FICHA.responsables.error) + "</div>";
+  h += "<div class='ficha-subtit'>Responsable de Filial</div>" + fichaResponsablesTabla("filial", FICHA.responsables.filial);
+  h += "<div class='ficha-subtit' style='margin-top:12px'>Responsable de Anexo</div>" + fichaResponsablesTabla("anexo", FICHA.responsables.anexo);
+  return h;
+}
+function fichaResponsableFormHTML(r, tipo) {
+  var v = fichaResponsableDesdeFicha(r || {});
+  var id = fichaResponsableId(r || {}, tipo);
+  var esAnexo = tipo === "anexo";
+  var esFilial = tipo === "filial";
+  return "<div class='ficha-form-inline' id='fichaRespFormBox'>" +
+    "<div class='ficha-form-titulo'><i class='bi bi-person-vcard'></i> " + (id ? ("Editar responsable #" + id) : "Nuevo responsable de filial/anexo") + "</div>" +
+    "<div class='ficha-grid'>" +
+    "<div class='fg'><label class='fl' for='fichaResp_tipo'>Tipo</label><select class='fs' id='fichaResp_tipo' onchange='fichaRespCambiarTipo()'" + (id ? " disabled" : "") + "><option value='filial'" + (esFilial ? " selected" : "") + ">Filial</option><option value='anexo'" + (esAnexo ? " selected" : "") + ">Anexo</option></select></div>" +
+    "<div class='fg' id='fichaRespFilialWrap'><label class='fl' for='fichaResp_id_filial'>Filial *</label><select class='fs' id='fichaResp_id_filial'>" + fichaOpcionesFiliales(num(r && r.id_filial)) + "</select></div>" +
+    "<div class='fg' id='fichaRespAnexoWrap'><label class='fl' for='fichaResp_id_anexo'>Anexo *</label><select class='fs' id='fichaResp_id_anexo'>" + fichaOpcionesAnexos(num(r && r.id_anexo)) + "</select></div>" +
+    "<div class='fg'><label class='fl' for='fichaResp_cargo'>Cargo *</label><input class='fi' id='fichaResp_cargo' list='fichaCargoSugerencias2' value='" + esc(v.cargo) + "' placeholder='Responsable de Filial...'><datalist id='fichaCargoSugerencias2'>" + FICHA_CARGOS_SUGERIDOS.map(function (s) { return "<option value='" + esc(s) + "'></option>"; }).join("") + "</datalist></div>" +
+    "<div class='fg'><label class='fl' for='fichaResp_fecha_designacion'>Fecha de designación *</label><input class='fi' type='date' id='fichaResp_fecha_designacion' value='" + esc(v.fecha_designacion) + "'></div>" +
+    "<div class='fg'><label class='fl' for='fichaResp_fecha_cese'>Fecha de cese</label><input class='fi' type='date' id='fichaResp_fecha_cese' value='" + esc(v.fecha_cese) + "'></div>" +
+    "<div class='fg'><label class='fl' for='fichaResp_documento_acta'>Documento / Acta</label><input class='fi' id='fichaResp_documento_acta' value='" + esc(v.documento_acta) + "'></div>" +
+    "<div class='fg'><label class='fl' for='fichaResp_telefono_contacto'>Teléfono de contacto</label><input class='fi' id='fichaResp_telefono_contacto' value='" + esc(v.telefono_contacto) + "'></div>" +
+    "<div class='fg'><label class='fl' for='fichaResp_email_contacto'>Email de contacto</label><input class='fi' type='email' id='fichaResp_email_contacto' value='" + esc(v.email_contacto) + "'></div>" +
+    "<div class='fg'><label class='fl'>Estado</label><label class='ficha-check' for='fichaResp_activo'><input type='checkbox' id='fichaResp_activo'" + (v.activo !== "N" ? " checked" : "") + "> Responsable activo</label></div>" +
+    "<div class='fg ficha-fg-full'><label class='fl' for='fichaResp_observaciones'>Observaciones</label><textarea class='fi' id='fichaResp_observaciones'>" + esc(v.observaciones) + "</textarea></div>" +
+    "</div>" +
+    "<div class='ficha-acciones'><button class='btn btn-p' id='fichaRespGuardar' onclick='fichaGuardarResponsable()'><i class='bi bi-save'></i> Guardar responsable</button>" +
+    "<button class='btn btn-o' id='fichaRespCancelar' onclick='fichaCerrarResponsable()'><i class='bi bi-x-lg'></i> Cancelar</button></div>" +
+    "<div class='ficha-msg' id='fichaRespFormMsg'></div></div>";
+}
+function fichaRenderResponsableForm() {
+  var box = $("fichaRespForm");
+  if (!box) return;
+  var ui = FICHA_RESP_UI;
+  var datos = ui.indice >= 0 ? fichaResponsableDe(ui.tipo, ui.indice) : null;
+  box.innerHTML = fichaResponsableFormHTML(datos, ui.tipo);
+  fichaRespCambiarTipo(true);
+}
+function fichaRespCambiarTipo(silencioso) {
+  var sel = $("fichaResp_tipo");
+  if (!sel) return;
+  var fil = $("fichaRespFilialWrap"), ane = $("fichaRespAnexoWrap");
+  if (fil) fil.style.display = sel.value === "filial" ? "" : "none";
+  if (ane) ane.style.display = sel.value === "anexo" ? "" : "none";
+}
+function fichaAbrirResponsable(tipo, idx) {
+  var t = String(tipo || "filial").toLowerCase() === "anexo" ? "anexo" : "filial";
+  var i = parseInt(idx, 10);
+  if (isNaN(i)) i = -1;
+  var r = i >= 0 ? fichaResponsableDe(t, i) : null;
+  if (i >= 0 && !r) { fichaRespMsg("No se encontró el responsable seleccionado.", "err"); return; }
+  Promise.all([fichaCargarFilialesSiFalta(), fichaCargarAnexosSiFalta()]).then(function () {
+    FICHA_RESP_UI = { editar: i, indice: i, tipo: t, confirmar: -1, msg: "", tipoMsg: "" };
+    fichaRenderResponsableForm();
+    var box = $("fichaRespFormBox");
+    if (box && box.scrollIntoView) box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+}
+function fichaCerrarResponsable() {
+  FICHA_RESP_UI = { editar: -1, indice: -1, tipo: "filial", confirmar: -1, msg: "", tipoMsg: "" };
+  var box = $("fichaRespForm");
+  if (box) box.innerHTML = "";
+}
+function fichaRespMsg(texto, tipo) {
+  var el = $("fichaRespMsg");
+  if (!el) return;
+  el.className = "ficha-msg " + (tipo || "info");
+  el.textContent = texto || "";
+}
+function fichaResponsableFormValores() {
+  var tipo = $("fichaResp_tipo") ? $("fichaResp_tipo").value : "filial";
+  return {
+    id_persona: FICHA.id,
+    tipo: tipo,
+    id_filial: $("fichaResp_id_filial") ? $("fichaResp_id_filial").value : "",
+    id_anexo: $("fichaResp_id_anexo") ? $("fichaResp_id_anexo").value : "",
+    cargo: $("fichaResp_cargo") ? $("fichaResp_cargo").value : "",
+    fecha_designacion: $("fichaResp_fecha_designacion") ? $("fichaResp_fecha_designacion").value : "",
+    fecha_cese: $("fichaResp_fecha_cese") ? $("fichaResp_fecha_cese").value : "",
+    documento_acta: $("fichaResp_documento_acta") ? $("fichaResp_documento_acta").value : "",
+    telefono_contacto: $("fichaResp_telefono_contacto") ? $("fichaResp_telefono_contacto").value : "",
+    email_contacto: $("fichaResp_email_contacto") ? $("fichaResp_email_contacto").value : "",
+    activo: $("fichaResp_activo") && !$("fichaResp_activo").checked ? "N" : "S",
+    observaciones: $("fichaResp_observaciones") ? $("fichaResp_observaciones").value : ""
+  };
+}
+function fichaGuardarResponsable() {
+  var fmsg = $("fichaRespFormMsg");
+  var v = fichaResponsableFormValores();
+  var tipo = v.tipo === "anexo" ? "anexo" : "filial";
+  var err = fichaValidarResponsable(v, tipo);
+  if (err) { fichaSetMsg(fmsg, err, "err"); return; }
+  var body = fichaResponsableBody(v, tipo);
+  var ui = FICHA_RESP_UI;
+  var r = ui.indice >= 0 ? fichaResponsableDe(tipo, ui.indice) : null;
+  var id = r ? fichaResponsableId(r, tipo) : 0;
+  var base = tipo === "anexo" ? "/responsables-anexo" : "/responsables-filial";
+  var btn = $("fichaRespGuardar");
+  if (btn) { btn.disabled = true; btn.innerHTML = "<i class='bi bi-hourglass-split'></i> Guardando..."; }
+  fichaSetMsg(fmsg, "Guardando responsable...", "info");
+  api(base + (id ? "/" + id : ""), { method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (res) {
+    if (res && res.error) throw new Error(res.error);
+    var m = id ? "Responsable actualizado." : "Responsable registrado.";
+    toast(m, true);
+    FICHA_RESP_UI = { editar: -1, indice: -1, tipo: "filial", confirmar: -1, msg: "", tipoMsg: "" };
+    return recargarFicha().then(function () {
+      fichaMostrarTab("membresia");
+      fichaRespMsg(m, "ok");
+    });
+  }).catch(function (e) {
+    var b = $("fichaRespGuardar");
+    if (b) { b.disabled = false; b.innerHTML = "<i class='bi bi-save'></i> Guardar responsable"; }
+    fichaSetMsg(fmsg, "No se pudo guardar el responsable: " + (e && e.message), "err");
+  });
+}
+function fichaFinalizarResponsable(tipo, idx) {
+  var t = String(tipo || "filial").toLowerCase() === "anexo" ? "anexo" : "filial";
+  var r = fichaResponsableDe(t, idx);
+  if (!r) { fichaRespMsg("No se encontró el responsable seleccionado.", "err"); return; }
+  var id = fichaResponsableId(r, t);
+  if (!id) { fichaRespMsg("El responsable no tiene identificador: no se puede finalizar.", "err"); return; }
+  var v = fichaResponsableDesdeFicha(r);
+  v.fecha_cese = fichaHoyISO();
+  v.activo = "N";
+  v.id_persona = num(r.id_persona) > 0 ? num(r.id_persona) : num(FICHA.id);
+  v.id_filial = r.id_filial;
+  v.id_anexo = r.id_anexo;
+  var base = t === "anexo" ? "/responsables-anexo" : "/responsables-filial";
+  fichaRespMsg("Finalizando responsable...", "info");
+  api(base + "/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fichaResponsableBody(v, t)) }).then(function (res) {
+    if (res && res.error) throw new Error(res.error);
+    toast("Responsable finalizado (cese de hoy)", true);
+    FICHA_RESP_UI = { editar: -1, indice: -1, tipo: "filial", confirmar: -1, msg: "", tipoMsg: "" };
+    return recargarFicha().then(function () { fichaMostrarTab("membresia"); fichaRespMsg("Responsable finalizado: cese de hoy y activo N.", "ok"); });
+  }).catch(function (e) { fichaRespMsg("No se pudo finalizar el responsable: " + (e && e.message), "err"); });
+}
+
+/* ---------- Obrero: edición inline y baja ---------- */
+function fichaObreroDe(idx) {
+  var list = (FICHA.datos && Array.isArray(FICHA.datos.obreros)) ? FICHA.datos.obreros : [];
+  return list[num(idx)] || null;
+}
+function fichaObrerosTabla(obreros) {
+  if (!obreros.length) return "<div class='ficha-empty'><i class='bi bi-person-workspace'></i>Sin registros de obrero.</div>";
+  var rows = obreros.map(function (o, i) {
+    var activo = String(o.activo || "S").toUpperCase() !== "N" && !o.fecha_baja;
+    var sup = o.supervisor_nombre || o.nombre_supervisor || (num(o.id_supervisor) > 0 ? ("#'" + num(o.id_supervisor)) : "-");
+    return "<tr data-id='" + num(o.id_obrero) + "'><td>" + esc(o.tipo_obrero || o.ministerio || o.nombre_ministerio || "-") + "</td><td>" + esc(o.nivel_autorizacion || "-") + "</td><td>" +
+      esc(fichaFecha(o.fecha_nombramiento || o.fecha_registro)) + "</td><td>" + esc(fichaFecha(o.fecha_ordenacion)) + "</td><td>" +
+      esc(o.licencia_numero || "-") + (fichaSoloFecha(o.fecha_vencimiento_lic) ? " (vence " + esc(fichaFecha(o.fecha_vencimiento_lic)) + ")" : "") + "</td><td>" +
+      esc(sup) + "</td><td>" + esc(o.areas_servicio || "-") + "</td><td>" +
+      (activo ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td>" +
+      "<td class='ficha-tabla-acc'><button class='btn btn-o btn-sm' id='fichaObreroEdit_" + i + "' onclick='fichaAbrirObrero(" + i + ")'><i class='bi bi-pencil'></i> Editar</button>" +
+      (activo ? "<button class='btn btn-d btn-sm' id='fichaObreroBaja_" + i + "' onclick='fichaBajaObrero(" + i + ")'><i class='bi bi-person-dash'></i> Dar de baja</button>" : "") +
+      "</td></tr>";
+  });
+  return fichaTablaSimple(["Tipo / Ministerio", "Nivel", "Nombramiento", "Ordenación", "Licencia", "Supervisor", "Áreas", "Estado", "Acciones"], rows);
+}
+function fichaObreroFormHTML(o) {
+  var v = fichaObreroDesdeFicha(o || {});
+  var id = num(o && o.id_obrero);
+  var optsTipo = FICHA_CARGOS_SUGERIDOS.map(function (s) { return "<option value='" + esc(s) + "'></option>"; }).join("");
+  var hTipo = "", encontrado = false;
+  (FICHA.catalogos.ministerios || []).forEach(function (m) {
+    var n = String(m.nombre || "").trim();
+    if (!n) return;
+    if (n === v.tipo_obrero) encontrado = true;
+    hTipo += "<option value='" + esc(n) + "'" + (n === v.tipo_obrero ? " selected" : "") + ">" + esc(n) + "</option>";
+  });
+  if (!v.tipo_obrero) hTipo = "<option value=''>--</option>" + hTipo;
+  else if (!encontrado) hTipo = "<option value='" + esc(v.tipo_obrero) + "' selected>Actual: " + esc(v.tipo_obrero) + "</option>" + hTipo;
+  var supers = "";
+  (FICHA.datos && Array.isArray(FICHA.datos.obreros) ? FICHA.datos.obreros : []).forEach(function (x) {
+    if (num(x.id_obrero) === id) return;
+    var nom = x.supervisor_nombre || x.nombre_supervisor || x.tipo_obrero || ("Obrero #" + num(x.id_obrero));
+    supers += "<option value='" + num(x.id_obrero) + "'" + (String(num(x.id_obrero)) === v.id_supervisor ? " selected" : "") + ">" + esc(nom) + " (#" + num(x.id_obrero) + ")</option>";
+  });
+  if (v.id_supervisor && supers.indexOf("value='" + v.id_supervisor + "'") < 0) supers += "<option value='" + esc(v.id_supervisor) + "' selected>Supervisor #" + esc(v.id_supervisor) + "</option>";
+  return "<div class='ficha-form-inline' id='fichaObreroFormBox'>" +
+    "<div class='ficha-form-titulo'><i class='bi bi-person-workspace'></i> " + (id ? ("Editar obrero #" + id) : "Editar obrero") + "</div>" +
+    "<div class='ficha-grid'>" +
+    "<div class='fg'><label class='fl' for='fichaObreroEd_tipo'>Tipo de obrero *</label><input class='fi' id='fichaObreroEd_tipo' list='fichaObreroTipos' value='" + esc(v.tipo_obrero) + "'><datalist id='fichaObreroTipos'>" + optsTipo + "</datalist></div>" +
+    "<div class='fg'><label class='fl' for='fichaObreroEd_nivel'>Nivel de autorización *</label><input class='fi' type='number' min='1' step='1' id='fichaObreroEd_nivel' value='" + esc(v.nivel_autorizacion) + "'></div>" +
+    "<div class='fg'><label class='fl' for='fichaObreroEd_fecha_nombramiento'>Fecha de nombramiento *</label><input class='fi' type='date' id='fichaObreroEd_fecha_nombramiento' value='" + esc(v.fecha_nombramiento) + "'></div>" +
+    "<div class='fg'><label class='fl' for='fichaObreroEd_fecha_ordenacion'>Fecha de ordenación</label><input class='fi' type='date' id='fichaObreroEd_fecha_ordenacion' value='" + esc(v.fecha_ordenacion) + "'></div>" +
+    "<div class='fg'><label class='fl' for='fichaObreroEd_licencia'>N° de licencia</label><input class='fi' id='fichaObreroEd_licencia' value='" + esc(v.licencia_numero) + "'></div>" +
+    "<div class='fg'><label class='fl' for='fichaObreroEd_fecha_vencimiento_lic'>Vencimiento de licencia</label><input class='fi' type='date' id='fichaObreroEd_fecha_vencimiento_lic' value='" + esc(v.fecha_vencimiento_lic) + "'></div>" +
+    "<div class='fg'><label class='fl' for='fichaObreroEd_supervisor'>Supervisor</label><select class='fs' id='fichaObreroEd_supervisor'><option value=''>-- Sin supervisor --</option>" + supers + "</select></div>" +
+    "<div class='fg'><label class='fl'>Estado</label><label class='ficha-check' for='fichaObreroEd_activo'><input type='checkbox' id='fichaObreroEd_activo'" + (v.activo !== "N" ? " checked" : "") + "> Obrero activo</label></div>" +
+    "<div class='fg ficha-fg-full'><label class='fl' for='fichaObreroEd_areas'>Áreas de servicio</label><input class='fi' id='fichaObreroEd_areas' value='" + esc(v.areas_servicio) + "' placeholder='Predicación, enseñanza, visita...'></div>" +
+    "<div class='fg ficha-fg-full'><label class='fl' for='fichaObreroEd_capacitaciones'>Capacitaciones</label><textarea class='fi' id='fichaObreroEd_capacitaciones'>" + esc(v.capacitaciones) + "</textarea></div>" +
+    "<div class='fg ficha-fg-full'><label class='fl' for='fichaObreroEd_observaciones'>Observaciones</label><textarea class='fi' id='fichaObreroEd_observaciones'>" + esc(v.observaciones) + "</textarea></div>" +
+    "</div>" +
+    "<div class='ficha-acciones'><button class='btn btn-p' id='fichaObreroGuardar' onclick='fichaGuardarObrero()'><i class='bi bi-save'></i> Guardar obrero</button>" +
+    "<button class='btn btn-o' id='fichaObreroCancelar' onclick='fichaCerrarObrero()'><i class='bi bi-x-lg'></i> Cancelar</button></div>" +
+    "<div class='ficha-msg' id='fichaObreroFormMsg'></div></div>";
+}
+function fichaObreroMsg(texto, tipo) {
+  var el = $("fichaObreroMsg");
+  if (!el) return;
+  el.className = "ficha-msg " + (tipo || "info");
+  el.textContent = texto || "";
+}
+function fichaAbrirObrero(idx) {
+  var i = parseInt(idx, 10);
+  if (isNaN(i)) i = -1;
+  var o = i >= 0 ? fichaObreroDe(i) : null;
+  if (!o) { fichaObreroMsg("No se encontró el obrero seleccionado.", "err"); return; }
+  fichaCargarMinisteriosSiFalta().then(function () {
+    FICHA_OBRERO_UI = { editar: i, msg: "", tipoMsg: "" };
+    var box = $("fichaObreroForm");
+    if (!box) return;
+    box.innerHTML = fichaObreroFormHTML(o);
+    var b2 = $("fichaObreroFormBox");
+    if (b2 && b2.scrollIntoView) b2.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+}
+function fichaCerrarObrero() {
+  FICHA_OBRERO_UI = { editar: -1, msg: "", tipoMsg: "" };
+  var box = $("fichaObreroForm");
+  if (box) box.innerHTML = "";
+}
+function fichaObreroFormValores() {
+  return {
+    tipo_obrero: $("fichaObreroEd_tipo") ? $("fichaObreroEd_tipo").value : "",
+    nivel_autorizacion: $("fichaObreroEd_nivel") ? $("fichaObreroEd_nivel").value : "",
+    fecha_nombramiento: $("fichaObreroEd_fecha_nombramiento") ? $("fichaObreroEd_fecha_nombramiento").value : "",
+    fecha_ordenacion: $("fichaObreroEd_fecha_ordenacion") ? $("fichaObreroEd_fecha_ordenacion").value : "",
+    licencia_numero: $("fichaObreroEd_licencia") ? $("fichaObreroEd_licencia").value : "",
+    fecha_vencimiento_lic: $("fichaObreroEd_fecha_vencimiento_lic") ? $("fichaObreroEd_fecha_vencimiento_lic").value : "",
+    areas_servicio: $("fichaObreroEd_areas") ? $("fichaObreroEd_areas").value : "",
+    id_supervisor: $("fichaObreroEd_supervisor") ? $("fichaObreroEd_supervisor").value : "",
+    capacitaciones: $("fichaObreroEd_capacitaciones") ? $("fichaObreroEd_capacitaciones").value : "",
+    activo: $("fichaObreroEd_activo") && !$("fichaObreroEd_activo").checked ? "N" : "S",
+    observaciones: $("fichaObreroEd_observaciones") ? $("fichaObreroEd_observaciones").value : ""
+  };
+}
+function fichaGuardarObrero() {
+  var fmsg = $("fichaObreroFormMsg");
+  var v = fichaObreroFormValores();
+  var err = fichaValidarObrero(v);
+  if (err) { fichaSetMsg(fmsg, err, "err"); return; }
+  var o = fichaObreroDe(FICHA_OBRERO_UI.editar);
+  if (!o) { fichaSetMsg(fmsg, "No se encontró el obrero seleccionado.", "err"); return; }
+  var id = num(o.id_obrero);
+  if (!id) { fichaSetMsg(fmsg, "El obrero no tiene identificador: no se puede editar.", "err"); return; }
+  var btn = $("fichaObreroGuardar");
+  if (btn) { btn.disabled = true; btn.innerHTML = "<i class='bi bi-hourglass-split'></i> Guardando..."; }
+  fichaSetMsg(fmsg, "Guardando obrero...", "info");
+  api("/obreros/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fichaObreroBody(v)) }).then(function (r) {
+    if (r && r.error) throw new Error(r.error);
+    toast("Obrero actualizado", true);
+    FICHA_OBRERO_UI = { editar: -1, msg: "", tipoMsg: "" };
+    return recargarFicha().then(function () { fichaMostrarTab("membresia"); fichaObreroMsg("Datos del obrero actualizados.", "ok"); });
+  }).catch(function (e) {
+    var b = $("fichaObreroGuardar");
+    if (b) { b.disabled = false; b.innerHTML = "<i class='bi bi-save'></i> Guardar obrero"; }
+    fichaSetMsg(fmsg, "No se pudo guardar el obrero: " + (e && e.message), "err");
+  });
+}
+function fichaBajaObrero(idx) {
+  var o = fichaObreroDe(idx);
+  if (!o) { fichaObreroMsg("No se encontró el obrero seleccionado.", "err"); return; }
+  var id = num(o.id_obrero);
+  if (!id) { fichaObreroMsg("El obrero no tiene identificador: no se puede dar de baja.", "err"); return; }
+  var v = fichaObreroDesdeFicha(o);
+  v.activo = "N";
+  fichaObreroMsg("Dando de baja al obrero...", "info");
+  api("/obreros/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fichaObreroBody(v)) }).then(function (r) {
+    if (r && r.error) throw new Error(r.error);
+    toast("Obrero dado de baja (activo N)", true);
+    FICHA_OBRERO_UI = { editar: -1, msg: "", tipoMsg: "" };
+    return recargarFicha().then(function () { fichaMostrarTab("membresia"); fichaObreroMsg("Obrero dado de baja: el alta vuelve a estar disponible.", "ok"); });
+  }).catch(function (e) { fichaObreroMsg("No se pudo dar de baja al obrero: " + (e && e.message), "err"); });
+}
+
 var FICHA_MEM_CACHE = {};
 function fichaCargarMinisteriosSiFalta() {
   if (FICHA.catalogos.cargados.ministerios && FICHA.catalogos.ministerios.length) return Promise.resolve(FICHA.catalogos.ministerios);

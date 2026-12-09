@@ -119,6 +119,8 @@ body{background:var(--canvas);font-family:Inter,system-ui,-apple-system,"Segoe U
             <div id="personaData"></div>
             <div id="estadoData" class="mt-2"></div>
             <div id="botonesData" class="mt-3"></div>
+            <div id="generarPanel" class="mt-2"></div>
+            <div id="genResultado" class="mt-2"></div>
             <div id="pagoPanel" class="mt-2"></div>
           </div>
           <div class="col-md-5">
@@ -788,6 +790,7 @@ function cargarCatalogosPersona(){
 function buscar(noBuscarArchivos){
   var dni=q("dniInp").value.trim();if(!dni)return;
   cerrarPanelPago();
+  cerrarGenerarPanel();
   q("personaData").innerHTML="<div class='text-muted small'>Buscando...</div>";
   q("apellidoResult").innerHTML="";
   q("previewBox").style.display="none";
@@ -984,9 +987,58 @@ function mostrarEstado(dni){
     q("previewBox").innerHTML="<div class='rounded-3 border bg-light p-4 mt-3'><div class='text-muted mb-3'><i class='bi bi-card-image fs-3'></i><div class='fw-semibold mt-2'>Imagen de credencial</div><small>Se descargará solo cuando lo solicites.</small></div><button class='btn btn-outline-primary btn-sm' onclick='descargarCredencial()'><i class='bi bi-download me-1'></i> Descargar credencial</button></div>";
   }).catch(function(){q("estadoData").innerHTML="";q("botonesData").innerHTML="";});
 }
-function generar(){var dni=q("dniInp").value.trim();
-  api("/credenciales/generar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dni:dni})})
-  .then(function(r){if(r.error){alert(r.error);return;}alert("Credencial generada");buscar();}).catch(function(e){alert(e.message);});}
+/* Credencial SIN CARGO por caso (adenda): Generar con opcion "Sin cargo (motivo)"
+   en un panel INLINE, sin modales ni alert/confirm. */
+function cerrarGenerarPanel(){
+  var p=q("generarPanel");if(p){p.innerHTML="";}
+  var res=q("genResultado");if(res){res.innerHTML="";}
+}
+function abrirGenerarPanel(){
+  var dni=q("dniInp").value.trim();
+  var p=q("generarPanel");if(!p)return;
+  if(!dni){q("genResultado").innerHTML="<div class='alert alert-warning py-2 px-3 mb-0 small'>Buscá una persona por DNI antes de generar la credencial.</div>";return;}
+  p.innerHTML="<div class='card border-primary'><div class='card-body py-2 px-3'>"+
+    "<div class='fw-semibold small mb-2'><i class='bi bi-plus-circle me-1'></i>Generar credencial</div>"+
+    "<div class='form-check mb-2'><input class='form-check-input' type='checkbox' id='genSinCargo' onchange='genCambioSinCargo()'>"+
+    "<label class='form-check-label small' for='genSinCargo'>Sin cargo (motivo) — obrero, invitado, becado, etc. Deuda 0.</label></div>"+
+    "<div id='genMotivoWrap' class='mb-2' style='display:none'><label class='form-label small mb-0' for='genMotivoSinCargo'>Motivo sin cargo</label>"+
+    "<input class='form-control form-control-sm' id='genMotivoSinCargo' maxlength='200' placeholder='Obrero, invitado, becado...'></div>"+
+    "<div class='d-flex gap-2'><button class='btn btn-primary btn-sm' id='btnGenerarConfirmar' onclick='confirmarGenerar()'><i class='bi bi-check2-circle me-1'></i>Generar credencial</button>"+
+    "<button class='btn btn-outline-secondary btn-sm' onclick='cerrarGenerarPanel()'>Cancelar</button></div>"+
+    "<div class='small mt-2' id='genMsg'></div></div></div>";
+}
+function genCambioSinCargo(){
+  var chk=q("genSinCargo"),wrap=q("genMotivoWrap");
+  if(wrap)wrap.style.display=(chk&&chk.checked)?"":"none";
+  if(chk&&chk.checked&&q("genMotivoSinCargo"))q("genMotivoSinCargo").focus();
+}
+function confirmarGenerar(){
+  var dni=q("dniInp").value.trim();
+  var msg=q("genMsg"),res=q("genResultado");
+  if(!dni){if(msg)msg.innerHTML="<span class='text-danger'>Falta el DNI.</span>";return;}
+  var chk=q("genSinCargo"),mot=q("genMotivoSinCargo");
+  var sinCargo=!!(chk&&chk.checked),motivo=mot?String(mot.value||"").trim():"";
+  if(sinCargo&&!motivo){if(msg)msg.innerHTML="<span class='text-danger'>Ingresá el motivo del Sin cargo.</span>";if(mot)mot.focus();return;}
+  if(motivo.length>200){if(msg)msg.innerHTML="<span class='text-danger'>El motivo no puede superar los 200 caracteres.</span>";return;}
+  var body={dni:dni};
+  if(sinCargo){body.sin_cargo=true;body.motivo_sin_cargo=motivo;}
+  var b=q("btnGenerarConfirmar");if(b){b.disabled=true;b.innerHTML="<i class='bi bi-arrow-repeat me-1'></i>Generando...";}
+  if(msg)msg.innerHTML="<span class='text-muted'>Generando credencial...</span>";
+  api("/credenciales/generar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+  .then(function(r){
+    if(r&&r.error)throw new Error(r.error);
+    var m=(r&&(r.mensaje||r.aviso))||"Credencial generada.";
+    if(sinCargo)m+=" Sin cargo: "+motivo+".";
+    cerrarGenerarPanel();
+    buscar();
+    if(res)res.innerHTML="<div class='alert alert-success py-2 px-3 mb-0 small'>"+esc(m)+"</div>";
+  })
+  .catch(function(e){
+    var b2=q("btnGenerarConfirmar");if(b2){b2.disabled=false;b2.innerHTML="<i class='bi bi-check2-circle me-1'></i>Generar credencial";}
+    if(msg)msg.innerHTML="<span class='text-danger'>No se pudo generar: "+esc(e.message)+"</span>";
+  });
+}
+function generar(){ abrirGenerarPanel(); }
 function confirmarImpresion(){var dni=q("dniInp").value.trim();
   api("/credenciales/impresion/"+dni,{method:"PUT"})
   .then(function(r){alert(r.mensaje||"OK");buscar();}).catch(function(e){alert(e.message);});}
@@ -1380,7 +1432,7 @@ function cargarLista(){
     if(!list||!list.length){q("listaData").innerHTML="<div class='text-muted small'>Sin credenciales para esta fecha</div>";q("listaInfo").textContent="";return;}
     q("listaInfo").textContent=list.length+" credencial(es)";
     if(miniaturaObserver)miniaturaObserver.disconnect();
-    var h="<div class='table-responsive'><table class='table table-sm align-middle mb-0'><thead><tr><th>Foto</th><th>Fecha</th><th>DNI</th><th>Nombre</th><th class='text-center'>Impresa</th><th class='text-center'>Entregada</th><th class='text-center'>Pagada</th><th class='text-center'>Sin Cargo</th><th class='text-center'>Baja</th><th>Vence</th></tr></thead><tbody>";
+    var h="<div class='table-responsive'><table class='table table-sm align-middle mb-0'><thead><tr><th>Foto</th><th>Fecha</th><th>DNI</th><th>Nombre</th><th class='text-center'>Impresa</th><th class='text-center'>Entregada</th><th class='text-center'>Pagada</th><th class='text-center'>Sin Cargo</th><th>Motivo sin cargo</th><th class='text-center'>Baja</th><th>Vence</th></tr></thead><tbody>";
     list.forEach(function(c){
       var dniMini=String(c.dni||"").replace(/[^0-9.-]/g,"");
       var fotoBase=safeImg(c.foto_base64);
@@ -1392,6 +1444,7 @@ function cargarLista(){
          "<td class='text-center'>"+chk(c.id,"entregado",c.entregado)+"</td>"+
          "<td class='text-center'>"+chk(c.id,"pagado",c.pagado)+"</td>"+
          "<td class='text-center'>"+chk(c.id,"sin_cargo",c.sin_cargo)+"</td>"+
+         "<td><input type='text' class='form-control form-control-sm' id='motivoSC_"+parseInt(c.id,10)+"' maxlength='200' style='width:190px' placeholder='Obrero, invitado...' value='"+esc(c.motivo_sin_cargo||"")+"' onchange=\"setMotivoSinCargo("+parseInt(c.id,10)+",this.value)\"></td>"+
          "<td class='text-center'>"+chk(c.id,"baja",c.baja)+"</td>"+
          "<td><input type='date' class='form-control form-control-sm' style='width:145px' value='"+esc(safeDate(c.fecha_vencimiento))+"' onchange=\"setVencimiento("+parseInt(c.id,10)+",this.value)\"></td></tr>";
     });
@@ -1449,9 +1502,24 @@ function chk(id,campo,val){
 }
 function setRegistro(id,campo,val){
   var body={};body[campo]=val?"S":"N";
+  if(campo==="sin_cargo"){
+    var m=q("motivoSC_"+parseInt(id,10));
+    body.motivo_sin_cargo = val ? (String((m&&m.value)||"").trim()||"Sin cargo") : "";
+  }
   api("/credenciales/registro/"+id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
-  .then(function(){cargarLista();})
-  .catch(function(e){alert(e.message);cargarLista();});
+  .then(function(){
+    var info=q("listaInfo");if(info)info.textContent=campo==="sin_cargo"?(val?"Credencial marcada sin cargo (deuda 0)":"Sin cargo quitado"):"";
+    cargarLista();
+  })
+  .catch(function(e){
+    var info=q("listaInfo");if(info)info.textContent="No se pudo guardar: "+e.message;
+    cargarLista();
+  });
+}
+function setMotivoSinCargo(id,val){
+  api("/credenciales/registro/"+parseInt(id,10),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({motivo_sin_cargo:String(val||"").trim()})})
+  .then(function(){var info=q("listaInfo");if(info)info.textContent="Motivo sin cargo actualizado";cargarLista();})
+  .catch(function(e){var info=q("listaInfo");if(info)info.textContent="No se pudo guardar el motivo: "+e.message;});
 }
 function setVencimiento(id,val){
   api("/credenciales/registro/"+id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({fecha_vencimiento: val||""})})

@@ -40,6 +40,9 @@ app.get('/favicon.ico', (req, res) => res.status(204).end());
 app.use(['/admin', '/admin/credenciales'], express.json({ limit: PAGE_BODY_LIMIT }));
 
 // 1) Web estatica (admin.html, credenciales.html, membrete.jpg)
+app.get(['/', '/index.html'], (req, res) => res.redirect(302, '/admin'));
+
+// 1) Web estatica (admin.html, credenciales.html, membrete.jpg)
 app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
 
 // 1b) Rutas estilo backend -> sirven la web NUEVA (evita que el proxy traiga la vieja)
