@@ -167,14 +167,38 @@ td{color:var(--text)}tr:hover td{background:var(--surface2)}
 var TOKEN = "";
 var A = location.origin;
 
+// Helpers de escape: TODA interpolacion de datos de la base (o mensajes de error)
+// dentro de innerHTML/atributos debe pasar por esc() / escJs() / num().
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) {
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+// Literal JS seguro para usar como argumento dentro de un atributo onclick/onchange:
+// esc(JSON.stringify(v)) sobrevive al parseo HTML y produce un string JS valido.
+function escJs(v) { return esc(JSON.stringify(String(v == null ? "" : v))); }
+function num(v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
+function errMsg(e) { return esc(e && e.message ? e.message : String(e)); }
+
+// api(): tolera respuestas NO-JSON (text/html, texto plano) igual que credenciales.html.
+// Lee siempre text(), intenta JSON, y ante error HTTP lanza Error con el mensaje real.
 function api(path, opt) {
   opt = opt || {};
   opt.headers = opt.headers || {};
   if (TOKEN) opt.headers["Authorization"] = "Bearer " + TOKEN;
   return fetch(A + path, opt).then(function(r) {
-    if (r.status === 401) { doLogout(); throw new Error("Sesion expirada"); }
-    if (r.status === 204) return null;
-    return r.json();
+    return r.text().then(function(txt) {
+      var data = null;
+      if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
+      if (r.status === 401) { doLogout(); throw new Error("Sesion expirada"); }
+      if (r.status === 204) return null;
+      if (!r.ok) {
+        var msg = (data && (data.error || data.mensaje)) || (txt ? txt.slice(0, 300) : ("HTTP " + r.status));
+        throw new Error(msg);
+      }
+      if (data !== null) return data;
+      return txt || null;
+    });
   });
 }
 
@@ -257,10 +281,11 @@ function row(c) { return "<tr>" + c.map(function(s) { return "<td>" + s + "</td>
 function badge(t, c) { return "<span class='badge bg-" + c + "'>" + t + "</span>"; }
 
 function tblHead(title, count, type) {
-  return "<div class='tbl'><div class='tbl-h'><h3>" + title + " (" + count + ")</h3>" +
+  // No abrir la cabecera de tabla aca: cada loader agrega la suya.
+  return "<div class='tbl'><div class='tbl-h'><h3>" + esc(title) + " (" + num(count) + ")</h3>" +
     "<input type='text' placeholder='Buscar...' oninput='filterTbl(this)'>" +
-    "<button class='btn btn-p btn-sm' onclick='openForm(\"" + type + "\")'><i class='bi bi-plus-lg'></i> Nuevo</button></div>" +
-    "<div style='overflow-x:auto'><table><thead>";
+    "<button class='btn btn-p btn-sm' onclick='openForm(\"" + esc(type) + "\")'><i class='bi bi-plus-lg'></i> Nuevo</button></div>" +
+    "<div style='overflow-x:auto'><table>";
 }
 function tblFoot() { return "</tbody></table></div></div>"; }
 
@@ -285,7 +310,7 @@ function loadDashboard() {
       h += "<div class='stat'><i class='si " + cls[i] + "'>" + nums[i] + "</i><div><div class='v'>" + nums[i] + "</div><div class='l'>" + lbs[i] + "</div></div></div>";
     }
     $("dashStats").innerHTML = h;
-  }).catch(function(e) { $("dashStats").innerHTML = "<div class='ld'>Error: " + e.message + "</div>"; });
+  }).catch(function(e) { $("dashStats").innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 
 function loadCabeceras() { loadList("cabeceras", "Cabeceras", ["nombre","provincia_nombre"], ["Nombre","Provincia"], "id_cabecera", true); }
@@ -297,14 +322,15 @@ function loadFiliales() {
     h += "<thead><tr><th>Nombre</th><th>Provincia</th><th>Localidad</th><th>Telefono</th><th>Estado</th><th></th></tr></thead><tbody>";
     for (var i = 0; i < r.length; i++) {
       var d = r[i];
-      var btnE = "<button class='btn btn-o btn-sm' onclick='openForm(\"filiales\"," + d.id_filial + ")'>Editar</button>";
-      var btnF = "<button class='btn btn-o btn-sm' onclick='openFoto(\"filiales\"," + d.id_filial + ")'><i class='bi bi-image'></i> Foto</button>";
-      var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"filiales\"," + d.id_filial + ")'>Eliminar</button>";
+      var idFilial = num(d.id_filial);
+      var btnE = "<button class='btn btn-o btn-sm' onclick='openForm(\"filiales\"," + idFilial + ")'>Editar</button>";
+      var btnF = "<button class='btn btn-o btn-sm' onclick='openFoto(\"filiales\"," + idFilial + ")'><i class='bi bi-image'></i> Foto</button>";
+      var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"filiales\"," + idFilial + ")'>Eliminar</button>";
       var estado = d.activo === "S" ? "<span class='dot g'></span>Activo" : "<span class='dot r'></span>Inactivo";
-      h += row(["<strong>" + (d.nombre || "-") + "</strong>", d.provincia_nombre || "-", d.localidad || "-", d.telefono1 || "-", estado, btnE + " " + btnF + " " + btnD]);
+      h += row(["<strong>" + esc(d.nombre || "-") + "</strong>", esc(d.provincia_nombre || "-"), esc(d.localidad || "-"), esc(d.telefono1 || "-"), estado, btnE + " " + btnF + " " + btnD]);
     }
     el.innerHTML = h + tblFoot();
-  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + e.message + "</div>"; });
+  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 function loadAnexos() { loadList("anexos", "Anexos", ["nombre","filial_nombre","direccion"], ["Nombre","Filial","Direccion"], "id_anexo", true); }
 function loadPersonas() {
@@ -315,21 +341,22 @@ function loadPersonas() {
     h += "<thead><tr><th>Nombre</th><th>Apellido</th><th>DNI</th><th>Localidad</th><th>Estado</th><th></th></tr></thead><tbody>";
     for (var i = 0; i < r.length; i++) {
       var d = r[i];
-      var btnM = "<button class='btn btn-o btn-sm' onclick='openMiembroForm(" + d.id_persona + ")'><i class='bi bi-person-check'></i> Miembro</button>";
-      var btnF = "<button class='btn btn-o btn-sm' onclick='openFoto(\"personas\"," + d.id_persona + ")'><i class='bi bi-image'></i> Foto</button>";
-      var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"personas\"," + d.id_persona + ")'>Eliminar</button>";
+      var idPersona = num(d.id_persona);
+      var btnM = "<button class='btn btn-o btn-sm' onclick='openMiembroForm(" + idPersona + ")'><i class='bi bi-person-check'></i> Miembro</button>";
+      var btnF = "<button class='btn btn-o btn-sm' onclick='openFoto(\"personas\"," + idPersona + ")'><i class='bi bi-image'></i> Foto</button>";
+      var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"personas\"," + idPersona + ")'>Eliminar</button>";
       var estado = d.activo === "S" ? "<span class='dot g'></span>Activo" : "<span class='dot r'></span>Inactivo";
-      h += row(["<strong>" + (d.nombre || "-") + "</strong>", d.apellido || "-", d.dni || "-", d.localidad || "-", estado, btnM + " " + btnF + " " + btnD]);
+      h += row(["<strong>" + esc(d.nombre || "-") + "</strong>", esc(d.apellido || "-"), esc(d.dni || "-"), esc(d.localidad || "-"), estado, btnM + " " + btnF + " " + btnD]);
     }
     el.innerHTML = h + tblFoot();
-  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + e.message + "</div>"; });
+  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 
 function loadMiembros() { loadListM("miembros", "Miembros"); }
 function loadObreros() { loadList("obreros", "Obreros", ["id_obrero","nombre_miembro","nombre_ministerio"], ["ID","Miembro","Ministerio"], "id_obrero", false); }
 function loadMinisterios() { loadList("ministerios", "Ministerios", ["nombre"], ["Nombre"], "id", false); }
-function loadUsuarios() { loadList("usuarios", "Usuarios", ["email","nombre_usuario"], ["Email","Nombre"], null, false); }
-function loadRoles() { loadList("roles", "Roles", ["nombre_rol","nivel_jerarquico"], ["Rol","Nivel"], null, false); }
+function loadUsuarios() { loadList("usuarios", "Usuarios", ["email","nombre_usuario"], ["Email","Usuario"], "id_usuario", false); }
+function loadRoles() { loadList("roles", "Roles", ["nombre_rol","nivel_jerarquico"], ["Rol","Nivel"], "id_rol", false); }
 
 function loadCentro() {
   var el = $("ld-centro");
@@ -339,15 +366,15 @@ function loadCentro() {
       "<div class='orgnode top'>Institución TEADEM <span class='badge bg-p'>R.N.C. Nº 251</span></div>" +
       "<div class='orgnode lv1'>Central - San Javier (Misiones)</div>";
     cabs.forEach(function(c) {
-      h += "<div class='orgnode lv2'><i class='bi bi-diagram-2'></i> Cabecera: " + (c.nombre || "-") + "</div>";
+      h += "<div class='orgnode lv2'><i class='bi bi-diagram-2'></i> Cabecera: " + esc(c.nombre || "-") + "</div>";
       var fc = fils.filter(function(f) { return String(f.id_cabecera) === String(c.id_cabecera); });
       if (fc.length) {
         fc.forEach(function(f) {
-          h += "<div class='orgnode lv3'><i class='bi bi-house'></i> " + (f.nombre || "-") + "</div>";
+          h += "<div class='orgnode lv3'><i class='bi bi-house'></i> " + esc(f.nombre || "-") + "</div>";
           var fa = anex.filter(function(a) { return String(a.id_filial) === String(f.id_filial); });
           if (fa.length) {
             fa.forEach(function(a) {
-              h += "<div class='orgnode lv4'><i class='bi bi-houses'></i> " + (a.nombre || "-") + "</div>";
+              h += "<div class='orgnode lv4'><i class='bi bi-houses'></i> " + esc(a.nombre || "-") + "</div>";
             });
           }
         });
@@ -355,7 +382,7 @@ function loadCentro() {
     });
     h += "</div>";
     el.innerHTML = h;
-  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + e.message + "</div>"; });
+  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 
 function loadList(type, title, fields, labels, idField, showState) {
@@ -369,18 +396,19 @@ function loadList(type, title, fields, labels, idField, showState) {
     if (idField) h += "<th></th>";
     h += "</tr></thead><tbody>";
     r.forEach(function(d) {
-      var cols = fields.map(function(f) { return "<strong>" + (d[f] || "-") + "</strong>"; });
+      var cols = fields.map(function(f) { return "<strong>" + esc(d[f] || "-") + "</strong>"; });
       if (showState) cols.push(d.activo === "S" ? "<span class='dot g'></span>Activo" : "<span class='dot r'></span>Inactivo");
       if (idField) {
+        var idFila = num(d[idField]);
         cols.push(
-          "<button class='btn btn-o btn-sm' onclick='openForm(\"" + type + "\"," + d[idField] + ")'>Editar</button> " +
-          "<button class='btn btn-d btn-sm' onclick='delItem(\"" + type + "\"," + d[idField] + ")'>Eliminar</button>"
+          "<button class='btn btn-o btn-sm' onclick='openForm(\"" + esc(type) + "\"," + idFila + ")'>Editar</button> " +
+          "<button class='btn btn-d btn-sm' onclick='delItem(\"" + esc(type) + "\"," + idFila + ")'>Eliminar</button>"
         );
       }
       h += row(cols);
     });
     el.innerHTML = h + tblFoot();
-  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + e.message + "</div>"; });
+  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 
 function loadListM(type, title) {
@@ -392,14 +420,14 @@ function loadListM(type, title) {
     r.forEach(function(d) {
       var p = d.persona || {};
       h += row([
-        (p.nombre || "") + " " + (p.apellido || ""),
-        p.dni || "-",
-        d.filial_nombre || "-",
+        esc((p.nombre || "") + " " + (p.apellido || "")),
+        esc(p.dni || "-"),
+        esc(d.filial_nombre || "-"),
         d.activo === "S" ? "<span class='dot g'></span>Activo" : "<span class='dot r'></span>Inactivo"
       ]);
     });
     el.innerHTML = h + tblFoot();
-  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + e.message + "</div>"; });
+  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 
 var mType = "", mId = null;
@@ -412,20 +440,20 @@ function loadResp(kind, title) {
     var h = tblHead(title, r.length, "resp-" + kind);
     h += "<thead><tr><th>Persona</th><th>" + (kind === "filial" ? "Filial" : "Anexo") + "</th><th>Cargo</th><th>Designacion</th><th>Estado</th><th></th></tr></thead><tbody>";
     r.forEach(function(d) {
-      var id = d["id_responsable_" + kind];
+      var id = num(d["id_responsable_" + kind]);
       var ent = kind === "filial" ? d.filial_nombre : d.anexo_nombre;
       h += row([
-        "<strong>" + (d.persona_nombre || "-") + "</strong>",
-        ent || "-",
-        d.cargo || "-",
-        d.fecha_designacion || "-",
+        "<strong>" + esc(d.persona_nombre || "-") + "</strong>",
+        esc(ent || "-"),
+        esc(d.cargo || "-"),
+        esc(d.fecha_designacion || "-"),
         d.activo === "S" ? "<span class='dot g'></span>Activo" : "<span class='dot r'></span>Inactivo",
-        "<button class='btn btn-o btn-sm' onclick='openForm(\"resp-" + kind + "\"," + id + ")'>Editar</button> " +
-        "<button class='btn btn-d btn-sm' onclick='delItem(\"" + type + "\"," + id + ")'>Eliminar</button>"
+        "<button class='btn btn-o btn-sm' onclick='openForm(\"resp-" + esc(kind) + "\"," + id + ")'>Editar</button> " +
+        "<button class='btn btn-d btn-sm' onclick='delItem(\"" + esc(type) + "\"," + id + ")'>Eliminar</button>"
       ]);
     });
     el.innerHTML = h + tblFoot();
-  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + e.message + "</div>"; });
+  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 function loadRespFilial() { loadResp("filial", "Responsables de Filial"); }
 function loadRespAnexo() { loadResp("anexo", "Responsables de Anexo"); }
@@ -463,14 +491,14 @@ function loadReportes() {
     if (keys.length) {
       keys.forEach(function(k) {
         var c = porCab[k];
-        h += "<div style='margin:8px 0'><div style='font-size:12px;color:var(--text2)'>" + c.n + " — Filiales " + c.f + ", Anexos " + c.a + "</div>" +
+        h += "<div style='margin:8px 0'><div style='font-size:12px;color:var(--text2)'>" + esc(c.n) + " — Filiales " + num(c.f) + ", Anexos " + num(c.a) + "</div>" +
           "<div style='background:var(--surface2);border-radius:6px;height:8px;overflow:hidden'>" +
           "<div style='width:" + Math.min(100, (c.f + c.a) * 8) + "%;height:100%;background:var(--brand)'></div></div></div>";
       });
     } else { h += "<div class='ld'>Sin cabeceras</div>"; }
     h += "</div>";
     el.innerHTML = h;
-  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + e.message + "</div>"; });
+  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 
 function sel(id, label) {
@@ -485,7 +513,7 @@ function loadSelect(id, url, valField, txtField, selected) {
     if (list && list.length) {
       list.forEach(function(d) {
         var v = d[valField], t = d[txtField] || v;
-        h += "<option value='" + v + "'" + (String(v) === String(selected) ? " selected" : "") + ">" + t + "</option>";
+        h += "<option value='" + esc(v) + "'" + (String(v) === String(selected) ? " selected" : "") + ">" + esc(t) + "</option>";
       });
     }
     s.innerHTML = h;
@@ -497,7 +525,7 @@ function loadSelectPersona(id, selected) {
     if (list && list.length) {
       list.forEach(function(d) {
         var label = (d.apellido || "") + ", " + (d.nombre || "") + (d.dni ? " (" + d.dni + ")" : "");
-        h += "<option value='" + d.id_persona + "'" + (String(d.id_persona) === String(selected) ? " selected" : "") + ">" + label + "</option>";
+        h += "<option value='" + num(d.id_persona) + "'" + (String(d.id_persona) === String(selected) ? " selected" : "") + ">" + esc(label) + "</option>";
       });
     }
     s.innerHTML = h;
@@ -511,13 +539,16 @@ function respApi(type, id) {
 
 function openForm(type, id) {
   mType = type; mId = id || null;
-  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   var label;
   if (type === "personas") label = "Persona";
+  else if (type === "usuarios") label = "Usuario";
+  else if (type === "roles") label = "Rol";
   else if (type === "resp-filial") label = "Responsable de Filial";
   else if (type === "resp-anexo") label = "Responsable de Anexo";
   else label = type.slice(0, -1).charAt(0).toUpperCase() + type.slice(1, -1);
-  $("mTitle").textContent = (id ? "Editar " : "Nuev") + (type === "personas" ? "a " : "o ") + label;
+  $("mTitle").textContent = (type === "usuarios" || type === "roles")
+    ? ((id ? "Editar " : "Nuevo ") + label)
+    : ((id ? "Editar " : "Nuev") + (type === "personas" ? "a " : "o ") + label);
 
   var b = "";
   if (type === "personas") {
@@ -538,6 +569,25 @@ function openForm(type, id) {
         "<div class='fr'>" + sel("f_id_filial","Filial") + inp("f_direccion","Direccion") + "</div>";
   } else if (type === "miembros") {
     b = "<div class='fr'>" + inp("f_id_persona","ID Persona") + sel("f_id_filial","Filial") + "</div>";
+  } else if (type === "usuarios") {
+    if (id) {
+      b = "<div class='fr'>" + inp("f_email","Email") + inp("f_nombre_usuario","Usuario") + "</div>" +
+          "<div class='fr'>" + sel("f_activo","Estado") + "</div>" +
+          "<div class='fg'><label class='fl'>Roles</label><select class='fs' id='f_roles' multiple size='6'></select>" +
+          "<small style='color:var(--text3)'>Ctrl+clic para varios. Si no seleccionás ninguno se conservan los roles actuales.</small></div>";
+    } else {
+      // Alta real: POST /usuarios/registro (no existe POST /usuarios).
+      b = "<div class='fr'>" + inp("f_email","Email") + inp("f_password","Contraseña") + "</div>" +
+          "<div class='fr'>" + inp("f_nombre","Nombre") + inp("f_apellido","Apellido") + "</div>" +
+          "<div class='fr'>" + inp("f_dni","DNI") + inp("f_telefono","Teléfono") + "</div>" +
+          sel("f_rol_id","Rol");
+    }
+  } else if (type === "roles") {
+    b = inp("f_nombre_rol","Nombre del rol") +
+        "<div class='fr'><div class='fg'><label class='fl'>Nivel jerárquico (1 = máximo)</label>" +
+        "<input class='fi' type='number' min='1' id='f_nivel_jerarquico'></div>" +
+        (id ? sel("f_activo","Estado") : "") + "</div>" +
+        inp("f_descripcion","Descripción");
   } else if (type === "obreros") {
     b = "<div class='fr'>" + inp("f_id_miembro","ID Miembro") + inp("f_id_ministerio","ID Ministerio") + "</div>";
   } else if (type === "resp-filial" || type === "resp-anexo") {
@@ -566,7 +616,7 @@ function openForm(type, id) {
         api("/provincias/" + pid + "/ciudades").then(function(list) {
           var h = "<option value=''>--</option>";
           if (list && list.length) {
-            list.forEach(function(d) { h += "<option value='" + (d.nombre || "") + "'>" + (d.nombre || d.id_ciudad) + "</option>"; });
+            list.forEach(function(d) { h += "<option value='" + esc(d.nombre || "") + "'>" + esc(d.nombre || d.id_ciudad) + "</option>"; });
           }
           sel.innerHTML = h;
         }).catch(function() {});
@@ -588,8 +638,22 @@ function openForm(type, id) {
     loadSelect("f_id_anexo", "/anexos", "id_anexo", "nombre", 0);
     loadSelectPersona("f_id_persona");
   }
+  if (type === "usuarios") {
+    if (id) {
+      $("f_activo").innerHTML = "<option value='S'>Activo</option><option value='N'>Inactivo</option>";
+      $("f_activo").value = "S";
+      cargarDatosUsuario(id);
+    } else {
+      cargarRolesSelect("f_rol_id", [], false, true);
+    }
+  }
+  if (type === "roles" && id) {
+    $("f_activo").innerHTML = "<option value='S'>Activo</option><option value='N'>Inactivo</option>";
+    $("f_activo").value = "S";
+    cargarDatosRol(id);
+  }
 
-  if (id) {
+  if (id && type !== "usuarios" && type !== "roles") {
     respApi(type, id).then(function(d) {
       var map = {
         nombre: "f_nombre", apellido: "f_apellido", dni: "f_dni", email: "f_email",
@@ -617,14 +681,79 @@ function openForm(type, id) {
   $("modal").classList.add("open");
 }
 
+// Carga las opciones de /roles en un <select>. multi=true permite varios.
+// excluirEspeciales=true oculta Presidente (1) y Secretario Nacional (11) al dar de alta.
+function cargarRolesSelect(selectId, seleccionados, multi, excluirEspeciales, nombres) {
+  api("/roles").then(function(list) {
+    var s = $(selectId);
+    if (!s) return;
+    var elegidos = (seleccionados || []).map(function(x) { return num(x); });
+    var elegidosNombres = (nombres || []).map(function(x) { return String(x || "").trim().toLowerCase(); });
+    var h = multi ? "" : "<option value=''>--</option>";
+    (list || []).forEach(function(d) {
+      var v = num(d.id_rol);
+      if (!v) return;
+      if (excluirEspeciales && (v === 1 || v === 11)) return;
+      var nombreRol = String(d.nombre_rol || "").trim();
+      var marcado = elegidos.indexOf(v) >= 0 || (elegidosNombres.length > 0 && elegidosNombres.indexOf(nombreRol.toLowerCase()) >= 0);
+      h += "<option value='" + v + "'" + (marcado ? " selected" : "") + ">" + esc(nombreRol || ("Rol " + v)) + "</option>";
+    });
+    s.innerHTML = h;
+  }).catch(function(e) { console.log("Error al cargar roles:", errMsg(e)); });
+}
+
+function cargarDatosUsuario(id) {
+  api("/usuarios/" + num(id)).then(function(d) {
+    if (!d) return;
+    if (d.email !== undefined) $("f_email").value = d.email || "";
+    if (d.nombre_usuario !== undefined) $("f_nombre_usuario").value = d.nombre_usuario || "";
+    if (d.activo !== undefined) $("f_activo").value = d.activo || "S";
+    // GET /usuarios/:id devuelve roles como string ("Rol A,Rol B"); GET /usuarios
+    // devuelve array de objetos. Soportamos ambos formatos.
+    var ids = [];
+    var nombres = [];
+    if (Array.isArray(d.roles)) {
+      ids = d.roles.map(function(r) { return num(r && r.id_rol); }).filter(function(x) { return x > 0; });
+    } else if (typeof d.roles === "string" && d.roles) {
+      nombres = d.roles.split(",");
+    }
+    cargarRolesSelect("f_roles", ids, true, false, nombres);
+  }).catch(function(e) { toast("No se pudieron cargar los datos del usuario: " + (e && e.message), false); });
+}
+
+function cargarDatosRol(id) {
+  // GET /roles/:id responde 404 en el backend actual (bug conocido); usamos la
+  // lista real GET /roles y buscamos el id en cliente.
+  var rid = num(id);
+  api("/roles").then(function(list) {
+    var d = null;
+    for (var i = 0; i < (list || []).length; i++) {
+      if (num(list[i].id_rol) === rid) { d = list[i]; break; }
+    }
+    if (!d) { toast("No se encontró el rol", false); return; }
+    $("f_nombre_rol").value = d.nombre_rol || "";
+    $("f_nivel_jerarquico").value = num(d.nivel_jerarquico);
+    $("f_descripcion").value = d.descripcion || "";
+    $("f_activo").value = d.activo || "S";
+  }).catch(function(e) { toast("No se pudieron cargar los datos del rol: " + (e && e.message), false); });
+}
+
 function openMiembroForm(idPersona) {
-  window._miembroPersonaId = idPersona;
+  var pid = num(idPersona);
+  window._miembroPersonaId = pid;
   window._miembroExistente = null;
 
-  api("/miembros?id_persona=" + idPersona).then(function(resp) {
-    if (resp && resp.length > 0) window._miembroExistente = resp[0];
-    buildMiembroForm(idPersona);
-  }).catch(function() { buildMiembroForm(idPersona); });
+  // El backend hoy ignora ?id_persona=; filtramos en cliente por id_persona (Number)
+  // y tomamos el primer match real. Si no hay match, se trata como alta.
+  api("/miembros?id_persona=" + pid).then(function(resp) {
+    var lista = Array.isArray(resp) ? resp : (resp ? [resp] : []);
+    var match = null;
+    for (var i = 0; i < lista.length; i++) {
+      if (Number(lista[i] && lista[i].id_persona) === pid) { match = lista[i]; break; }
+    }
+    window._miembroExistente = match;
+    buildMiembroForm(pid);
+  }).catch(function() { buildMiembroForm(pid); });
 }
 
 function buildMiembroForm(idPersona) {
@@ -634,7 +763,7 @@ function buildMiembroForm(idPersona) {
 
   var b = sel("f_id_cabecera","Cabecera") + sel("f_id_filial","Filial");
   if (existente) {
-    b += "<div class='fg' style='margin-top:8px'><small style='color:var(--text3)'>Filial actual: <strong>" + (existente.filial_nombre || "-") + "</strong></small></div>";
+    b += "<div class='fg' style='margin-top:8px'><small style='color:var(--text3)'>Filial actual: <strong>" + esc(existente.filial_nombre || "-") + "</strong></small></div>";
   }
   $("mBody").innerHTML = b;
 
@@ -642,7 +771,7 @@ function buildMiembroForm(idPersona) {
   api("/cabeceras").then(function(list) {
     var s = $("f_id_cabecera"), h = "<option value=''>--</option>";
     if (list && list.length) {
-      list.forEach(function(d) { h += "<option value='" + d.id_cabecera + "'>" + (d.nombre || "-") + "</option>"; });
+      list.forEach(function(d) { h += "<option value='" + num(d.id_cabecera) + "'>" + esc(d.nombre || "-") + "</option>"; });
     }
     s.innerHTML = h;
   }).catch(function(e) { console.log("Error cabeceras:", e); });
@@ -654,7 +783,7 @@ function buildMiembroForm(idPersona) {
         var s = $("f_id_filial"), h = "<option value=''>--</option>";
         var sel = existente ? existente.id_filial : 0;
         if (list && list.length) {
-          list.forEach(function(d) { h += "<option value='" + d.id_filial + "'" + (d.id_filial === sel ? " selected" : "") + ">" + (d.nombre || "-") + "</option>"; });
+          list.forEach(function(d) { h += "<option value='" + num(d.id_filial) + "'" + (num(d.id_filial) === num(sel) ? " selected" : "") + ">" + esc(d.nombre || "-") + "</option>"; });
         }
         s.innerHTML = h;
       }).catch(function() {});
@@ -664,7 +793,7 @@ function buildMiembroForm(idPersona) {
       var s = $("f_id_filial"), h = "<option value=''>--</option>";
       var sel = existente ? existente.id_filial : 0;
       var filtradas = all ? all.filter(function(f) { return String(f.id_cabecera) === String(cabeceraId); }) : [];
-      filtradas.forEach(function(d) { h += "<option value='" + d.id_filial + "'" + (d.id_filial === sel ? " selected" : "") + ">" + (d.nombre || "-") + "</option>"; });
+      filtradas.forEach(function(d) { h += "<option value='" + num(d.id_filial) + "'" + (num(d.id_filial) === num(sel) ? " selected" : "") + ">" + esc(d.nombre || "-") + "</option>"; });
       s.innerHTML = h;
     }).catch(function() {});
   }
@@ -715,7 +844,57 @@ function closeModal() {
 
 function saveModalAction() {
   if (mType === "miembro") { saveMiembroModal(); return; }
+  if (mType === "usuarios") { saveUsuarioModal(); return; }
+  if (mType === "roles") { saveRolModal(); return; }
   saveModal();
+}
+
+// Alta real de usuario: POST /usuarios/registro {email,password,nombre,apellido,dni,telefono,rol_id}.
+// (No existe POST /usuarios; ese era el 404 del boton Nuevo.)
+function saveUsuarioModal() {
+  var email = $("f_email").value.trim();
+  if (!mId) {
+    var nuevo = {
+      email: email,
+      password: $("f_password").value,
+      nombre: $("f_nombre").value.trim(),
+      apellido: $("f_apellido").value.trim(),
+      dni: $("f_dni").value.trim(),
+      telefono: $("f_telefono").value.trim(),
+      rol_id: num($("f_rol_id").value) || 10
+    };
+    if (!nuevo.email || !nuevo.password || !nuevo.nombre || !nuevo.apellido || !nuevo.dni) {
+      toast("Completá email, contraseña, nombre, apellido y DNI", false);
+      return;
+    }
+    api("/usuarios/registro", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nuevo) })
+      .then(function() { closeModal(); toast("Usuario creado", true); goPage("usuarios"); })
+      .catch(function(e) { toast("Error: " + (e && e.message), false); });
+    return;
+  }
+  // Edicion real: PUT /usuarios/:id (acepta actualizacion parcial).
+  var data = { email: email, nombre_usuario: $("f_nombre_usuario").value.trim(), activo: $("f_activo").value || "S" };
+  var rolesSel = $("f_roles");
+  var elegidos = rolesSel ? Array.prototype.map.call(rolesSel.selectedOptions || [], function(o) { return num(o.value); }).filter(function(v) { return v > 0; }) : [];
+  if (elegidos.length) data.roles = elegidos.map(function(v) { return { id_rol: v }; });
+  api("/usuarios/" + num(mId), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+    .then(function() { closeModal(); toast("Usuario actualizado", true); goPage("usuarios"); })
+    .catch(function(e) { toast("Error: " + (e && e.message), false); });
+}
+
+// Roles: POST /roles y PUT /roles/:id con {nombre_rol, nivel_jerarquico, descripcion[, activo]}.
+function saveRolModal() {
+  var data = {
+    nombre_rol: $("f_nombre_rol").value.trim(),
+    nivel_jerarquico: num($("f_nivel_jerarquico").value),
+    descripcion: $("f_descripcion").value.trim()
+  };
+  if (!data.nombre_rol) { toast("Ingresá el nombre del rol", false); return; }
+  if (!(data.nivel_jerarquico > 0)) { toast("Ingresá un nivel jerárquico mayor a 0", false); return; }
+  if (mId) data.activo = $("f_activo").value || "S";
+  api("/roles" + (mId ? "/" + num(mId) : ""), { method: mId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+    .then(function() { closeModal(); toast(mId ? "Rol actualizado" : "Rol creado", true); goPage("roles"); })
+    .catch(function(e) { toast("Error: " + (e && e.message), false); });
 }
 
 function saveModal() {
@@ -743,11 +922,11 @@ function delItem(type, id) {
 var _fotoType = "", _fotoId = 0;
 
 function openFoto(type, id) {
-  _fotoType = type; _fotoId = id;
+  _fotoType = type; _fotoId = num(id);
   var label = type === "personas" ? "Persona" : "Filial";
   mType = "foto"; mId = null;
   $("mFooter").style.display = "none";
-  $("mTitle").textContent = "Foto de " + label + " #" + id;
+  $("mTitle").textContent = "Foto de " + label + " #" + _fotoId;
   $("mBody").innerHTML =
     "<div style='text-align:center;margin-bottom:14px'>" +
     "<img id='fotoPrev' style='max-width:240px;max-height:240px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);display:inline-block'>" +
@@ -760,9 +939,11 @@ function openFoto(type, id) {
     "<button class='btn btn-p' onclick='uploadFoto()'><i class='bi bi-upload'></i> Subir</button>" +
     "</div>";
   $("modal").classList.add("open");
-  api("/" + type + "/" + id + "/foto").then(function(d) {
-    if (d && d.tiene_foto && d.foto) {
-      $("fotoPrev").src = "data:image/jpeg;base64," + d.foto;
+  api("/" + _fotoType + "/" + _fotoId + "/foto").then(function(d) {
+    // El base64 que viene de la base se valida antes de usarlo como src.
+    var foto = (d && d.tiene_foto && typeof d.foto === "string" && /^[A-Za-z0-9+/=\s]+$/.test(d.foto)) ? d.foto : "";
+    if (foto) {
+      $("fotoPrev").src = "data:image/jpeg;base64," + foto;
     } else {
       $("fotoPrev").src = "";
       $("fotoPrev").innerHTML = "";

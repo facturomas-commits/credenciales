@@ -367,10 +367,10 @@ function logout(){TOKEN="";cur=null;q("loginBox").style.display="block";q("mainB
 function cargarProvincias(){
   api("/provincias").then(function(list){
     var h="<option value=''>--</option>";
-    if(list&&list.length)list.forEach(function(d){h+="<option value='"+d.id_provincia+"'>"+d.nombre+"</option>";});
+    if(list&&list.length)list.forEach(function(d){h+="<option value='"+parseInt(d.id_provincia,10)+"'>"+esc(d.nombre)+"</option>";});
     q("e_id_provincia").innerHTML=h;
     var loc=q("locProvincia");
-    if(loc){var lh="<option value=''>Elegí provincia</option>";if(list&&list.length)list.forEach(function(d){lh+="<option value='"+d.id_provincia+"'>"+htmlEsc(d.nombre)+"</option>";});loc.innerHTML=lh;}
+    if(loc){var lh="<option value=''>Elegí provincia</option>";if(list&&list.length)list.forEach(function(d){lh+="<option value='"+parseInt(d.id_provincia,10)+"'>"+htmlEsc(d.nombre)+"</option>";});loc.innerHTML=lh;}
   }).catch(function(){});
 }
 
@@ -385,7 +385,7 @@ function cargarDatosProvinciaPersona(idCiudad,idPastor,localidadActual,pastorAct
   api("/provincias/"+encodeURIComponent(pid)+"/ciudades").then(function(ciudades){
     if(seq!==dependenciaPersonaSeq)return;
     var opts="<option value=''>-- Seleccionar localidad --</option>";
-    (ciudades||[]).forEach(function(c){opts+="<option value='"+c.id_ciudad+"' data-name='"+htmlEsc(c.nombre)+"'>"+htmlEsc(c.nombre)+"</option>";});
+    (ciudades||[]).forEach(function(c){opts+="<option value='"+parseInt(c.id_ciudad,10)+"' data-name='"+htmlEsc(c.nombre)+"'>"+htmlEsc(c.nombre)+"</option>";});
     city.innerHTML=opts;city.disabled=false;
     var cityId=String(idCiudad||""),foundCity=false;
     for(var i=0;i<city.options.length;i++){
@@ -397,7 +397,7 @@ function cargarDatosProvinciaPersona(idCiudad,idPastor,localidadActual,pastorAct
   }).then(function(pastores){
     if(seq!==dependenciaPersonaSeq||!pastores)return;
     var opts="<option value=''>-- Seleccionar pastor --</option>";
-    pastores.forEach(function(p){opts+="<option value='"+p.id_pastor+"' data-name='"+htmlEsc(p.nombre)+"'>"+htmlEsc(p.nombre)+"</option>";});
+    pastores.forEach(function(p){opts+="<option value='"+parseInt(p.id_pastor,10)+"' data-name='"+htmlEsc(p.nombre)+"'>"+htmlEsc(p.nombre)+"</option>";});
     pastor.innerHTML=opts;pastor.disabled=false;
     var pastorId=String(idPastor||""),found=false;
     for(var j=0;j<pastor.options.length;j++){
@@ -418,6 +418,16 @@ function llenarCombos(){
   MIN.forEach(function(m){h+="<option value='"+m+"'>"+m+"</option>";});
   q("e_ministerio").innerHTML=h;
 }
+// Helpers de escape para TODA interpolacion de datos de la base dentro de
+// innerHTML/atributos/onclick. htmlEsc se mantiene (lo usan las tablas de catalogo
+// y el test tests/catalogo.test.cjs).
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+// Literal JS seguro para argumentos dentro de un atributo onclick/onchange.
+function escJs(v){return esc(JSON.stringify(String(v==null?"":v)));}
+// src de imagen: solo data URI de imagen valida o URL http(s).
+function safeImg(s){s=String(s==null?"":s);return /^data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(s)||/^https?:\/\/[^"'<>\s]+$/i.test(s)?s:"";}
+// valor de <input type=date>: solo YYYY-MM-DD.
+function safeDate(s){s=String(s==null?"":s);return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:"";}
 function htmlEsc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 var catalogoCiudades=[],catalogoPastores=[],catalogoSeq=0,catalogoGuardando=false;
 var ciudadEdicion=0,pastorEdicion=0,pastorUnificarOrigen=0;
@@ -616,7 +626,7 @@ function buscar(noBuscarArchivos){
 }
 
 function buscarArchivosAnterior(termino){
-  q("personaData").innerHTML="<div class='text-muted small'><i class='bi bi-search'></i> Buscando en archivos anteriores por \""+termino+"\"...</div>";
+  q("personaData").innerHTML="<div class='text-muted small'><i class='bi bi-search'></i> Buscando en archivos anteriores por \""+esc(termino)+"\"...</div>";
   api("/personas/archivos-anterior/"+encodeURIComponent(termino)).then(function(list){
     if(!list||!list.length){
       q("personaData").innerHTML="<div class='text-danger small'>No hay archivo anterior con ese DNI.</div>"+
@@ -628,13 +638,13 @@ function buscarArchivosAnterior(termino){
     }
     mostrarListaArchivos(list);
   }).catch(function(e){
-    q("personaData").innerHTML="<div class='text-danger small'>"+e.message+"</div>";
+    q("personaData").innerHTML="<div class='text-danger small'>"+esc(e.message)+"</div>";
   });
 }
 
 function buscarIAporApellido(){
   var a=q("apeIaInp").value.trim();if(!a)return;
-  q("personaData").innerHTML="<div class='text-muted small'><i class='bi bi-search'></i> Buscando archivos con apellido \""+a+"\"...</div>";
+  q("personaData").innerHTML="<div class='text-muted small'><i class='bi bi-search'></i> Buscando archivos con apellido \""+esc(a)+"\"...</div>";
   api("/personas/archivos-anterior/"+encodeURIComponent(a)).then(function(list){
     if(!list||!list.length){
       q("personaData").innerHTML="<div class='text-danger small'>No hay archivos anteriores con ese apellido.</div>";
@@ -642,7 +652,7 @@ function buscarIAporApellido(){
     }
     mostrarListaArchivos(list);
   }).catch(function(e){
-    q("personaData").innerHTML="<div class='text-danger small'>"+e.message+"</div>";
+    q("personaData").innerHTML="<div class='text-danger small'>"+esc(e.message)+"</div>";
   });
 }
 
@@ -650,9 +660,10 @@ function mostrarListaArchivos(list){
   var h="<div class='small fw-semibold mb-2'>Se encontraron "+list.length+" archivo(s). Eleg&iacute; uno para extraer los datos con IA:</div>";
   h+="<div class='d-flex flex-wrap gap-3'>";
   list.forEach(function(f){
-    h+="<div class='text-center' style='width:170px;cursor:pointer' onclick='extraerIADeArchivo(\""+encodeURIComponent(f.archivo)+"\")'>"+
-       "<img src=\""+f.miniatura+"\" style='width:160px;height:110px;object-fit:cover;border-radius:6px;border:1px solid var(--bs-border-color)'>"+
-       "<div class='small text-truncate mt-1' title=\""+f.archivo+"\">"+f.archivo+"</div></div>";
+    var miniatura=safeImg(f.miniatura);
+    h+="<div class='text-center' style='width:170px;cursor:pointer' onclick='extraerIADeArchivo("+escJs(encodeURIComponent(f.archivo)) + ")'>"+
+       "<img src=\""+esc(miniatura)+"\" style='width:160px;height:110px;object-fit:cover;border-radius:6px;border:1px solid var(--bs-border-color)'>"+
+       "<div class='small text-truncate mt-1' title=\""+esc(f.archivo)+"\">"+esc(f.archivo)+"</div></div>";
   });
   h+="</div>";
   q("personaData").innerHTML=h;
@@ -670,10 +681,10 @@ function extraerIADeArchivo(archivo){
     q("dniInp").value=p.dni||"";
     mostrarPersona(p);
     q("personaData").insertAdjacentHTML("beforeend",
-      "<div class='alert alert-info small mt-2'>Datos extra&iacute;dos por IA desde <b>"+p.archivo_origen+"</b>. <button class='btn btn-success btn-sm' onclick='guardarDesdeIA()'><i class='bi bi-check-lg'></i> Cargar como nueva persona</button></div>");
+      "<div class='alert alert-info small mt-2'>Datos extra&iacute;dos por IA desde <b>"+esc(p.archivo_origen)+"</b>. <button class='btn btn-success btn-sm' onclick='guardarDesdeIA()'><i class='bi bi-check-lg'></i> Cargar como nueva persona</button></div>");
     q("estadoData").innerHTML="";q("botonesData").innerHTML="";q("previewBox").style.display="none";
   }).catch(function(e){
-    q("personaData").innerHTML="<div class='text-danger small'>"+e.message+"</div>";
+    q("personaData").innerHTML="<div class='text-danger small'>"+esc(e.message)+"</div>";
   });
 }
 
@@ -723,15 +734,15 @@ function buscarApellido(){
       return;}
     var h="<div class='list-group'>";
     list.forEach(function(p){
-      h+="<button class='list-group-item list-group-item-action py-1 d-flex justify-content-between align-items-center' onclick='elegirPersona(\""+p.dni+"\")'>"+
-         "<span><b>"+p.apellido+"</b>, "+p.nombre+"</span><span class='badge bg-secondary'>"+p.dni+"</span></button>";
+      h+="<button class='list-group-item list-group-item-action py-1 d-flex justify-content-between align-items-center' onclick='elegirPersona("+escJs(p.dni)+")'>"+
+         "<span><b>"+esc(p.apellido)+"</b>, "+esc(p.nombre)+"</span><span class='badge bg-secondary'>"+esc(p.dni)+"</span></button>";
     });
     h+="</div>";
     q("apellidoResult").innerHTML=h;
-  }).catch(function(e){q("apellidoResult").innerHTML="<div class='text-danger small'>"+e.message+"</div>";});
+  }).catch(function(e){q("apellidoResult").innerHTML="<div class='text-danger small'>"+esc(e.message)+"</div>";});
 }
 function buscarApellidoEnArchivos(a){
-  q("personaData").innerHTML="<div class='text-muted small'><i class='bi bi-search'></i> Buscando archivos anteriores con \""+a+"\"...</div>";
+  q("personaData").innerHTML="<div class='text-muted small'><i class='bi bi-search'></i> Buscando archivos anteriores con \""+esc(a)+"\"...</div>";
   api("/personas/archivos-anterior/"+encodeURIComponent(a)).then(function(list){
     if(!list||!list.length){
       q("personaData").innerHTML="<div class='text-danger small'>No hay archivos anteriores con ese apellido.</div>";
@@ -739,7 +750,7 @@ function buscarApellidoEnArchivos(a){
     }
     mostrarListaArchivos(list);
   }).catch(function(e){
-    q("personaData").innerHTML="<div class='text-danger small'>"+e.message+"</div>";
+    q("personaData").innerHTML="<div class='text-danger small'>"+esc(e.message)+"</div>";
   });
 }
 function elegirPersona(dni){
@@ -750,14 +761,15 @@ function elegirPersona(dni){
 }
 function mostrarPersona(p){
   var h="";
-  if(p.foto_base64)h+="<img src=\""+p.foto_base64+"\" class=\"photo float-start me-3 mb-2\">";
-  h+="<div><span class=\"badge bg-dark fs-6 mb-2\">DNI: "+p.dni+"</span><br><span class='fs-5 fw-semibold'>"+p.nombre+" "+p.apellido+"</span></div>";
-  h+="<div class=\"small mt-2\"><b>Localidad:</b> "+(p.localidad||"-")+" <b>Prov:</b> "+(p.provincia_nombre||"-")+"</div>";
-  if(p.ministerio)h+="<div class=\"small\"><b>Ministerio:</b> "+p.ministerio+"</div>";
-  if(p.estado_civil)h+="<div class=\"small\"><b>Estado Civil:</b> "+p.estado_civil+"</div>";
-  if(p.titulo_teologico)h+="<div class=\"small\"><b>Formaci&oacute;n:</b> "+p.titulo_teologico+"</div>";
-  if(p.pastor)h+="<div class=\"small\"><b>Pastor:</b> "+p.pastor+"</div>";
-  if(p.filial_nombre)h+="<div class=\"small\"><b>Filial:</b> "+p.filial_nombre+"</div>";
+  var foto=safeImg(p.foto_base64);
+  if(foto)h+="<img src=\""+esc(foto)+"\" class=\"photo float-start me-3 mb-2\">";
+  h+="<div><span class=\"badge bg-dark fs-6 mb-2\">DNI: "+esc(p.dni)+"</span><br><span class='fs-5 fw-semibold'>"+esc(p.nombre)+" "+esc(p.apellido)+"</span></div>";
+  h+="<div class=\"small mt-2\"><b>Localidad:</b> "+esc(p.localidad||"-")+" <b>Prov:</b> "+esc(p.provincia_nombre||"-")+"</div>";
+  if(p.ministerio)h+="<div class=\"small\"><b>Ministerio:</b> "+esc(p.ministerio)+"</div>";
+  if(p.estado_civil)h+="<div class=\"small\"><b>Estado Civil:</b> "+esc(p.estado_civil)+"</div>";
+  if(p.titulo_teologico)h+="<div class=\"small\"><b>Formaci&oacute;n:</b> "+esc(p.titulo_teologico)+"</div>";
+  if(p.pastor)h+="<div class=\"small\"><b>Pastor:</b> "+esc(p.pastor)+"</div>";
+  if(p.filial_nombre)h+="<div class=\"small\"><b>Filial:</b> "+esc(p.filial_nombre)+"</div>";
   if(!modoConsulta)h+="<div class='mt-2 d-flex gap-2'>"+
      "<button class='btn btn-outline-primary btn-sm' onclick='abrirEditar()'><i class='bi bi-pencil'></i> Editar Datos</button>"+
      "<button class='btn btn-outline-secondary btn-sm' onclick='abrirFoto()'><i class='bi bi-camera'></i> Foto</button>"+
@@ -814,7 +826,9 @@ function descargarCredencial(){
   var btn=q("previewBox").querySelector("button");
   if(btn){btn.disabled=true;btn.innerHTML="<span class='spinner-border spinner-border-sm me-1'></span> Preparando descarga...";}
   function saveImage(img){
-    if(!img)throw new Error("No hay imagen de credencial disponible");
+    var src=safeImg(img);
+    if(!src)throw new Error("No hay imagen de credencial disponible");
+    img=src;
     previewImgSrc=img;
     var a=document.createElement("a");
     a.href=img;
@@ -856,7 +870,7 @@ function cargarImpresorasLocal(){
         lista.forEach(function(p){
           var nom = p.name || p.nombre || "";
           var esEpson = nom.toLowerCase().indexOf("epson")>=0;
-          h+="<option value='"+nom.replace(/'/g,"&#39;")+"'"+((esEpson&&!h.includes('selected'))?" selected":"")+">"+nom+"</option>";
+          h+="<option value='"+esc(nom)+"'"+((esEpson&&!h.includes('selected'))?" selected":"")+">"+esc(nom)+"</option>";
         });
         s.innerHTML=h;
         return true;
@@ -874,7 +888,7 @@ function imprimirCredencial(){
       if(list&&list.length){
         list.forEach(function(p){
           var esEpson = (p.nombre||"").toLowerCase().indexOf("epson")>=0;
-          h+="<option value='"+p.nombre.replace(/'/g,"&#39;")+"'"+((esEpson&&!h.includes('selected'))?" selected":"")+">"+p.nombre+"</option>";
+          h+="<option value='"+esc(p.nombre)+"'"+((esEpson&&!h.includes('selected'))?" selected":"")+">"+esc(p.nombre)+"</option>";
         });
         s.innerHTML=h;
       } else {
@@ -889,9 +903,10 @@ function cargarTarjeta(n){
   var dni=q(n===1?"imp_dni1":"imp_dni2").value.trim();
   if(!dni){alert("Ingrese el DNI");return;}
   api("/credenciales/imagen/"+dni).then(function(r){
-    if(!r.imagen_base64){alert("No hay imagen de credencial para "+dni);return;}
-    if(n===1){impImg1=r.imagen_base64;q("imp_prev1").innerHTML="<img src='"+r.imagen_base64+"' style='width:80px;height:50px;object-fit:cover;border:1px solid #ccc;border-radius:4px'>";}
-    else{impImg2=r.imagen_base64;q("imp_prev2").innerHTML="<img src='"+r.imagen_base64+"' style='width:80px;height:50px;object-fit:cover;border:1px solid #ccc;border-radius:4px'>";}
+    var img=safeImg(r.imagen_base64);
+    if(!img){alert("No hay imagen de credencial para "+dni);return;}
+    if(n===1){impImg1=img;q("imp_prev1").innerHTML="<img src='"+esc(img)+"' style='width:80px;height:50px;object-fit:cover;border:1px solid #ccc;border-radius:4px'>";}
+    else{impImg2=img;q("imp_prev2").innerHTML="<img src='"+esc(img)+"' style='width:80px;height:50px;object-fit:cover;border:1px solid #ccc;border-radius:4px'>";}
   }).catch(function(e){alert(e.message);});
 }
 function ajustar(campo,delta){
@@ -964,9 +979,10 @@ function abrirRecibosLista(){
     if(!list||!list.length){q("recibosListaBody").innerHTML="<div class='text-muted small'>Sin recibos emitidos</div>";new bootstrap.Modal(q("recibosListaModal")).show();return;}
     var h="<div class='table-responsive'><table class='table table-sm align-middle mb-0'><thead><tr><th>N°</th><th>Fecha</th><th>Iglesia</th><th>Cant.</th><th>Importe</th><th></th></tr></thead><tbody>";
     list.forEach(function(r){
-      h+="<tr><td>"+r.numero+"</td><td class='small'>"+(r.fecha||"-")+"</td><td>"+r.iglesia+"</td><td>"+r.cantidad+"</td><td>$ "+r.importe+"</td>"+
-         "<td><button class='btn btn-outline-primary btn-sm' onclick='verRecibo("+r.numero+")'><i class='bi bi-eye'></i> Ver</button> "+
-         "<button class='btn btn-outline-secondary btn-sm' onclick='reimprimirRecibo("+r.numero+")'><i class='bi bi-printer'></i></button></td></tr>";
+      var numero=parseInt(r.numero,10)||0;
+      h+="<tr><td>"+numero+"</td><td class='small'>"+esc(r.fecha||"-")+"</td><td>"+esc(r.iglesia)+"</td><td>"+esc(r.cantidad)+"</td><td>$ "+esc(r.importe)+"</td>"+
+         "<td><button class='btn btn-outline-primary btn-sm' onclick='verRecibo("+numero+")'><i class='bi bi-eye'></i> Ver</button> "+
+         "<button class='btn btn-outline-secondary btn-sm' onclick='reimprimirRecibo("+numero+")'><i class='bi bi-printer'></i></button></td></tr>";
     });
     h+="</tbody></table></div>";
     q("recibosListaBody").innerHTML=h;
@@ -1038,21 +1054,22 @@ function cargarLista(){
     var h="<div class='table-responsive'><table class='table table-sm align-middle mb-0'><thead><tr><th>Foto</th><th>Fecha</th><th>DNI</th><th>Nombre</th><th class='text-center'>Impresa</th><th class='text-center'>Entregada</th><th class='text-center'>Pagada</th><th class='text-center'>Sin Cargo</th><th class='text-center'>Baja</th><th>Vence</th></tr></thead><tbody>";
     list.forEach(function(c){
       var dniMini=String(c.dni||"").replace(/[^0-9.-]/g,"");
-      var foto=c.foto_base64
-        ? "<div class='cred-thumb' aria-label='Foto de credencial'><img src='"+c.foto_base64+"' alt='Foto de la persona'></div>"
-        : "<div class='cred-thumb' data-dni='"+dniMini+"' aria-label='Foto de credencial'><i class='bi bi-person-fill'></i></div>";
-      h+="<tr><td>"+foto+"</td><td class='small'>"+fmtFecha(c.fecha)+"</td><td class='small' style='cursor:pointer' title='Doble clic para abrir' ondblclick=\"elegirPersona('"+c.dni+"')\">"+c.dni+"</td><td>"+((c.apellido||"")+" "+(c.nombre||"")).trim()+"</td>"+
+      var fotoBase=safeImg(c.foto_base64);
+      var foto=fotoBase
+        ? "<div class='cred-thumb' aria-label='Foto de credencial'><img src='"+esc(fotoBase)+"' alt='Foto de la persona'></div>"
+        : "<div class='cred-thumb' data-dni='"+esc(dniMini)+"' aria-label='Foto de credencial'><i class='bi bi-person-fill'></i></div>";
+      h+="<tr><td>"+foto+"</td><td class='small'>"+esc(fmtFecha(c.fecha))+"</td><td class='small' style='cursor:pointer' title='Doble clic para abrir' ondblclick=\"elegirPersona("+escJs(c.dni)+")\">"+esc(c.dni)+"</td><td>"+esc(((c.apellido||"")+" "+(c.nombre||"")).trim())+"</td>"+
          "<td class='text-center'>"+chk(c.id,"impreso",c.impreso)+"</td>"+
          "<td class='text-center'>"+chk(c.id,"entregado",c.entregado)+"</td>"+
          "<td class='text-center'>"+chk(c.id,"pagado",c.pagado)+"</td>"+
          "<td class='text-center'>"+chk(c.id,"sin_cargo",c.sin_cargo)+"</td>"+
          "<td class='text-center'>"+chk(c.id,"baja",c.baja)+"</td>"+
-         "<td><input type='date' class='form-control form-control-sm' style='width:145px' value='"+(c.fecha_vencimiento||"")+"' onchange=\"setVencimiento("+c.id+",this.value)\"></td></tr>";
+         "<td><input type='date' class='form-control form-control-sm' style='width:145px' value='"+esc(safeDate(c.fecha_vencimiento))+"' onchange=\"setVencimiento("+parseInt(c.id,10)+",this.value)\"></td></tr>";
     });
     h+="</tbody></table></div>";
     q("listaData").innerHTML=h;
      observarMiniaturas();
-  }).catch(function(e){q("listaData").innerHTML="<div class='text-danger small'>"+e.message+"</div>";});
+  }).catch(function(e){q("listaData").innerHTML="<div class='text-danger small'>"+esc(e.message)+"</div>";});
 }
 var miniaturasCache=Object.create(null),miniaturaObserver=null,miniaturaCola=[],miniaturaActiva=false;
 function cargarMiniatura(el){
@@ -1099,7 +1116,7 @@ function observarMiniaturas(){
   celdas.forEach(function(el){miniaturaObserver.observe(el);});
 }
 function chk(id,campo,val){
-  return "<input type='checkbox' class='form-check-input' "+(val==="S"?"checked":"")+" onchange=\"setRegistro("+id+",'"+campo+"',this.checked)\">";
+  return "<input type='checkbox' class='form-check-input' "+(val==="S"?"checked":"")+" onchange=\"setRegistro("+parseInt(id,10)+",'"+esc(campo)+"',this.checked)\">";
 }
 function setRegistro(id,campo,val){
   var body={};body[campo]=val?"S":"N";
@@ -1150,10 +1167,13 @@ function descargarReporte(){
 
 // ---------- Editar datos ----------
 var modoNuevo=false;
+var vencimientoOriginal="";
 function abrirEditar(){
   if(!cur)return;
   modoNuevo=false;
   var p=cur;
+  vencimientoOriginal=safeDate(p.fecha_vencimiento);
+  q("e_fecha_vencimiento").value=vencimientoOriginal;
   q("e_dni").readOnly=true;
   q("e_dni").value=p.dni||"";
   q("e_apellido").value=p.apellido||"";
@@ -1175,7 +1195,9 @@ function abrirEditar(){
   q("e_conyuge").value=p.conyuge||"";
   api("/credenciales/estado/"+p.dni).then(function(e){
     q("e_baja").checked=e.baja==="true";
-    q("e_fecha_vencimiento").value=e.vencimiento||"";
+    var venc=safeDate(e.vencimiento);
+    q("e_fecha_vencimiento").value=venc;
+    vencimientoOriginal=venc;
   }).catch(function(){});
   new bootstrap.Modal(q("editModal")).show();
 }
@@ -1201,6 +1223,7 @@ function nuevaPersona(){
   q("e_titulo_teologico").value="";
   q("e_conyuge").value="";
   q("e_baja").checked=false;
+  vencimientoOriginal="";
   q("e_fecha_vencimiento").value="";
   new bootstrap.Modal(q("editModal")).show();
 }
@@ -1219,8 +1242,13 @@ function guardarDatos(){
     id_estado_civil:parseInt(q("e_id_estado_civil").value)||0,fecha_bautismo:q("e_fecha_bautismo").value,
     ministerio:q("e_ministerio").value,titulo_teologico:q("e_titulo_teologico").value.trim(),
     id_pastor:parseInt(q("e_pastor").value,10)||0,pastor:nombreSeleccionado("e_pastor"),conyuge:q("e_conyuge").value.trim(),
-    baja:q("e_baja").checked?"S":"N",fecha_vencimiento:q("e_fecha_vencimiento").value
+    baja:q("e_baja").checked?"S":"N"
   };
+  // No enviar fecha_vencimiento si el usuario no la modifico: el backend interpreta
+  // el campo presente y vacio como "borrar vencimiento" (UPDATE ... FECHA_VENCIMIENTO = NULL).
+  // Si ya habia vencimiento y el usuario limpia el campo, si se envia (borrado explicito).
+  var vencNuevo=q("e_fecha_vencimiento").value;
+  if(vencNuevo!==vencimientoOriginal)data.fecha_vencimiento=vencNuevo;
   api("/credenciales/persona/"+dni,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)})
   .then(function(r){if(r.error){alert(r.error);return;}
     bootstrap.Modal.getInstance(q("editModal")).hide();
@@ -1268,10 +1296,11 @@ function cargarImgFile(f){
 function pAnterior(){
   if(!pdni){alert("No hay DNI");return;}
   api("/credenciales/imagen-anterior/"+pdni).then(function(r){
-    if(r.imagen_base64){
+    var srcAnterior=safeImg(r.imagen_base64);
+    if(srcAnterior){
       var img=new Image();
       img.onload=function(){setSrc(img);};
-      img.src=r.imagen_base64;
+      img.src=srcAnterior;
     } else {
       alert("No hay credencial anterior para este DNI");
     }
