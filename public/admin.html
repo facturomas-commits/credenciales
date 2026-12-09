@@ -60,6 +60,9 @@ td{color:var(--text)}tr:hover td{background:var(--surface2)}
 .bg-a{background:var(--amber-bg);color:var(--amber)}.bg-r{background:var(--red-bg);color:var(--red)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
 .dot.g{background:var(--green)}.dot.r{background:var(--red)}
+.tbl-h .chk-inact{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);cursor:pointer;white-space:nowrap;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2)}
+.tbl-h .chk-inact:hover{border-color:var(--brand)}
+.tbl-h .chk-inact input{padding:0;border:0;outline:none;accent-color:var(--brand);width:14px;height:14px;flex:0 0 auto;background:none}
 .btn{padding:7px 14px;border-radius:var(--radius-sm);font-size:12px;font-weight:600;cursor:pointer;border:none;display:inline-flex;align-items:center;gap:5px;transition:all .15s}
 .btn-p{background:var(--brand);color:#fff}.btn-p:hover{background:var(--brand2)}
 .btn-o{border:1px solid var(--border);background:transparent;color:var(--text)}.btn-o:hover{border-color:var(--brand)}
@@ -381,10 +384,46 @@ function goPage(pg) {
 function row(c) { return "<tr>" + c.map(function(s) { return "<td>" + s + "</td>"; }).join("") + "</tr>"; }
 function badge(t, c) { return "<span class='badge bg-" + c + "'>" + t + "</span>"; }
 
+/* LISTAS_INACTIVOS_BEGIN */
+// Normalizacion v1: los listados de catalogos permiten incluir inactivos.
+// El estado se conserva entre recargas porque cada loader re-renderiza el
+// tbl-h completo; los selects de los formularios siguen pidiendo solo activos.
+var inactivosState = { cabeceras: false, filiales: false, anexos: false, miembros: false, obreros: false };
+function tipoConInactivos(type) {
+  return Object.prototype.hasOwnProperty.call(inactivosState, type);
+}
+function urlLista(type) {
+  return "/" + type + (inactivosState[type] ? "?incluir_inactivos=1" : "");
+}
+function estadoBadge(d) {
+  var a = d && d.activo;
+  // Compatibilidad: un backend viejo que no devuelve "activo" se interpreta
+  // como activo (el listado por defecto solo trae activos).
+  var inactivo = a === "N" || a === "n" || a === 0 || a === false || a === "0";
+  return inactivo
+    ? "<span class='badge bg-r'>Inactivo</span>"
+    : "<span class='badge bg-g'>Activo</span>";
+}
+function toggleInactivos(type, on) {
+  if (!tipoConInactivos(type)) return;
+  inactivosState[type] = !!on;
+  if (type === "cabeceras") loadCabeceras();
+  else if (type === "filiales") loadFiliales();
+  else if (type === "anexos") loadAnexos();
+  else if (type === "miembros") loadMiembros();
+  else if (type === "obreros") loadObreros();
+}
+/* LISTAS_INACTIVOS_END */
+
 function tblHead(title, count, type) {
   // No abrir la cabecera de tabla aca: cada loader agrega la suya.
+  var chk = "";
+  if (tipoConInactivos(type)) {
+    chk = "<label class='chk-inact'><input type='checkbox' onchange='toggleInactivos(\"" + esc(type) + "\", this.checked)'" +
+      (inactivosState[type] ? " checked" : "") + "> Incluir inactivos</label>";
+  }
   return "<div class='tbl'><div class='tbl-h'><h3>" + esc(title) + " (" + num(count) + ")</h3>" +
-    "<input type='text' placeholder='Buscar...' oninput='filterTbl(this)'>" +
+    "<input type='text' placeholder='Buscar...' oninput='filterTbl(this)'>" + chk +
     "<button class='btn btn-p btn-sm' onclick='openForm(\"" + esc(type) + "\")'><i class='bi bi-plus-lg'></i> Nuevo</button></div>" +
     "<div style='overflow-x:auto'><table>";
 }
@@ -417,7 +456,7 @@ function loadDashboard() {
 function loadCabeceras() { loadList("cabeceras", "Cabeceras", ["nombre","provincia_nombre"], ["Nombre","Provincia"], "id_cabecera", true); }
 function loadFiliales() {
   var el = $("ld-filiales");
-  api("/filiales").then(function(r) {
+  api(urlLista("filiales")).then(function(r) {
     if (!r || !r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
     var h = tblHead("Filiales", r.length, "filiales");
     h += "<thead><tr><th>Nombre</th><th>Provincia</th><th>Localidad</th><th>Telefono</th><th>Estado</th><th></th></tr></thead><tbody>";
@@ -427,8 +466,7 @@ function loadFiliales() {
       var btnE = "<button class='btn btn-o btn-sm' onclick='openForm(\"filiales\"," + idFilial + ")'>Editar</button>";
       var btnF = "<button class='btn btn-o btn-sm' onclick='openFoto(\"filiales\"," + idFilial + ")'><i class='bi bi-image'></i> Foto</button>";
       var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"filiales\"," + idFilial + ")'>Eliminar</button>";
-      var estado = d.activo === "S" ? "<span class='dot g'></span>Activo" : "<span class='dot r'></span>Inactivo";
-      h += row(["<strong>" + esc(d.nombre || "-") + "</strong>", esc(d.provincia_nombre || "-"), esc(d.localidad || "-"), esc(d.telefono1 || "-"), estado, btnE + " " + btnF + " " + btnD]);
+      h += row(["<strong>" + esc(d.nombre || "-") + "</strong>", esc(d.provincia_nombre || "-"), esc(d.localidad || "-"), esc(d.telefono1 || "-"), estadoBadge(d), btnE + " " + btnF + " " + btnD]);
     }
     el.innerHTML = h + tblFoot();
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
@@ -438,23 +476,35 @@ function loadPersonas() {
   var el = $("ld-personas");
   api("/personas").then(function(r) {
     if (!r || !r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
+    // Normalizacion v1: Filial y Ministerio se agregan solo si el endpoint los
+    // trae (backend viejo => no se muestran columnas vacias).
+    var conFilial = r.some(function(d) { return Object.prototype.hasOwnProperty.call(d, "filial_nombre"); });
+    var conMinisterio = r.some(function(d) { return Object.prototype.hasOwnProperty.call(d, "ministerio"); });
     var h = tblHead("Personas", r.length, "personas");
-    h += "<thead><tr><th>Nombre</th><th>Apellido</th><th>DNI</th><th>Localidad</th><th>Estado</th><th></th></tr></thead><tbody>";
+    h += "<thead><tr><th>Nombre</th><th>Apellido</th><th>DNI</th><th>Localidad</th>";
+    if (conFilial) h += "<th>Filial</th>";
+    if (conMinisterio) h += "<th>Ministerio</th>";
+    h += "<th>Estado</th><th></th></tr></thead><tbody>";
     for (var i = 0; i < r.length; i++) {
       var d = r[i];
       var idPersona = num(d.id_persona);
+      var btnE = "<button class='btn btn-o btn-sm' onclick='openForm(\"personas\"," + idPersona + ")'><i class='bi bi-pencil'></i> Editar</button>";
       var btnM = "<button class='btn btn-o btn-sm' onclick='openMiembroForm(" + idPersona + ")'><i class='bi bi-person-check'></i> Miembro</button>";
       var btnF = "<button class='btn btn-o btn-sm' onclick='openFoto(\"personas\"," + idPersona + ")'><i class='bi bi-image'></i> Foto</button>";
       var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"personas\"," + idPersona + ")'>Eliminar</button>";
-      var estado = d.activo === "S" ? "<span class='dot g'></span>Activo" : "<span class='dot r'></span>Inactivo";
-      h += row(["<strong>" + esc(d.nombre || "-") + "</strong>", esc(d.apellido || "-"), esc(d.dni || "-"), esc(d.localidad || "-"), estado, btnM + " " + btnF + " " + btnD]);
+      var cols = ["<strong>" + esc(d.nombre || "-") + "</strong>", esc(d.apellido || "-"), esc(d.dni || "-"), esc(d.localidad || "-")];
+      if (conFilial) cols.push(esc(d.filial_nombre || "-"));
+      if (conMinisterio) cols.push(esc(d.ministerio || "-"));
+      cols.push(estadoBadge(d));
+      cols.push(btnE + " " + btnM + " " + btnF + " " + btnD);
+      h += row(cols);
     }
     el.innerHTML = h + tblFoot();
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 
 function loadMiembros() { loadListM("miembros", "Miembros"); }
-function loadObreros() { loadList("obreros", "Obreros", ["id_obrero","nombre_miembro","nombre_ministerio"], ["ID","Miembro","Ministerio"], "id_obrero", false); }
+function loadObreros() { loadList("obreros", "Obreros", ["id_obrero","nombre_miembro","nombre_ministerio"], ["ID","Miembro","Ministerio"], "id_obrero", true); }
 function loadMinisterios() { loadList("ministerios", "Ministerios", ["nombre"], ["Nombre"], "id", false); }
 function loadUsuarios() { loadList("usuarios", "Usuarios", ["email","nombre_usuario"], ["Email","Usuario"], "id_usuario", false); }
 function loadRoles() { loadList("roles", "Roles", ["nombre_rol","nivel_jerarquico"], ["Rol","Nivel"], "id_rol", false); }
@@ -488,7 +538,7 @@ function loadCentro() {
 
 function loadList(type, title, fields, labels, idField, showState) {
   var el = $("ld-" + type);
-  api("/" + type).then(function(r) {
+  api(urlLista(type)).then(function(r) {
     if (!r || !r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
     var h = tblHead(title, r.length, type);
     h += "<thead><tr>";
@@ -498,7 +548,7 @@ function loadList(type, title, fields, labels, idField, showState) {
     h += "</tr></thead><tbody>";
     r.forEach(function(d) {
       var cols = fields.map(function(f) { return "<strong>" + esc(d[f] || "-") + "</strong>"; });
-      if (showState) cols.push(d.activo === "S" ? "<span class='dot g'></span>Activo" : "<span class='dot r'></span>Inactivo");
+      if (showState) cols.push(estadoBadge(d));
       if (idField) {
         var idFila = num(d[idField]);
         cols.push(
@@ -514,17 +564,24 @@ function loadList(type, title, fields, labels, idField, showState) {
 
 function loadListM(type, title) {
   var el = $("ld-" + type);
-  api("/" + type).then(function(r) {
+  api(urlLista(type)).then(function(r) {
     if (!r || !r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
     var h = tblHead(title, r.length, type);
-    h += "<thead><tr><th>Persona</th><th>DNI</th><th>Filial</th><th>Estado</th></tr></thead><tbody>";
+    h += "<thead><tr><th>Persona</th><th>DNI</th><th>Filial</th><th>Estado</th><th></th></tr></thead><tbody>";
     r.forEach(function(d) {
       var p = d.persona || {};
+      var idPersona = num(d.id_persona) || num(p.id_persona);
+      var idMiembro = num(d.id_miembro);
+      var acciones = "<button class='btn btn-o btn-sm' onclick='openMiembroForm(" + idPersona + ")'><i class='bi bi-pencil'></i> Editar</button>";
+      if (idMiembro) {
+        acciones += " <button class='btn btn-d btn-sm' onclick='delItem(\"miembros\"," + idMiembro + ")'><i class='bi bi-person-dash'></i> Quitar</button>";
+      }
       h += row([
         esc((p.nombre || "") + " " + (p.apellido || "")),
         esc(p.dni || "-"),
         esc(d.filial_nombre || "-"),
-        d.activo === "S" ? "<span class='dot g'></span>Activo" : "<span class='dot r'></span>Inactivo"
+        estadoBadge(d),
+        acciones
       ]);
     });
     el.innerHTML = h + tblFoot();
@@ -548,7 +605,7 @@ function loadResp(kind, title) {
         esc(ent || "-"),
         esc(d.cargo || "-"),
         esc(d.fecha_designacion || "-"),
-        d.activo === "S" ? "<span class='dot g'></span>Activo" : "<span class='dot r'></span>Inactivo",
+        estadoBadge(d),
         "<button class='btn btn-o btn-sm' onclick='openForm(\"resp-" + esc(kind) + "\"," + id + ")'>Editar</button> " +
         "<button class='btn btn-d btn-sm' onclick='delItem(\"" + esc(type) + "\"," + id + ")'>Eliminar</button>"
       ]);

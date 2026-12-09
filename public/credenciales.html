@@ -178,6 +178,7 @@ body{background:var(--canvas);font-family:Inter,system-ui,-apple-system,"Segoe U
           <div class="col-md-4"><label class="form-label small mb-0">C&oacute;digo Postal</label><input class="form-control form-control-sm" id="e_codigo_postal"></div>
           <div class="col-md-4"><label class="form-label small mb-0">Estado Civil</label><select class="form-select form-select-sm" id="e_id_estado_civil"><option value="">--</option></select></div>
           <div class="col-md-4"><label class="form-label small mb-0">F. Bautismo</label><input type="date" class="form-control form-control-sm" id="e_fecha_bautismo"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Filial</label><select class="form-select form-select-sm" id="e_id_filial"><option value="">--</option></select></div>
           <div class="col-md-4"><label class="form-label small mb-0">Ministerio</label><select class="form-select form-select-sm" id="e_ministerio"><option value="">--</option></select></div>
           <div class="col-md-4"><label class="form-label small mb-0">T&iacute;tulo Teol&oacute;gico</label><input class="form-control form-control-sm" id="e_titulo_teologico"></div>
           <div class="col-md-4"><label class="form-label small mb-0">Pastor</label><select class="form-select form-select-sm" id="e_pastor" disabled><option value="">Elegí primero la provincia</option></select></div>
@@ -444,11 +445,14 @@ function login(){
   var e=q("email").value.trim(),p=q("pass").value.trim();
   fetch(API+"/usuarios/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:e,password:p})})
   .then(function(r){return r.json()})
-  .then(function(d){if(d.token){TOKEN=d.token;NIVEL=parseInt(d.nivel_maximo,10)||0;modoConsulta=NIVEL>=10;q("loginBox").style.display="none";q("mainBox").style.display="block";cargarProvincias();if(!modoConsulta)cargarLista();if(modoConsulta)q("listaCard").style.display="none";}else{q("loginErr").textContent=d.error||"Error";}})
+  .then(function(d){if(d.token){TOKEN=d.token;NIVEL=parseInt(d.nivel_maximo,10)||0;modoConsulta=NIVEL>=10;q("loginBox").style.display="none";q("mainBox").style.display="block";cargarProvincias();cargarCatalogosPersona();if(!modoConsulta)cargarLista();if(modoConsulta)q("listaCard").style.display="none";}else{q("loginErr").textContent=d.error||"Error";}})
   .catch(function(e){q("loginErr").textContent=e.message;});
 }
 function logout(){
   TOKEN="";NIVEL=0;cur=null;embedTokenAplicado="";
+  // Normalizacion v1: los catalogos de persona se recargan en la proxima sesion.
+  catalogoPersonaPromesa=null;catalogoMinisterios=null;catalogoFiliales=null;
+  valorMinisterioActual="";valorFilialId="";valorFilialNombre="";
   q("mainBox").style.display="none";
   if(EMBED){
     // En embed no se muestra el login propio: se avisa que hay que ingresar
@@ -508,14 +512,12 @@ function cargarDatosProvinciaPersona(idCiudad,idPastor,localidadActual,pastorAct
 }
 
 var EC=[{id:1,n:"Soltero"},{id:2,n:"Casado"},{id:3,n:"Casada"},{id:4,n:"Viudo"},{id:5,n:"Viuda"},{id:6,n:"Soltera"}];
-  var MIN=["Pastor Presidente","Pastor","Evangelista","Anciano","Di\u00e1cono","Diaconisa","Colaborador","Misionero","Misionera"];
 function llenarCombos(){
   var h="<option value=''>--</option>";
   EC.forEach(function(e){h+="<option value='"+e.id+"'>"+e.n+"</option>";});
   q("e_id_estado_civil").innerHTML=h;
-  h="<option value=''>--</option>";
-  MIN.forEach(function(m){h+="<option value='"+m+"'>"+m+"</option>";});
-  q("e_ministerio").innerHTML=h;
+  // Normalizacion v1: Ministerio y Filial se cargan del catalogo del backend
+  // (cargarCatalogosPersona), no de una lista fija en el HTML.
 }
 // Helpers de escape para TODA interpolacion de datos de la base dentro de
 // innerHTML/atributos/onclick. htmlEsc se mantiene (lo usan las tablas de catalogo
@@ -703,6 +705,85 @@ function setSelectValor(id, valor){
     sel.value="";
   }
 }
+
+/* CATALOGOS_PERSONA_BEGIN */
+// Normalizacion v1: Filial y Ministerio se eligen de los catalogos del backend.
+// Si el valor guardado no esta en el catalogo (p.ej. dato historico o filial
+// inactiva) se agrega una opcion "Actual: <valor>" para no perderlo al guardar.
+var catalogoMinisterios=null,catalogoFiliales=null;
+var catalogoPersonaPromesa=null;
+var valorMinisterioActual="",valorFilialId="",valorFilialNombre="";
+
+function normalizarCatalogo(s){
+  return String(s==null?"":s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim();
+}
+// Opciones de un catalogo de texto (ministerios): value = nombre canonico.
+// La comparacion es sin acentos/mayusculas; si el guardado coincide se
+// preselecciona el nombre canonico, si no se agrega "Actual: <valor>".
+function opcionesCatalogo(list,txtField,valorActual){
+  var v=String(valorActual==null?"":valorActual).trim();
+  var norm=normalizarCatalogo(v),match="";
+  var nombres=[];
+  (list||[]).forEach(function(d){
+    var t=String(d&&d[txtField]!=null?d[txtField]:"").trim();
+    if(!t)return;
+    nombres.push(t);
+    if(v&&normalizarCatalogo(t)===norm)match=t;
+  });
+  var h="<option value=''>--</option>";
+  nombres.forEach(function(t){h+="<option value='"+esc(t)+"'"+(t===match?" selected":"")+">"+esc(t)+"</option>";});
+  if(v&&!match)h+="<option value='"+esc(v)+"' data-fuera-catalogo='1' selected>Actual: "+esc(v)+"</option>";
+  return h;
+}
+// Opciones de filiales: value = id_filial, se preselecciona el actual por id
+// (o por nombre si el backend aun no devuelve id_filial en la persona). Si la
+// filial actual no esta en el catalogo activo se conserva como "Actual: ...".
+function opcionesFiliales(list,idActual,nombreActual){
+  var id=String(idActual==null?"":idActual).trim(),nom=String(nombreActual==null?"":nombreActual).trim();
+  if(Number(id)===0)id=""; // id_filial=0 significa "sin filial" en el backend
+  var filas=[];
+  (list||[]).forEach(function(d){
+    var v=String(d&&d.id_filial!=null?d.id_filial:"").trim();
+    if(!v)return;
+    filas.push({v:v,t:String(d&&d.nombre!=null?d.nombre:"").trim()});
+  });
+  var selId="";
+  if(id&&filas.some(function(f){return f.v===id;}))selId=id;
+  else if(nom){
+    var porNombre=filas.filter(function(f){return normalizarCatalogo(f.t)===normalizarCatalogo(nom);})[0];
+    if(porNombre&&(!id||id===porNombre.v))selId=porNombre.v;
+  }
+  var h="<option value=''>--</option>";
+  filas.forEach(function(f){h+="<option value='"+esc(f.v)+"' data-name='"+esc(f.t)+"'"+(f.v===selId?" selected":"")+">"+esc(f.t||f.v)+"</option>";});
+  if(id&&!selId)h+="<option value='"+esc(id)+"' data-name='"+esc(nom)+"' data-fuera-catalogo='1' selected>Actual: "+esc(nom||("Filial #"+id))+" (inactiva)</option>";
+  return h;
+}
+function renderComboMinisterio(valor){
+  var sel=q("e_ministerio");if(!sel)return;
+  valor=String(valor==null?"":valor).trim();
+  sel.innerHTML=opcionesCatalogo(catalogoMinisterios,"nombre",valor);
+}
+function renderComboFilial(id,nombre){
+  var sel=q("e_id_filial");if(!sel)return;
+  sel.innerHTML=opcionesFiliales(catalogoFiliales,id,nombre);
+  var v=String(id==null?"":id).trim();
+  if(v&&sel.options){for(var i=0;i<sel.options.length;i++){if(sel.options[i].value===v){sel.value=v;break;}}}
+}
+// Carga (una sola vez por sesion) los catalogos que usan los formularios de
+// persona. /ministerios incluye inactivos para no perder valores historicos;
+// /filiales trae solo activas.
+function cargarCatalogosPersona(){
+  if(catalogoPersonaPromesa)return catalogoPersonaPromesa;
+  catalogoPersonaPromesa=Promise.all([
+    api("/ministerios?incluir_inactivos=1").then(function(list){catalogoMinisterios=list||[];},function(){catalogoMinisterios=[];}),
+    api("/filiales").then(function(list){catalogoFiliales=list||[];},function(){catalogoFiliales=[];})
+  ]).then(function(){
+    renderComboMinisterio(valorMinisterioActual);
+    renderComboFilial(valorFilialId,valorFilialNombre);
+  });
+  return catalogoPersonaPromesa;
+}
+/* CATALOGOS_PERSONA_END */
 
 function buscar(noBuscarArchivos){
   var dni=q("dniInp").value.trim();if(!dni)return;
@@ -1438,7 +1519,14 @@ function abrirEditar(){
   q("e_codigo_postal").value=p.codigo_postal||"";
   q("e_id_estado_civil").value=p.id_estado_civil?String(p.id_estado_civil):"";
   q("e_fecha_bautismo").value=p.fecha_bautismo||"";
-  setSelectValor("e_ministerio", p.ministerio);
+  // Normalizacion v1: preseleccionar la filial actual y el ministerio del
+  // catalogo (si el backend trae filial_nombre se usa como respaldo).
+  valorMinisterioActual=p.ministerio||"";
+  valorFilialId=p.id_filial==null||Number(p.id_filial)===0?"":p.id_filial;
+  valorFilialNombre=p.filial_nombre||"";
+  renderComboMinisterio(valorMinisterioActual);
+  renderComboFilial(valorFilialId,valorFilialNombre);
+  cargarCatalogosPersona();
   q("e_titulo_teologico").value=p.titulo_teologico||"";
   q("e_conyuge").value=p.conyuge||"";
   api("/credenciales/estado/"+p.dni).then(function(e){
@@ -1467,7 +1555,9 @@ function nuevaPersona(){
   q("e_codigo_postal").value="";
   q("e_id_estado_civil").value="";
   q("e_fecha_bautismo").value="";
-  q("e_ministerio").value="";
+  valorMinisterioActual="";valorFilialId="";valorFilialNombre="";
+  renderComboMinisterio("");renderComboFilial("","");
+  cargarCatalogosPersona();
   q("e_titulo_teologico").value="";
   q("e_conyuge").value="";
   q("e_baja").checked=false;
@@ -1492,6 +1582,17 @@ function guardarDatos(){
     id_pastor:parseInt(q("e_pastor").value,10)||0,pastor:nombreSeleccionado("e_pastor"),conyuge:q("e_conyuge").value.trim(),
     baja:q("e_baja").checked?"S":"N"
   };
+  // Normalizacion v1: enviar la filial elegida. Se omite solo cuando la persona
+  // ya tenia una filial fuera del catalogo activo y no la cambio (el backend
+  // valida que la filial exista y este activa: reenviarla rechazaria el guardado).
+  var selFilial=q("e_id_filial");
+  var optFilial=selFilial&&selFilial.options?selFilial.options[selFilial.selectedIndex]:null;
+  var idFilial=parseInt(selFilial&&selFilial.value,10)||0;
+  var filialFueraCatalogo=!!(optFilial&&optFilial.getAttribute&&optFilial.getAttribute("data-fuera-catalogo")==="1");
+  var teniaFilial=(parseInt(valorFilialId,10)||0)>0;
+  if(!(filialFueraCatalogo&&String(idFilial)===String(parseInt(valorFilialId,10)||0))){
+    if(idFilial>0||teniaFilial)data.id_filial=idFilial;
+  }
   // No enviar fecha_vencimiento si el usuario no la modifico: el backend interpreta
   // el campo presente y vacio como "borrar vencimiento" (UPDATE ... FECHA_VENCIMIENTO = NULL).
   // Si ya habia vencimiento y el usuario limpia el campo, si se envia (borrado explicito).
@@ -1704,6 +1805,7 @@ function aplicarSesionEmbed(token,nivel){
   q("mainBox").style.display="block";
   q("listaCard").style.display=modoConsulta?"none":"";
   try{cargarProvincias();}catch(e){}
+  try{cargarCatalogosPersona();}catch(e){}
   if(!modoConsulta){try{cargarLista();}catch(e){}}
   else if(q("listaInfo"))q("listaInfo").textContent="";
 }
