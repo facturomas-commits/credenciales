@@ -1,0 +1,1597 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>TEADEM - Caja</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+:root{--bg:#09090b;--surface:#121215;--surface2:#1a1a1f;--border:#27272a;--text:#f4f4f5;--text2:#a1a1aa;--text3:#71717a;--brand:#6366f1;--brand2:#4f46e5;--brand-bg:rgba(99,102,241,0.12);--green:#10b981;--green-bg:rgba(16,185,129,0.12);--amber:#f59e0b;--amber-bg:rgba(245,158,11,0.12);--red:#ef4444;--red-bg:rgba(239,68,68,0.12);--blue:#3b82f6;--blue-bg:rgba(59,130,246,0.12);--radius:10px;--radius-sm:6px;--shadow:0 4px 24px rgba(0,0,0,0.3)}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.oculto{display:none!important}
+.login-page{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+.login-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:36px 32px;width:100%;max-width:400px;box-shadow:var(--shadow)}
+.login-card h1{font-size:26px;text-align:center;margin-bottom:4px;font-weight:800;letter-spacing:-1px}
+.login-card .sub{text-align:center;color:var(--text2);font-size:13px;margin-bottom:22px}
+.login-card input{width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font-size:14px;outline:none;margin-bottom:12px}
+.login-card input:focus{border-color:var(--brand)}
+.login-card button{width:100%;padding:10px;background:var(--brand);color:#fff;border:none;border-radius:var(--radius-sm);font-weight:600;cursor:pointer;font-size:14px}
+.login-card button:hover{background:var(--brand2)}
+.login-card button:disabled{opacity:.6;cursor:not-allowed}
+.app{display:none}
+.topbar{position:sticky;top:0;z-index:60;background:rgba(9,9,11,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;padding:10px 20px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px;letter-spacing:-.2px;white-space:nowrap}
+.brand i{color:var(--brand);font-size:19px}
+.ctx{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto}
+.ctx .hint{white-space:nowrap}
+.sel{padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font-size:12px;outline:none;max-width:260px}
+.sel:focus{border-color:var(--brand)}
+.wrap{max-width:1440px;margin:0 auto;padding:20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:18px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:13px 14px;display:flex;align-items:center;gap:11px;transition:border-color .15s}
+.stat:hover{border-color:var(--brand)}
+.stat .si{font-size:18px;width:38px;height:38px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.stat .si.p{background:var(--brand-bg);color:var(--brand)}.stat .si.g{background:var(--green-bg);color:var(--green)}.stat .si.a{background:var(--amber-bg);color:var(--amber)}.stat .si.b{background:var(--blue-bg);color:var(--blue)}.stat .si.r{background:var(--red-bg);color:var(--red)}
+.stat .v{font-size:19px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat .l{font-size:10px;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;margin-top:2px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;scrollbar-width:thin}
+.tab-btn{white-space:nowrap;padding:8px 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text2);cursor:pointer;font-size:12px;font-weight:600;display:inline-flex;gap:6px;align-items:center;transition:all .15s}
+.tab-btn:hover{color:var(--text);border-color:var(--text3)}
+.tab-btn.active{background:var(--brand-bg);border-color:var(--brand);color:var(--brand)}
+.tabpage{display:none}.tabpage.active{display:block}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:16px}
+.card h3{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);margin-bottom:14px;display:flex;align-items:center;gap:7px}
+.card h3 i{color:var(--brand);font-size:15px}
+.grid{display:grid;gap:12px}
+.grid-2{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.grid-3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.fg{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl{font-size:10px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.fi,.fs{width:100%;padding:8px 11px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font-size:13px;outline:none;min-width:0}
+.fi:focus,.fs:focus{border-color:var(--brand)}
+textarea.fi{min-height:56px;resize:vertical;font-family:inherit}
+input[type=month].fi{color-scheme:dark}
+.letras{font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.35px;min-height:13px;word-break:break-word}
+.letras.set{color:var(--green)}
+.btn{padding:7px 14px;border-radius:var(--radius-sm);font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:all .15s;background:var(--surface2);color:var(--text);white-space:nowrap}
+.btn-p{background:var(--brand);color:#fff}.btn-p:hover{background:var(--brand2)}
+.btn-g{background:var(--green);color:#04150f}.btn-g:hover{opacity:.85}
+.btn-d{background:var(--red);color:#fff}.btn-d:hover{opacity:.85}
+.btn-o{border-color:var(--border);background:transparent;color:var(--text)}.btn-o:hover{border-color:var(--brand);color:var(--brand)}
+.btn-sm{padding:4px 10px;font-size:11px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mt{margin-top:12px}.mb{margin-bottom:12px}
+.msg{margin-top:10px;font-size:12.5px;padding:9px 12px;border-radius:var(--radius-sm);display:none;line-height:1.4}
+.msg.show{display:block}
+.msg.ok{background:var(--green-bg);color:var(--green)}
+.msg.err{background:var(--red-bg);color:var(--red)}
+.msg.warn{background:var(--amber-bg);color:var(--amber)}
+.msg.info{background:var(--brand-bg);color:var(--brand)}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th,td{padding:9px 12px;text-align:left;font-size:12px;border-bottom:1px solid var(--border);vertical-align:middle}
+th{font-weight:600;color:var(--text2);text-transform:uppercase;font-size:10px;letter-spacing:.5px;background:var(--surface2);white-space:nowrap}
+td{color:var(--text)}
+tbody tr:hover td{background:var(--surface2)}
+tbody tr:last-child td{border-bottom:none}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{color:var(--green)}.neg{color:var(--red)}.warnc{color:var(--amber)}
+.badge{padding:2px 10px;border-radius:10px;font-size:10px;font-weight:700;white-space:nowrap;display:inline-block}
+.bg-g{background:var(--green-bg);color:var(--green)}
+.bg-a{background:var(--amber-bg);color:var(--amber)}
+.bg-r{background:var(--red-bg);color:var(--red)}
+.bg-p{background:var(--brand-bg);color:var(--brand)}
+.bg-b{background:var(--blue-bg);color:var(--blue)}
+.inline-panel{margin-top:10px;padding:12px;border:1px solid var(--border);border-left:3px solid var(--brand);border-radius:var(--radius-sm);background:var(--surface2)}
+.recibo-box{border:1px solid var(--green);background:var(--green-bg);border-radius:var(--radius);padding:14px;margin-top:12px;font-size:13px;line-height:1.7}
+.acta-box{border:1px solid var(--brand);background:var(--brand-bg);border-radius:var(--radius);padding:14px;margin-top:12px;font-size:13px;line-height:1.7}
+.totales{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.chip{padding:5px 10px;border-radius:999px;background:var(--surface2);border:1px solid var(--border);font-size:11px;color:var(--text2)}
+.chip b{color:var(--text);font-variant-numeric:tabular-nums}
+.hint{font-size:11px;color:var(--text3);line-height:1.45}
+.center{text-align:center}
+.empty{padding:22px;text-align:center;color:var(--text3);font-size:12px}
+.detalle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:5px 16px;font-size:11.5px}
+.detalle-grid b{color:var(--text2);font-weight:600}
+.sr{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;padding:4px 0;border-bottom:1px dashed var(--border)}
+.sr:last-child{border-bottom:none}
+.sr b{font-variant-numeric:tabular-nums}
+.negrita{font-weight:700}
+.link{color:var(--brand);cursor:pointer}
+tr.fila-link{cursor:pointer}
+@media(max-width:900px){.wrap{padding:14px}.stats{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+@media(max-width:640px){
+.topbar{padding:8px 12px;gap:8px}
+.brand{font-size:13px}
+.ctx{margin-left:0;width:100%}
+.sel{max-width:100%;flex:1 1 130px}
+.wrap{padding:10px}
+.card{padding:14px}
+.stats{grid-template-columns:1fr 1fr;gap:8px}
+.stat{padding:10px;gap:8px}
+.stat .si{width:32px;height:32px;font-size:15px}
+.stat .v{font-size:15px}
+.stat .l{font-size:9px}
+}
+</style>
+</head>
+<body>
+
+<div class="login-page" id="loginPage">
+  <form class="login-card" onsubmit="return doLogin(event)" autocomplete="on">
+    <h1>TEADEM</h1><div class="sub">Caja de Cobro</div>
+    <input type="email" id="loginEmail" placeholder="Email" value="admin@teadem.com" autocomplete="username">
+    <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password">
+    <button type="submit" id="loginBtn">Ingresar</button>
+    <div class="msg err" id="loginMsg"></div>
+  </form>
+</div>
+
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand"><i class="bi bi-cash-stack"></i> TEADEM &middot; Caja</div>
+    <div class="ctx">
+      <label class="hint" for="cajaSel">Caja / &Aacute;mbito</label>
+      <select class="sel" id="cajaSel" onchange="onCambiarCaja()"></select>
+      <label class="hint" for="periodoSel">Per&iacute;odo</label>
+      <select class="sel" id="periodoSel" onchange="onCambiarPeriodo()"></select>
+      <span class="badge bg-p" id="estadoBadge">&mdash;</span>
+      <button type="button" class="btn btn-o btn-sm" onclick="doLogout()" title="Salir"><i class="bi bi-box-arrow-right"></i> Salir</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="msg" id="avisoGlobal"></div>
+
+    <div class="stats" id="stats">
+      <div class="stat"><div class="si p"><i class="bi bi-wallet2"></i></div><div><div class="v num" id="statInicial">&mdash;</div><div class="l">Inicial</div></div></div>
+      <div class="stat"><div class="si g"><i class="bi bi-arrow-down-left-circle"></i></div><div><div class="v num" id="statIngresos">&mdash;</div><div class="l">Ingresos</div></div></div>
+      <div class="stat"><div class="si a"><i class="bi bi-arrow-up-right-circle"></i></div><div><div class="v num" id="statEgresos">&mdash;</div><div class="l">Egresos</div></div></div>
+      <div class="stat"><div class="si b"><i class="bi bi-cash-coin"></i></div><div><div class="v num" id="statDisponible">&mdash;</div><div class="l">Disponible</div></div></div>
+      <div class="stat"><div class="si p"><i class="bi bi-clipboard-check"></i></div><div><div class="v num" id="statEsperado">&mdash;</div><div class="l">Esperado</div></div></div>
+      <div class="stat"><div class="si r"><i class="bi bi-exclamation-diamond"></i></div><div><div class="v num" id="statDiferencia">&mdash;</div><div class="l">Diferencia</div></div></div>
+    </div>
+
+    <nav class="tabs" id="tabs">
+      <button type="button" class="tab-btn active" data-tab="resumen" onclick="irTab('resumen')"><i class="bi bi-speedometer2"></i>Resumen</button>
+      <button type="button" class="tab-btn" data-tab="cobrar" onclick="irTab('cobrar')"><i class="bi bi-cart-check"></i>Cobrar</button>
+      <button type="button" class="tab-btn" data-tab="movimientos" onclick="irTab('movimientos')"><i class="bi bi-arrow-left-right"></i>Movimientos</button>
+      <button type="button" class="tab-btn" data-tab="extracciones" onclick="irTab('extracciones')"><i class="bi bi-arrow-down-circle"></i>Extracciones</button>
+      <button type="button" class="tab-btn" data-tab="rendiciones" onclick="irTab('rendiciones')"><i class="bi bi-send"></i>Rendiciones</button>
+      <button type="button" class="tab-btn" data-tab="devoluciones" onclick="irTab('devoluciones')"><i class="bi bi-arrow-counterclockwise"></i>Devoluciones</button>
+      <button type="button" class="tab-btn" data-tab="arqueos" onclick="irTab('arqueos')"><i class="bi bi-calculator"></i>Arqueos</button>
+      <button type="button" class="tab-btn" data-tab="historial" onclick="irTab('historial')"><i class="bi bi-clock-history"></i>Historial</button>
+      <button type="button" class="tab-btn" data-tab="aranceles" onclick="irTab('aranceles')"><i class="bi bi-tags"></i>Aranceles</button>
+    </nav>
+
+    <!-- ==================== RESUMEN ==================== -->
+    <section class="tabpage active" id="tab-resumen">
+      <div class="msg" id="resumenMsg"></div>
+      <div class="card">
+        <h3><i class="bi bi-speedometer2"></i> Estado del per&iacute;odo</h3>
+        <div class="hint" id="resumenInfo"></div>
+        <div id="resumenSaldos" class="mt"></div>
+      </div>
+
+      <div class="card oculto" id="aperturaCard">
+        <h3><i class="bi bi-unlock"></i> Apertura de per&iacute;odo</h3>
+        <div class="hint" id="aperturaHint">No hay per&iacute;odo abierto en esta caja. Abr&iacute; uno para poder cobrar y registrar movimientos.</div>
+        <div class="grid grid-3 mt">
+          <div class="fg"><label class="fl" for="apPeriodo">Per&iacute;odo (mes)</label><input class="fi" type="month" id="apPeriodo"></div>
+          <div class="fg"><label class="fl" for="apEfectivo">Saldo inicial efectivo</label><input class="fi" type="number" step="0.01" min="0" id="apEfectivo" value="0" oninput="actLetras('apEfectivo','apEfectivoLetras')"><div class="letras" id="apEfectivoLetras"></div></div>
+          <div class="fg"><label class="fl" for="apOtros">Saldo inicial otros medios</label><input class="fi" type="number" step="0.01" min="0" id="apOtros" value="0" oninput="actLetras('apOtros','apOtrosLetras')"><div class="letras" id="apOtrosLetras"></div></div>
+          <div class="fg" style="grid-column:1/-1"><label class="fl" for="apObs">Observaciones</label><textarea class="fi" id="apObs" placeholder="Opcional"></textarea></div>
+        </div>
+        <div class="row mt"><button type="button" class="btn btn-p" id="apBtn" onclick="abrirPeriodo()"><i class="bi bi-unlock"></i> Abrir per&iacute;odo</button></div>
+        <div class="msg" id="apMsg"></div>
+      </div>
+
+      <div class="card oculto" id="cierreCard">
+        <h3><i class="bi bi-lock"></i> Cierre de per&iacute;odo</h3>
+        <div class="grid grid-3" id="cierreEsperado"></div>
+        <div class="grid grid-3 mt">
+          <div class="fg"><label class="fl" for="ciEfectivo">Contado efectivo</label><input class="fi" type="number" step="0.01" id="ciEfectivo" value="0" oninput="calcCierre()"><div class="letras" id="ciEfectivoLetras"></div></div>
+          <div class="fg"><label class="fl" for="ciOtros">Contado otros medios</label><input class="fi" type="number" step="0.01" id="ciOtros" value="0" oninput="calcCierre()"><div class="letras" id="ciOtrosLetras"></div></div>
+          <div class="fg"><label class="fl">Diferencia (contado - esperado)</label><div class="v num negrita" id="ciDiferencia" style="font-size:19px;padding-top:4px">&mdash;</div><div class="hint" id="ciDiferenciaHint"></div></div>
+        </div>
+        <div class="fg mt"><label class="fl" for="ciObs">Observaciones del cierre</label><textarea class="fi" id="ciObs" placeholder="Opcional"></textarea></div>
+        <div class="row mt"><button type="button" class="btn btn-p" id="ciBtn" onclick="cerrarPeriodo()"><i class="bi bi-lock"></i> Cerrar per&iacute;odo</button><button type="button" class="btn btn-o" onclick="verActa()"><i class="bi bi-file-earmark-pdf"></i> Acta PDF</button></div>
+        <div class="msg" id="ciMsg"></div>
+        <div id="ciResultado"></div>
+      </div>
+
+      <div class="card oculto" id="cierreResumenCard">
+        <h3><i class="bi bi-lock-fill"></i> Per&iacute;odo cerrado</h3>
+        <div id="cierreResumenBody"></div>
+        <div class="row mt" id="reabrirRow"><button type="button" class="btn btn-o" onclick="toggleReabrir()"><i class="bi bi-unlock"></i> Reabrir per&iacute;odo</button><button type="button" class="btn btn-o" onclick="verActa()"><i class="bi bi-file-earmark-pdf"></i> Acta PDF</button></div>
+        <div class="inline-panel oculto" id="reabrirPanel">
+          <div class="fg"><label class="fl" for="reabrirMotivo">Motivo de la reapertura</label><input class="fi" id="reabrirMotivo" placeholder="Obligatorio"></div>
+          <div class="row mt"><button type="button" class="btn btn-d btn-sm" onclick="reabrirPeriodo()">Confirmar reapertura</button><button type="button" class="btn btn-o btn-sm" onclick="cancelarReabrir()">Cancelar</button></div>
+          <div class="msg" id="reabrirMsg"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== COBRAR ==================== -->
+    <section class="tabpage" id="tab-cobrar">
+      <div class="card">
+        <h3><i class="bi bi-search"></i> Credenciales impagas</h3>
+        <div class="row">
+          <input class="fi" id="cobBuscar" placeholder="Buscar por DNI o apellido" style="max-width:340px" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarCobrables();}">
+          <button type="button" class="btn btn-p" onclick="buscarCobrables()"><i class="bi bi-search"></i> Buscar</button>
+          <span class="hint" id="cobArancel"></span>
+        </div>
+        <div class="msg" id="cobMsg"></div>
+        <div class="table-wrap mt" id="cobListaWrap"><div class="empty" id="cobLista">Busc&aacute; por DNI o apellido para listar las credenciales impagas.</div></div>
+      </div>
+      <div class="card oculto" id="cobPanel">
+        <h3><i class="bi bi-cart-check"></i> Registrar cobro</h3>
+        <div class="grid grid-3">
+          <div class="fg"><label class="fl" for="cobMedio">Medio de pago</label>
+            <select class="fs" id="cobMedio" onchange="actualizarCobro()">
+              <option value="EFECTIVO">EFECTIVO</option>
+              <option value="TRANSFERENCIA">TRANSFERENCIA</option>
+              <option value="TARJETA">TARJETA</option>
+              <option value="OTRO">OTRO</option>
+            </select></div>
+          <div class="fg"><label class="fl" for="cobConcepto">Concepto</label><input class="fi" id="cobConcepto" value="Credencial" maxlength="200"></div>
+          <div class="fg" style="justify-content:flex-end"><label class="fl">Sin cargo</label><label class="row" style="gap:6px;font-size:12px;color:var(--text2)"><input type="checkbox" id="cobSinCargo" onchange="actualizarCobro()"> Marcar como sin cargo (importe $0)</label></div>
+        </div>
+        <div class="fg mt"><label class="fl" for="cobObs">Observaciones</label><input class="fi" id="cobObs" maxlength="500" placeholder="Opcional"></div>
+        <div class="mt"><div class="hint">Importe total a cobrar</div><div class="v num negrita" id="cobTotal" style="font-size:22px">$ 0,00</div><div class="letras" id="cobTotalLetras"></div></div>
+        <div class="row mt"><button type="button" class="btn btn-p" id="cobBtn" onclick="cobrar()"><i class="bi bi-cash-coin"></i> Cobrar</button><span class="hint">El importe total se distribuye entre las credenciales seleccionadas.</span></div>
+        <div class="msg" id="cobResultMsg"></div>
+        <div id="cobResultado"></div>
+      </div>
+    </section>
+
+    <!-- ==================== MOVIMIENTOS ==================== -->
+    <section class="tabpage" id="tab-movimientos">
+      <div class="card">
+        <h3><i class="bi bi-funnel"></i> Filtros</h3>
+        <div class="grid grid-3">
+          <div class="fg"><label class="fl" for="movTipo">Tipo</label>
+            <select class="fs" id="movTipo">
+              <option value="">Todos</option>
+              <option value="COBRO_CREDENCIAL">COBRO_CREDENCIAL</option>
+              <option value="COBRO_OTRO">COBRO_OTRO</option>
+              <option value="EXTRACCION">EXTRACCION</option>
+              <option value="RENDICION">RENDICION</option>
+              <option value="RENDICION_RECIBIDA">RENDICION_RECIBIDA</option>
+              <option value="DEVOLUCION">DEVOLUCION</option>
+              <option value="AJUSTE">AJUSTE</option>
+            </select></div>
+          <div class="fg"><label class="fl" for="movMedio">Medio de pago</label>
+            <select class="fs" id="movMedio"><option value="">Todos</option><option value="EFECTIVO">EFECTIVO</option><option value="TRANSFERENCIA">TRANSFERENCIA</option><option value="TARJETA">TARJETA</option><option value="OTRO">OTRO</option></select></div>
+          <div class="fg"><label class="fl" for="movDesde">Desde</label><input class="fi" type="date" id="movDesde"></div>
+          <div class="fg"><label class="fl" for="movHasta">Hasta</label><input class="fi" type="date" id="movHasta"></div>
+        </div>
+        <div class="row mt"><button type="button" class="btn btn-p" onclick="cargarMovimientos()"><i class="bi bi-search"></i> Filtrar</button><button type="button" class="btn btn-o" onclick="limpiarFiltrosMovimientos()">Limpiar</button></div>
+        <div class="msg" id="movMsg"></div>
+        <div id="movTotales"></div>
+      </div>
+      <div class="table-wrap" id="movListaWrap"><div class="empty">Cargando movimientos...</div></div>
+    </section>
+
+    <!-- ==================== EXTRACCIONES / AJUSTES ==================== -->
+    <section class="tabpage" id="tab-extracciones">
+      <div class="card">
+        <h3><i class="bi bi-arrow-down-circle"></i> Extracci&oacute;n / Ajuste</h3>
+        <div class="hint mb">Registr&aacute; una extracci&oacute;n de efectivo o un ajuste manual. No genera recibo.</div>
+        <div class="grid grid-3">
+          <div class="fg"><label class="fl" for="exTipo">Tipo</label><select class="fs" id="exTipo"><option value="EXTRACCION">EXTRACCION</option><option value="AJUSTE">AJUSTE</option></select></div>
+          <div class="fg"><label class="fl" for="exMedio">Medio de pago</label><select class="fs" id="exMedio"><option value="EFECTIVO">EFECTIVO</option><option value="TRANSFERENCIA">TRANSFERENCIA</option><option value="TARJETA">TARJETA</option><option value="OTRO">OTRO</option></select></div>
+          <div class="fg"><label class="fl" for="exImporte">Importe</label><input class="fi" type="number" step="0.01" min="0" id="exImporte" value="0" oninput="actLetras('exImporte','exImporteLetras')"><div class="letras" id="exImporteLetras"></div></div>
+          <div class="fg" style="grid-column:1/-1"><label class="fl" for="exConcepto">Concepto</label><input class="fi" id="exConcepto" maxlength="200" placeholder="Obligatorio para extracciones"></div>
+          <div class="fg" style="grid-column:1/-1"><label class="fl" for="exObs">Observaciones</label><input class="fi" id="exObs" maxlength="500" placeholder="Opcional"></div>
+        </div>
+        <div class="row mt"><button type="button" class="btn btn-p" id="exBtn" onclick="registrarExtraccion()"><i class="bi bi-save"></i> Registrar</button></div>
+        <div class="msg" id="exMsg"></div>
+      </div>
+    </section>
+
+    <!-- ==================== RENDICIONES ==================== -->
+    <section class="tabpage" id="tab-rendiciones">
+      <div class="card">
+        <h3><i class="bi bi-send"></i> Nueva rendici&oacute;n</h3>
+        <div class="hint mb">La rendici&oacute;n egresa el importe de esta caja y queda pendiente de confirmaci&oacute;n del receptor.</div>
+        <div class="grid grid-3">
+          <div class="fg"><label class="fl" for="renDestino">Caja destino</label><select class="fs" id="renDestino"></select></div>
+          <div class="fg"><label class="fl" for="renMedio">Medio de pago</label><select class="fs" id="renMedio"><option value="EFECTIVO">EFECTIVO</option><option value="TRANSFERENCIA">TRANSFERENCIA</option><option value="TARJETA">TARJETA</option><option value="OTRO">OTRO</option></select></div>
+          <div class="fg"><label class="fl" for="renImporte">Importe</label><input class="fi" type="number" step="0.01" min="0" id="renImporte" value="0" oninput="actLetras('renImporte','renImporteLetras')"><div class="letras" id="renImporteLetras"></div></div>
+          <div class="fg"><label class="fl" for="renComprobante">Comprobante</label><input class="fi" id="renComprobante" maxlength="100" placeholder="Opcional"></div>
+          <div class="fg"><label class="fl" for="renConcepto">Concepto</label><input class="fi" id="renConcepto" maxlength="200" value="Rendici&oacute;n de caja"></div>
+          <div class="fg"><label class="fl" for="renObs">Observaciones</label><input class="fi" id="renObs" maxlength="500" placeholder="Opcional"></div>
+        </div>
+        <div class="row mt"><button type="button" class="btn btn-p" id="renBtn" onclick="registrarRendicion()"><i class="bi bi-send"></i> Registrar rendici&oacute;n</button></div>
+        <div class="msg" id="renMsg"></div>
+      </div>
+      <div class="card">
+        <h3><i class="bi bi-list-check"></i> Rendiciones del per&iacute;odo</h3>
+        <div class="msg" id="renListaMsg"></div>
+        <div id="renLista"></div>
+      </div>
+    </section>
+
+    <!-- ==================== DEVOLUCIONES ==================== -->
+    <section class="tabpage" id="tab-devoluciones">
+      <div class="card">
+        <h3><i class="bi bi-arrow-counterclockwise"></i> Devoluci&oacute;n de cobro</h3>
+        <div class="hint mb">Devuelve total o parcialmente un cobro del per&iacute;odo. Se valida contra el saldo devolvible del movimiento origen.</div>
+        <div class="grid grid-3">
+          <div class="fg"><label class="fl" for="devOrigen">Movimiento origen (cobro)</label><select class="fs" id="devOrigen" onchange="onOrigenDevolucion()"></select></div>
+          <div class="fg"><label class="fl" for="devMedio">Medio de pago</label><select class="fs" id="devMedio"><option value="EFECTIVO">EFECTIVO</option><option value="TRANSFERENCIA">TRANSFERENCIA</option><option value="TARJETA">TARJETA</option><option value="OTRO">OTRO</option></select></div>
+          <div class="fg"><label class="fl" for="devImporte">Importe</label><input class="fi" type="number" step="0.01" min="0" id="devImporte" value="0" oninput="actLetras('devImporte','devImporteLetras')"><div class="letras" id="devImporteLetras"></div><div class="hint" id="devMaxHint"></div></div>
+          <div class="fg" style="grid-column:1/-1"><label class="fl" for="devConcepto">Concepto</label><input class="fi" id="devConcepto" maxlength="200" value="Devoluci&oacute;n de cobro"></div>
+          <div class="fg" style="grid-column:1/-1"><label class="fl" for="devObs">Observaciones</label><input class="fi" id="devObs" maxlength="500" placeholder="Opcional"></div>
+        </div>
+        <div class="row mt"><button type="button" class="btn btn-p" id="devBtn" onclick="registrarDevolucion()"><i class="bi bi-arrow-counterclockwise"></i> Registrar devoluci&oacute;n</button></div>
+        <div class="msg" id="devMsg"></div>
+      </div>
+    </section>
+
+    <!-- ==================== ARQUEOS ==================== -->
+    <section class="tabpage" id="tab-arqueos">
+      <div class="card">
+        <h3><i class="bi bi-calculator"></i> Arqueo parcial</h3>
+        <div class="grid grid-3" id="arqEsperado"></div>
+        <div class="grid grid-3 mt">
+          <div class="fg"><label class="fl" for="arqEfectivo">Contado efectivo</label><input class="fi" type="number" step="0.01" id="arqEfectivo" value="0" oninput="calcArqueo()"><div class="letras" id="arqEfectivoLetras"></div></div>
+          <div class="fg"><label class="fl" for="arqOtros">Contado otros medios</label><input class="fi" type="number" step="0.01" id="arqOtros" value="0" oninput="calcArqueo()"><div class="letras" id="arqOtrosLetras"></div></div>
+          <div class="fg"><label class="fl">Diferencia (contado - esperado)</label><div class="v num negrita" id="arqDif" style="font-size:19px;padding-top:4px">&mdash;</div></div>
+        </div>
+        <div class="fg mt"><label class="fl" for="arqObs">Observaciones</label><input class="fi" id="arqObs" maxlength="500" placeholder="Opcional"></div>
+        <div class="row mt"><button type="button" class="btn btn-p" id="arqBtn" onclick="registrarArqueo()"><i class="bi bi-save"></i> Registrar arqueo</button></div>
+        <div class="msg" id="arqMsg"></div>
+      </div>
+      <div class="card">
+        <h3><i class="bi bi-list-ul"></i> Arqueos del per&iacute;odo</h3>
+        <div id="arqLista"><div class="empty">Sin arqueos registrados.</div></div>
+      </div>
+    </section>
+
+    <!-- ==================== HISTORIAL ==================== -->
+    <section class="tabpage" id="tab-historial">
+      <div class="card">
+        <h3><i class="bi bi-clock-history"></i> Historial de per&iacute;odos</h3>
+        <div class="hint mb">Hac&eacute; click en un per&iacute;odo para abrirlo como <span class="link">?periodo=&lt;id&gt;</span> en esta misma p&aacute;gina.</div>
+        <div class="msg" id="histMsg"></div>
+        <div id="histLista"></div>
+      </div>
+    </section>
+
+    <!-- ==================== ARANCELES ==================== -->
+    <section class="tabpage" id="tab-aranceles">
+      <div class="card" id="arancelFormCard">
+        <h3><i class="bi bi-tags"></i> Arancel de credencial</h3>
+        <div class="hint mb" id="arancelPermisoHint"></div>
+        <div class="grid grid-3">
+          <div class="fg"><label class="fl" for="arImporte">Importe</label><input class="fi" type="number" step="0.01" min="0" id="arImporte" value="0" oninput="actLetras('arImporte','arImporteLetras')"><div class="letras" id="arImporteLetras"></div></div>
+          <div class="fg"><label class="fl" for="arDesde">Vigente desde</label><input class="fi" type="date" id="arDesde"></div>
+        </div>
+        <div class="row mt"><button type="button" class="btn btn-p" id="arBtn" onclick="guardarArancel()"><i class="bi bi-save"></i> Guardar arancel</button></div>
+        <div class="msg" id="arMsg"></div>
+      </div>
+      <div class="card">
+        <h3><i class="bi bi-clock-history"></i> Hist&oacute;rico de aranceles</h3>
+        <div id="arLista"><div class="empty">Sin aranceles registrados.</div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* CAJA_LETRAS_BEGIN - Importe en letras (contrato Caja v1 §4). Copia exacta en credenciales.html. */
+var NL_UNIDADES = ['CERO','UNO','DOS','TRES','CUATRO','CINCO','SEIS','SIETE','OCHO','NUEVE','DIEZ','ONCE','DOCE','TRECE','CATORCE','QUINCE','DIECIS\u00c9IS','DIECISIETE','DIECIOCHO','DIECINUEVE','VEINTE'];
+var NL_DECENAS = ['','','VEINTE','TREINTA','CUARENTA','CINCUENTA','SESENTA','SETENTA','OCHENTA','NOVENTA'];
+var NL_CENTENAS = ['','CIENTO','DOSCIENTOS','TRESCIENTOS','CUATROCIENTOS','QUINIENTOS','SEISCIENTOS','SETECIENTOS','OCHOCIENTOS','NOVECIENTOS'];
+function nlDecenas(n) {
+  if (n <= 20) return NL_UNIDADES[n];
+  if (n < 30) { var u = n - 20; var acc = { 1: '\u00daN', 2: 'D\u00d3S', 3: 'TR\u00c9S', 6: 'S\u00c9IS' }; return 'VEINTI' + (acc[u] || NL_UNIDADES[u]); }
+  var d = Math.floor(n / 10), r = n % 10;
+  return r === 0 ? NL_DECENAS[d] : NL_DECENAS[d] + ' Y ' + NL_UNIDADES[r];
+}
+function nlCentenas(n) {
+  if (n === 100) return 'CIEN';
+  var c = Math.floor(n / 100), r = n % 100;
+  var out = c > 0 ? NL_CENTENAS[c] : '';
+  if (r > 0) out += (out ? ' ' : '') + nlDecenas(r);
+  return out;
+}
+function nlEntero(n) {
+  if (n === 0) return 'CERO';
+  if (n < 1000) return nlCentenas(n);
+  if (n < 1000000) {
+    var m = Math.floor(n / 1000), r = n % 1000;
+    var out = m === 1 ? 'MIL' : nlCentenas(m) + ' MIL';
+    if (r > 0) out += ' ' + nlCentenas(r);
+    return out;
+  }
+  if (n < 1000000000000) {
+    var mm = Math.floor(n / 1000000), rr = n % 1000000;
+    var out2 = mm === 1 ? 'UN MILL\u00d3N' : nlEntero(mm) + ' MILLONES';
+    if (rr > 0) out2 += ' ' + nlEntero(rr);
+    return out2;
+  }
+  var b = Math.floor(n / 1000000000000), rb = n % 1000000000000;
+  var out3 = b === 1 ? 'UN BILL\u00d3N' : nlEntero(b) + ' BILLONES';
+  if (rb > 0) out3 += ' ' + nlEntero(rb);
+  return out3;
+}
+function numeroALetras(importe) {
+  var x = Number(importe);
+  if (!isFinite(x)) x = 0;
+  var neg = x < 0;
+  if (neg) x = -x;
+  var total = Math.round(x * 100);
+  var ent = Math.floor(total / 100), cent = total % 100;
+  var out = nlEntero(ent).replace(/UNO$/, 'UN');
+  if (ent === 0) out += ' PESOS';
+  else if (ent === 1) out += (ent % 1000000 === 0 ? ' DE' : '') + ' PESO';
+  else out += (ent % 1000000 === 0 ? ' DE' : '') + ' PESOS';
+  if (cent > 0) out += ' CON ' + (cent < 10 ? '0' : '') + cent + '/100';
+  return (neg ? 'MENOS ' : '') + out;
+}
+/* CAJA_LETRAS_END */
+</script>
+<script>
+var A = window.location.origin;
+var TOKEN = "", NIVEL = 0;
+var CAJAS = [], CAJA_ID = 0, PERIODOS = [], PERIODO_ID = 0, PERIODO_ROW = null, DETALLE = null;
+var COBRABLES = [], MOVS = null, MOV_TOTALES = null, RENDICIONES = [], ARQUEOS = [], ARANCELES = [], ORIGENES = [];
+var CERRANDO = false, COBRANDO = false, CIERRE_INIT = false;
+
+/* ================= utilidades ================= */
+function q(id) { return document.getElementById(id); }
+function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+function esc(v) {
+  return String(v === undefined || v === null ? "" : v).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function formatearImporte(v) {
+  var n = Math.round((Number(v) || 0) * 100) / 100;
+  var neg = n < 0; if (neg) n = -n;
+  var partes = n.toFixed(2).split(".");
+  var entero = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return (neg ? "-" : "") + "$ " + entero + "," + partes[1];
+}
+function fecha(v) {
+  if (!v) return "\u2014";
+  var s = String(v), d = s.slice(0, 10), p = d.split("-");
+  var out = p.length === 3 ? (p[2] + "/" + p[1] + "/" + p[0]) : d;
+  if (s.length >= 16 && (s.charAt(10) === "T" || s.charAt(10) === " ")) out += " " + s.slice(11, 16);
+  return out;
+}
+function hoyISO() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function mesActual() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+function mesSiguiente(periodo) {
+  if (!periodo || !/^\d{4}-\d{2}$/.test(periodo)) return mesActual();
+  var y = Number(periodo.slice(0, 4)), m = Number(periodo.slice(5, 7)) + 1;
+  if (m > 12) { m = 1; y += 1; }
+  return y + "-" + String(m).padStart(2, "0");
+}
+function pickNum() {
+  for (var i = 0; i < arguments.length; i++) {
+    var v = arguments[i];
+    if (v !== undefined && v !== null && v !== "" && isFinite(Number(v))) return Number(v);
+  }
+  return null;
+}
+function mostrarMsg(id, tipo, texto) {
+  var el = q(id); if (!el) return;
+  el.className = "msg " + (tipo || "info");
+  el.textContent = texto || "";
+  el.style.display = texto ? "block" : "none";
+}
+function actLetras(inpId, outId) {
+  var inp = q(inpId), out = q(outId); if (!inp || !out) return;
+  if (inp.value === "" || inp.value === null) { out.textContent = ""; out.className = "letras"; return; }
+  out.textContent = "SON " + numeroALetras(num(inp.value));
+  out.className = "letras set";
+}
+function nivel2() { return NIVEL <= 2; }
+function perData() {
+  if (!DETALLE) return PERIODO_ROW || {};
+  if (DETALLE.periodo) return DETALLE.periodo;
+  if (DETALLE.id_periodo !== undefined) return DETALLE;
+  return PERIODO_ROW || {};
+}
+function saldosData() {
+  if (DETALLE && DETALLE.saldos) return DETALLE.saldos;
+  var p = perData();
+  var ef = pickNum(p.saldo_inicial_efectivo, 0), ot = pickNum(p.saldo_inicial_otros, 0);
+  return {
+    saldo_inicial_efectivo: ef, saldo_inicial_otros: ot, saldo_inicial_total: ef + ot,
+    ingresos: 0, egresos: 0, disponible: ef + ot,
+    esperado_efectivo: pickNum(p.esperado_efectivo, ef), esperado_otros: pickNum(p.esperado_otros, ot),
+    esperado_total: pickNum(p.esperado_efectivo, ef) + pickNum(p.esperado_otros, ot)
+  };
+}
+function arancelVigenteImporte() {
+  // Preferir el arancel vigente por fecha; si no hay, el marcado activo; si no, el mas reciente.
+  var hoy = new Date();
+  var iso = hoy.getFullYear() + '-' + ("0" + (hoy.getMonth() + 1)).slice(-2) + '-' + ("0" + hoy.getDate()).slice(-2);
+  var vigente = null, activo = null;
+  for (var i = 0; i < ARANCELES.length; i++) {
+    var a = ARANCELES[i], d = String(a.vigente_desde || ''), h = String(a.vigente_hasta || '');
+    if (d && d <= iso && (!h || h >= iso)) { vigente = a; break; }
+    if (!activo && String(a.activo || '').toUpperCase() === 'S') activo = a;
+  }
+  var elegido = vigente || activo || ARANCELES[0] || null;
+  return elegido ? num(elegido.importe) : 0;
+}
+function pdfUrlFromB64(b64) {
+  if (!b64) return "";
+  try {
+    var bin = atob(String(b64));
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var blob = new Blob([arr], { type: "application/pdf" });
+    return URL.createObjectURL(blob);
+  } catch (e) {
+    return "data:application/pdf;base64," + String(b64);
+  }
+}
+function pdfLinkHtml(b64, label) {
+  var url = pdfUrlFromB64(b64);
+  if (!url) return "";
+  return "<a class='btn btn-o btn-sm' target='_blank' rel='noopener' href='" + esc(url) + "'>" + esc(label || "Abrir PDF") + "</a>";
+}
+function abrirPdfNuevaPestana(b64) {
+  var url = pdfUrlFromB64(b64);
+  if (!url) { mostrarMsg("resumenMsg", "err", "El servidor no devolvi\u00f3 el PDF."); return; }
+  var a = document.createElement("a");
+  a.href = url; a.target = "_blank"; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+/* ================= API y sesion ================= */
+function api(path, opt) {
+  opt = opt || {};
+  opt.headers = opt.headers || {};
+  if (TOKEN) opt.headers.Authorization = "Bearer " + TOKEN;
+  return fetch(A + path, opt).then(function (r) {
+    return r.text().then(function (txt) {
+      var data = null;
+      if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
+      if (r.status === 401) { doLogout(true); throw new Error("Sesi\u00f3n expirada"); }
+      if (r.status === 204) return null;
+      if (!r.ok) {
+        var msg = (data && (data.error || data.mensaje)) || (txt ? txt.slice(0, 300) : ("HTTP " + r.status));
+        throw new Error(msg);
+      }
+      return data !== null ? data : (txt || null);
+    });
+  });
+}
+function doLogin(ev) {
+  if (ev) ev.preventDefault();
+  var email = q("loginEmail").value.trim(), pass = q("loginPass").value.trim();
+  if (!email || !pass) { mostrarMsg("loginMsg", "err", "Ingres\u00e1 email y contrase\u00f1a."); return false; }
+  q("loginBtn").disabled = true;
+  mostrarMsg("loginMsg", "info", "Conectando...");
+  fetch(A + "/usuarios/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email, password: pass })
+  }).then(function (r) {
+    return r.text().then(function (t) {
+      var d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
+      return { ok: r.ok, d: d };
+    });
+  }).then(function (res) {
+    if (res.d && res.d.token) {
+      TOKEN = res.d.token;
+      NIVEL = num(res.d.nivel_maximo);
+      q("loginPage").style.display = "none";
+      q("app").style.display = "block";
+      mostrarMsg("loginMsg", "err", "");
+      iniciarCaja();
+    } else {
+      mostrarMsg("loginMsg", "err", (res.d && (res.d.error || res.d.mensaje)) || "Error de autenticaci\u00f3n");
+    }
+  }).catch(function (err) {
+    mostrarMsg("loginMsg", "err", err && err.message ? err.message : "Error de conexi\u00f3n");
+  }).finally(function () { q("loginBtn").disabled = false; });
+  return false;
+}
+function doLogout(expirada) {
+  TOKEN = ""; NIVEL = 0;
+  CAJAS = []; CAJA_ID = 0; PERIODOS = []; PERIODO_ID = 0; PERIODO_ROW = null; DETALLE = null;
+  COBRABLES = []; MOVS = null; MOV_TOTALES = null; RENDICIONES = []; ARQUEOS = []; ARANCELES = []; ORIGENES = [];
+  q("app").style.display = "none";
+  q("loginPage").style.display = "flex";
+  q("loginPass").value = "";
+  mostrarMsg("loginMsg", "err", expirada ? "Sesi\u00f3n expirada. Ingres\u00e1 de nuevo." : "");
+  if (history.replaceState) history.replaceState(null, "", location.pathname);
+}
+
+/* ================= seleccion de caja / periodo ================= */
+function periodosDeCaja(idCaja) {
+  return PERIODOS.filter(function (x) { return num(x.id_caja) === num(idCaja); })
+    .sort(function (a, b) { return String(b.periodo).localeCompare(String(a.periodo)); });
+}
+function renderCajas() {
+  var sel = q("cajaSel"); if (!sel) return;
+  var h = "";
+  for (var i = 0; i < CAJAS.length; i++) {
+    var c = CAJAS[i];
+    h += "<option value='" + esc(c.id_caja) + "'>" + esc(c.nombre) + (c.ambito ? " \u00b7 " + esc(c.ambito) : "") + "</option>";
+  }
+  sel.innerHTML = h;
+  if (CAJA_ID) sel.value = String(CAJA_ID);
+}
+function renderPeriodosSel() {
+  var sel = q("periodoSel"); if (!sel) return;
+  var list = periodosDeCaja(CAJA_ID), h = "";
+  if (!list.length) h = "<option value=''>Sin per\u00edodos</option>";
+  for (var i = 0; i < list.length; i++) {
+    h += "<option value='" + esc(list[i].id_periodo) + "'>" + esc(list[i].periodo) + " (" + esc(list[i].estado) + ")</option>";
+  }
+  sel.innerHTML = h;
+  if (PERIODO_ID) sel.value = String(PERIODO_ID);
+}
+function actualizarBadge(row) {
+  var b = q("estadoBadge"); if (!b) return;
+  var est = row ? String(row.estado || "") : "";
+  b.className = "badge " + (est === "ABIERTO" ? "bg-g" : (est === "CERRADO" ? "bg-a" : "bg-p"));
+  b.textContent = est || "SIN PER\u00cdODO";
+}
+function hayPeriodoAbierto() {
+  return periodosDeCaja(CAJA_ID).some(function (x) { return x.estado === "ABIERTO"; });
+}
+function cargarPeriodos(paramId) {
+  return api("/caja/periodos?caja_id=" + CAJA_ID).then(function (list) {
+    PERIODOS = list || [];
+    if (paramId && !PERIODOS.some(function (x) { return num(x.id_periodo) === num(paramId); })) {
+      return api("/caja/periodos").then(function (all) { PERIODOS = all || []; });
+    }
+    return null;
+  }).then(function () {
+    var row = null;
+    if (paramId) row = PERIODOS.filter(function (x) { return num(x.id_periodo) === num(paramId); })[0] || null;
+    if (row && num(row.id_caja) !== CAJA_ID) { CAJA_ID = num(row.id_caja); renderCajas(); }
+    if (!row) {
+      row = periodosDeCaja(CAJA_ID).filter(function (x) { return x.estado === "ABIERTO"; })[0] ||
+        periodosDeCaja(CAJA_ID)[0] || null;
+    }
+    renderPeriodosSel();
+    renderHistorial();
+    if (row) return seleccionarPeriodo(num(row.id_periodo), row);
+    return sinPeriodoSeleccionado();
+  });
+}
+function seleccionarPeriodo(id, row) {
+  PERIODO_ID = num(id);
+  PERIODO_ROW = row || null;
+  CIERRE_INIT = false;
+  var sel = q("periodoSel"); if (sel) sel.value = String(PERIODO_ID);
+  actualizarBadge(row);
+  return cargarDetalle().then(function () {
+    var t = tabActiva();
+    cargarTab(t);
+  });
+}
+function cargarDetalle() {
+  mostrarMsg("resumenMsg", "info", "Cargando per\u00edodo...");
+  return api("/caja/periodo/" + PERIODO_ID).then(function (d) {
+    DETALLE = d || {};
+    var p = perData();
+    if (p && p.estado) {
+      PERIODO_ROW = Object.assign({}, PERIODO_ROW || {}, {
+        estado: p.estado, periodo: p.periodo, id_caja: p.id_caja, caja: p.caja,
+        fecha_apertura: p.fecha_apertura, fecha_cierre: p.fecha_cierre,
+        esperado_efectivo: p.esperado_efectivo,
+        contado_total: p.contado_efectivo !== undefined && p.contado_efectivo !== null ? num(p.contado_efectivo) + num(p.contado_otros) : null,
+        diferencia: p.diferencia
+      });
+      actualizarBadge(PERIODO_ROW);
+    }
+    renderHeader();
+    renderResumen();
+    renderHistorial();
+    mostrarMsg("resumenMsg", "info", "");
+  }).catch(function (e) {
+    mostrarMsg("resumenMsg", "err", "No se pudo cargar el per\u00edodo: " + e.message);
+  });
+}
+function sinPeriodoSeleccionado() {
+  PERIODO_ID = 0; PERIODO_ROW = null; DETALLE = null;
+  MOVS = null; MOV_TOTALES = null; RENDICIONES = []; ARQUEOS = []; ORIGENES = [];
+  actualizarBadge(null);
+  ["statInicial", "statIngresos", "statEgresos", "statDisponible", "statEsperado", "statDiferencia"].forEach(function (id) {
+    var el = q(id); if (el) { el.textContent = "\u2014"; el.className = "v num"; }
+  });
+  renderPeriodosSel();
+  renderHistorial();
+  renderResumen();
+  q("movListaWrap").innerHTML = "<div class='empty'>Sin per\u00edodo seleccionado.</div>";
+  q("movTotales").innerHTML = "";
+  q("renLista").innerHTML = "<div class='empty'>Sin per\u00edodo seleccionado.</div>";
+  q("arqLista").innerHTML = "<div class='empty'>Sin per\u00edodo seleccionado.</div>";
+  q("devOrigen").innerHTML = "<option value=''>Sin per\u00edodo</option>";
+  mostrarMsg("resumenMsg", "info", "");
+}
+function onCambiarCaja() {
+  CAJA_ID = num(q("cajaSel").value);
+  PERIODO_ID = 0; PERIODO_ROW = null; DETALLE = null;
+  if (history.replaceState) history.replaceState(null, "", location.pathname);
+  cargarPeriodos(0).catch(function (e) { mostrarMsg("avisoGlobal", "err", "No se pudo cambiar de caja: " + e.message); });
+}
+function onCambiarPeriodo() {
+  var id = num(q("periodoSel").value);
+  if (!id) { sinPeriodoSeleccionado(); return; }
+  var row = periodosDeCaja(CAJA_ID).filter(function (x) { return num(x.id_periodo) === id; })[0] || null;
+  if (history.pushState) history.pushState(null, "", "?periodo=" + id);
+  seleccionarPeriodo(id, row);
+}
+function verPeriodo(ev, id) {
+  if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+  var row = periodosDeCaja(CAJA_ID).filter(function (x) { return num(x.id_periodo) === num(id); })[0] || null;
+  if (!row) return false;
+  if (history.pushState) history.pushState(null, "", "?periodo=" + num(id));
+  seleccionarPeriodo(num(id), row);
+  irTab("resumen");
+  return false;
+}
+function refrescarPeriodo() {
+  var id = PERIODO_ID;
+  return cargarPeriodos(id).catch(function (e) {
+    mostrarMsg("avisoGlobal", "err", "No se pudo refrescar el estado: " + e.message);
+  });
+}
+function iniciarCaja() {
+  var params = new URLSearchParams(location.search);
+  var param = num(params.get("periodo"));
+  mostrarMsg("avisoGlobal", "info", "Cargando cajas...");
+  return api("/caja/cajas").then(function (list) {
+    CAJAS = list || [];
+    if (!CAJAS.length) { mostrarMsg("avisoGlobal", "warn", "No hay cajas configuradas."); return; }
+    CAJA_ID = num(params.get("caja")) || num(CAJAS[0].id_caja);
+    if (!CAJAS.some(function (c) { return num(c.id_caja) === CAJA_ID; })) CAJA_ID = num(CAJAS[0].id_caja);
+    renderCajas();
+    mostrarMsg("avisoGlobal", "info", "");
+    return cargarPeriodos(param);
+  }).catch(function (e) {
+    mostrarMsg("avisoGlobal", "err", "No se pudieron cargar las cajas: " + e.message);
+  });
+}
+
+/* ================= header y resumen ================= */
+function renderHeader() {
+  var p = perData(), s = saldosData(), r = PERIODO_ROW || {};
+  var inicial = pickNum(r.saldo_inicial, s.saldo_inicial_total);
+  if (inicial === null) inicial = pickNum(s.saldo_inicial_efectivo, 0) + pickNum(s.saldo_inicial_otros, 0);
+  var ingresos = pickNum(r.ingresos, s.ingresos, 0);
+  var egresos = pickNum(r.egresos, s.egresos, 0);
+  var disponible = pickNum(s.disponible, inicial + ingresos - egresos, 0);
+  var esperado = pickNum(s.esperado_total,
+    pickNum(s.esperado_efectivo, 0) + pickNum(s.esperado_otros, 0), disponible);
+  var dif = pickNum(r.diferencia, p.diferencia);
+  q("statInicial").textContent = formatearImporte(inicial);
+  q("statIngresos").textContent = formatearImporte(ingresos);
+  q("statEgresos").textContent = formatearImporte(egresos);
+  q("statDisponible").textContent = formatearImporte(disponible);
+  q("statEsperado").textContent = formatearImporte(esperado);
+  var elDif = q("statDiferencia");
+  if (dif === null || dif === undefined) { elDif.textContent = "\u2014"; elDif.className = "v num"; }
+  else {
+    elDif.textContent = (dif > 0 ? "+" : "") + formatearImporte(dif);
+    elDif.className = "v num " + (Math.abs(dif) < 0.005 ? "pos" : (dif > 0 ? "warnc" : "neg"));
+  }
+  renderArancelHint();
+}
+function renderArancelHint() {
+  var el = q("cobArancel"); if (!el) return;
+  var imp = arancelVigenteImporte();
+  el.textContent = imp > 0 ? ("Arancel vigente: " + formatearImporte(imp)) : "";
+}
+function renderResumen() {
+  var p = perData(), r = PERIODO_ROW || {};
+  var info = "";
+  if (!PERIODO_ID) {
+    info = "Esta caja no tiene per\u00edodos registrados. Abr\u00ed el primero con el formulario de apertura.";
+  } else {
+    info = "Caja: <b>" + esc(p.caja || r.caja || "") + "</b> \u00b7 Per\u00edodo <b>" + esc(p.periodo || r.periodo || "") +
+      "</b> \u00b7 Estado <b>" + esc(p.estado || r.estado || "") + "</b>";
+    if (p.fecha_apertura) info += " \u00b7 Apertura: " + esc(fecha(p.fecha_apertura));
+    if (p.fecha_cierre) info += " \u00b7 Cierre: " + esc(fecha(p.fecha_cierre));
+    info += " \u00b7 Arancel vigente: <b>" + formatearImporte(arancelVigenteImporte()) + "</b>";
+  }
+  q("resumenInfo").innerHTML = info;
+
+  var saldosHtml = "";
+  if (PERIODO_ID) {
+    var s = saldosData();
+    var filas = [
+      ["Saldo inicial efectivo", pickNum(s.saldo_inicial_efectivo, 0)],
+      ["Saldo inicial otros medios", pickNum(s.saldo_inicial_otros, 0)],
+      ["Saldo inicial total", pickNum(s.saldo_inicial_total, 0)],
+      ["Ingresos", pickNum(s.ingresos, 0)],
+      ["Egresos", pickNum(s.egresos, 0)],
+      ["Disponible", pickNum(s.disponible, 0)],
+      ["Esperado efectivo", pickNum(s.esperado_efectivo, 0)],
+      ["Esperado otros medios", pickNum(s.esperado_otros, 0)],
+      ["Esperado total", pickNum(s.esperado_total, 0)]
+    ];
+    saldosHtml = "<div class='table-wrap'><table style='min-width:0'><thead><tr><th>Concepto</th><th>Importe</th></tr></thead><tbody>";
+    for (var i = 0; i < filas.length; i++) {
+      saldosHtml += "<tr><td>" + esc(filas[i][0]) + "</td><td class='num'>" + formatearImporte(filas[i][1]) + "</td></tr>";
+    }
+    saldosHtml += "</tbody></table></div>";
+    var por = s.por_medio || {};
+    var claves = Object.keys(por);
+    if (claves.length) {
+      saldosHtml += "<div class='totales mt'>";
+      for (var k = 0; k < claves.length; k++) {
+        var vv = por[claves[k]] || {};
+        saldosHtml += "<span class='chip'>" + esc(claves[k]) + " ing <b>" + formatearImporte(num(vv.ingresos)) + "</b> egr <b>" + formatearImporte(num(vv.egresos)) + "</b></span>";
+      }
+      saldosHtml += "</div>";
+    }
+  }
+  q("resumenSaldos").innerHTML = saldosHtml;
+
+  var abierto = hayPeriodoAbierto();
+  q("aperturaCard").classList.toggle("oculto", !!abierto);
+  var esAbierto = PERIODO_ID && String(perData().estado) === "ABIERTO";
+  var esCerrado = PERIODO_ID && String(perData().estado) === "CERRADO";
+  q("cierreCard").classList.toggle("oculto", !esAbierto);
+  q("cierreResumenCard").classList.toggle("oculto", !esCerrado);
+
+  if (!abierto) {
+    if (!q("apPeriodo").value) {
+      var lst = periodosDeCaja(CAJA_ID);
+      q("apPeriodo").value = lst.length ? mesSiguiente(lst[0].periodo) : mesActual();
+    }
+  }
+  if (esAbierto) {
+    var s2 = saldosData();
+    var se = pickNum(s2.esperado_efectivo, 0), so = pickNum(s2.esperado_otros, 0);
+    var st = pickNum(s2.esperado_total, se + so);
+    q("cierreEsperado").innerHTML =
+      "<div class='fg'><span class='fl'>Esperado efectivo</span><div class='num negrita' style='font-size:17px'>" + formatearImporte(se) + "</div></div>" +
+      "<div class='fg'><span class='fl'>Esperado otros medios</span><div class='num negrita' style='font-size:17px'>" + formatearImporte(so) + "</div></div>" +
+      "<div class='fg'><span class='fl'>Esperado total</span><div class='num negrita' style='font-size:17px'>" + formatearImporte(st) + "</div></div>";
+    if (!CIERRE_INIT) {
+      q("ciEfectivo").value = String(se);
+      q("ciOtros").value = String(so);
+      CIERRE_INIT = true;
+    }
+    calcCierre();
+  }
+  if (esCerrado) {
+    var p3 = perData(), s3 = saldosData();
+    var espEf = pickNum(p3.esperado_efectivo, s3.esperado_efectivo, 0);
+    var espOt = pickNum(p3.esperado_otros, s3.esperado_otros, 0);
+    var conEf = pickNum(p3.contado_efectivo, 0), conOt = pickNum(p3.contado_otros, 0);
+    var dif = pickNum(p3.diferencia, r.diferencia, 0);
+    var h = "<div class='table-wrap'><table style='min-width:0'><thead><tr><th>Concepto</th><th>Importe</th></tr></thead><tbody>";
+    h += "<tr><td>Esperado efectivo</td><td class='num'>" + formatearImporte(espEf) + "</td></tr>";
+    h += "<tr><td>Esperado otros medios</td><td class='num'>" + formatearImporte(espOt) + "</td></tr>";
+    h += "<tr><td>Contado efectivo</td><td class='num'>" + formatearImporte(conEf) + "</td></tr>";
+    h += "<tr><td>Contado otros medios</td><td class='num'>" + formatearImporte(conOt) + "</td></tr>";
+    h += "<tr><td class='negrita'>Diferencia</td><td class='num negrita " + (Math.abs(dif) < 0.005 ? "pos" : "neg") + "'>" + formatearImporte(dif) + "</td></tr>";
+    h += "</tbody></table></div>";
+    if (p3.observaciones) h += "<div class='hint mt'>Observaciones: " + esc(p3.observaciones) + "</div>";
+    if (p3.reabierto_por) h += "<div class='hint mt'>Reabierto por usuario " + esc(p3.reabierto_por) + (p3.fecha_reapertura ? " el " + esc(fecha(p3.fecha_reapertura)) : "") + (p3.motivo_reapertura ? " \u00b7 Motivo: " + esc(p3.motivo_reapertura) : "") + "</div>";
+    q("cierreResumenBody").innerHTML = h;
+    q("reabrirRow").style.display = nivel2() ? "" : "none";
+    q("reabrirPanel").classList.add("oculto");
+  }
+}
+function calcCierre() {
+  var s = saldosData();
+  var se = pickNum(s.esperado_efectivo, 0), so = pickNum(s.esperado_otros, 0);
+  var ce = num(q("ciEfectivo").value), co = num(q("ciOtros").value);
+  var dif = Math.round(((ce + co) - (se + so)) * 100) / 100;
+  var el = q("ciDiferencia");
+  el.textContent = (dif > 0 ? "+" : "") + formatearImporte(dif);
+  el.className = "num negrita " + (Math.abs(dif) < 0.005 ? "pos" : (dif > 0 ? "warnc" : "neg"));
+  q("ciDiferenciaHint").textContent = "Esperado total: " + formatearImporte(se + so) + " \u00b7 Contado total: " + formatearImporte(ce + co);
+  actLetras("ciEfectivo", "ciEfectivoLetras");
+  actLetras("ciOtros", "ciOtrosLetras");
+}
+function abrirPeriodo() {
+  if (!CAJA_ID) { mostrarMsg("apMsg", "err", "Seleccion\u00e1 una caja."); return; }
+  var per = q("apPeriodo").value;
+  var ef = num(q("apEfectivo").value), ot = num(q("apOtros").value);
+  if (!/^\d{4}-\d{2}$/.test(String(per))) { mostrarMsg("apMsg", "err", "Seleccion\u00e1 el per\u00edodo (mes)."); return; }
+  if (ef < 0 || ot < 0) { mostrarMsg("apMsg", "err", "Los saldos iniciales no pueden ser negativos."); return; }
+  var btn = q("apBtn"); btn.disabled = true;
+  api("/caja/periodo", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ caja_id: CAJA_ID, periodo: per, saldo_inicial_efectivo: ef, saldo_inicial_otros: ot, observaciones: q("apObs").value.trim() })
+  }).then(function (res) {
+    var id = res && res.periodo ? num(res.periodo.id_periodo) : 0;
+    mostrarMsg("apMsg", "ok", "Per\u00edodo abierto.");
+    if (id) {
+      if (history.pushState) history.pushState(null, "", "?periodo=" + id); else location.search = "?periodo=" + id;
+      return cargarPeriodos(id);
+    }
+    return cargarPeriodos(0);
+  }).catch(function (e) {
+    mostrarMsg("apMsg", "err", e.message);
+  }).finally(function () { btn.disabled = false; });
+}
+function cerrarPeriodo() {
+  if (CERRANDO) return;
+  if (!PERIODO_ID) { mostrarMsg("ciMsg", "err", "No hay per\u00edodo seleccionado."); return; }
+  if (q("ciEfectivo").value === "" || q("ciOtros").value === "") { mostrarMsg("ciMsg", "err", "Ingres\u00e1 ambos importes contados."); return; }
+  CERRANDO = true;
+  var btn = q("ciBtn"); btn.disabled = true;
+  mostrarMsg("ciMsg", "info", "Cerrando per\u00edodo...");
+  api("/caja/periodo/" + PERIODO_ID + "/cerrar", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contado_efectivo: num(q("ciEfectivo").value), contado_otros: num(q("ciOtros").value), observaciones: q("ciObs").value.trim() })
+  }).then(function (res) {
+    var dif = res && res.diferencia !== undefined ? num(res.diferencia) : 0;
+    var h = "<div class='acta-box'><div class='negrita'>Per\u00edodo cerrado. Diferencia: " + formatearImporte(dif) + "</div>";
+    if (res && res.acta_letras) h += "<div>SON " + esc(res.acta_letras) + "</div>";
+    if (res && res.acta_pdf_base64) h += "<div class='row mt'>" + pdfLinkHtml(res.acta_pdf_base64, "Abrir acta PDF") + "</div>";
+    h += "</div>";
+    q("ciResultado").innerHTML = h;
+    mostrarMsg("ciMsg", "ok", "Cierre registrado.");
+    return refrescarPeriodo().then(function () {
+      mostrarMsg("resumenMsg", "ok", "Per\u00edodo cerrado. Diferencia: " + formatearImporte(dif) + ".");
+    });
+  }).catch(function (e) {
+    mostrarMsg("ciMsg", "err", e.message);
+  }).finally(function () { CERRANDO = false; btn.disabled = false; });
+}
+function verActa() {
+  if (!PERIODO_ID) { mostrarMsg("resumenMsg", "warn", "Seleccion\u00e1 un per\u00edodo."); return; }
+  mostrarMsg("resumenMsg", "info", "Generando acta...");
+  api("/caja/periodo/" + PERIODO_ID + "/reporte?tipo=cierre").then(function (r) {
+    mostrarMsg("resumenMsg", "info", "");
+    abrirPdfNuevaPestana(r && r.pdf_base64);
+  }).catch(function (e) { mostrarMsg("resumenMsg", "err", "No se pudo generar el acta: " + e.message); });
+}
+function toggleReabrir() { q("reabrirPanel").classList.toggle("oculto"); }
+function cancelarReabrir() { q("reabrirPanel").classList.add("oculto"); q("reabrirMotivo").value = ""; mostrarMsg("reabrirMsg", "err", ""); }
+function reabrirPeriodo() {
+  var motivo = q("reabrirMotivo").value.trim();
+  if (!motivo) { mostrarMsg("reabrirMsg", "err", "Ingres\u00e1 el motivo de la reapertura."); return; }
+  api("/caja/periodo/" + PERIODO_ID + "/reabrir", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo })
+  }).then(function () {
+    q("reabrirMotivo").value = "";
+    return refrescarPeriodo();
+  }).then(function () {
+    mostrarMsg("resumenMsg", "ok", "Per\u00edodo reabierto.");
+  }).catch(function (e) { mostrarMsg("reabrirMsg", "err", e.message); });
+}
+
+/* ================= pestanas ================= */
+function tabActiva() {
+  var b = document.querySelector(".tab-btn.active");
+  return b ? b.getAttribute("data-tab") : "resumen";
+}
+function irTab(tab) {
+  document.querySelectorAll(".tab-btn").forEach(function (b) {
+    b.classList.toggle("active", b.getAttribute("data-tab") === tab);
+  });
+  document.querySelectorAll(".tabpage").forEach(function (s) {
+    s.classList.toggle("active", s.id === "tab-" + tab);
+  });
+  cargarTab(tab);
+}
+function cargarTab(tab) {
+  if (tab === "resumen") { renderResumen(); return; }
+  if (tab === "cobrar") { renderArancelHint(); return; }
+  if (tab === "movimientos") { cargarMovimientos(); return; }
+  if (tab === "extracciones") { return; }
+  if (tab === "rendiciones") { cargarRendiciones(); return; }
+  if (tab === "devoluciones") { cargarOrigenes(); return; }
+  if (tab === "arqueos") { cargarArqueos(); return; }
+  if (tab === "historial") { renderHistorial(); return; }
+  if (tab === "aranceles") { cargarAranceles(); return; }
+}
+
+/* ================= cobrar ================= */
+function buscarCobrables() {
+  if (!PERIODO_ID) { mostrarMsg("cobMsg", "warn", "Seleccion\u00e1 un per\u00edodo para cobrar."); return; }
+  var texto = q("cobBuscar").value.trim();
+  q("cobResultado").innerHTML = "";
+  mostrarMsg("cobMsg", "info", "Buscando credenciales impagas...");
+  api("/caja/periodo/" + PERIODO_ID + "/cobrables?buscar=" + encodeURIComponent(texto)).then(function (list) {
+    COBRABLES = list || [];
+    renderCobrables();
+    if (!COBRABLES.length) mostrarMsg("cobMsg", "warn", texto ? "Sin credenciales impagas para esa b\u00fasqueda." : "No hay credenciales impagas.");
+    else mostrarMsg("cobMsg", "info", COBRABLES.length + " credencial(es) impaga(s). Seleccion\u00e1 las que vas a cobrar.");
+  }).catch(function (e) {
+    COBRABLES = []; renderCobrables();
+    mostrarMsg("cobMsg", "err", e.message);
+  });
+}
+function renderCobrables() {
+  var wrap = q("cobListaWrap");
+  if (!COBRABLES.length) {
+    wrap.innerHTML = "<div class='empty'>" + (q("cobBuscar").value.trim() ? "Sin resultados para la b\u00fasqueda." : "Busc\u00e1 por DNI o apellido para listar credenciales impagas.") + "</div>";
+    q("cobPanel").classList.add("oculto");
+    return;
+  }
+  var h = "<table><thead><tr><th style='width:36px'><input type='checkbox' id='cobTodos' title='Seleccionar todas' onchange='alternarTodosCobrables(this.checked)'></th><th>DNI</th><th>Apellido y nombre</th><th>Generada</th><th>Importe sugerido (editable)</th></tr></thead><tbody>";
+  for (var i = 0; i < COBRABLES.length; i++) {
+    var c = COBRABLES[i];
+    var sug = pickNum(c.importe_sugerido, arancelVigenteImporte(), 0);
+    h += "<tr>" +
+      "<td><input type='checkbox' class='cob-chk' id='cobChk_" + i + "' onchange='actualizarCobro()'></td>" +
+      "<td class='num'>" + esc(c.dni) + "</td>" +
+      "<td>" + esc((c.apellido || "") + (c.nombre ? ", " + c.nombre : "")) + "</td>" +
+      "<td class='num'>" + esc(fecha(c.fecha_generacion)) + "</td>" +
+      "<td><input class='fi num' style='max-width:130px' type='number' step='0.01' min='0' id='cobImp_" + i + "' value='" + esc(String(sug)) + "' oninput='actualizarCobro()'><div class='letras' id='cobImpLetras_" + i + "'></div></td>" +
+      "</tr>";
+  }
+  h += "</tbody></table>";
+  wrap.innerHTML = h;
+  q("cobPanel").classList.remove("oculto");
+  actualizarCobro();
+}
+function alternarTodosCobrables(marcar) {
+  for (var i = 0; i < COBRABLES.length; i++) { var el = q("cobChk_" + i); if (el) el.checked = !!marcar; }
+  actualizarCobro();
+}
+function actualizarCobro() {
+  var sinCargo = q("cobSinCargo").checked;
+  var total = 0, seleccionadas = 0, invalida = false;
+  for (var i = 0; i < COBRABLES.length; i++) {
+    var chk = q("cobChk_" + i), imp = q("cobImp_" + i);
+    if (!chk || !imp) continue;
+    actLetras("cobImp_" + i, "cobImpLetras_" + i);
+    if (sinCargo) { imp.disabled = true; } else { imp.disabled = false; }
+    if (chk.checked) {
+      seleccionadas++;
+      var v = num(imp.value);
+      if (!sinCargo) { total += v; if (v <= 0) invalida = true; }
+    }
+  }
+  q("cobTotal").textContent = formatearImporte(sinCargo ? 0 : total);
+  q("cobTotalLetras").textContent = "SON " + numeroALetras(sinCargo ? 0 : total);
+  q("cobTotalLetras").className = "letras set";
+  var btn = q("cobBtn");
+  btn.disabled = COBRANDO || seleccionadas === 0 || (!sinCargo && (total <= 0 || invalida));
+}
+function cobrar() {
+  if (COBRANDO) return;
+  var dnis = [], total = 0, sinCargo = q("cobSinCargo").checked;
+  for (var i = 0; i < COBRABLES.length; i++) {
+    var chk = q("cobChk_" + i);
+    if (chk && chk.checked) {
+      dnis.push(COBRABLES[i].dni);
+      total += sinCargo ? 0 : num(q("cobImp_" + i).value);
+    }
+  }
+  if (!dnis.length) { mostrarMsg("cobMsg", "err", "Seleccion\u00e1 al menos una credencial."); return; }
+  if (!sinCargo && total <= 0) { mostrarMsg("cobMsg", "err", "El importe total debe ser mayor a cero."); return; }
+  if (!sinCargo) {
+    for (var j = 0; j < COBRABLES.length; j++) {
+      var c2 = q("cobChk_" + j);
+      if (c2 && c2.checked && num(q("cobImp_" + j).value) <= 0) { mostrarMsg("cobMsg", "err", "Cada credencial seleccionada debe tener un importe mayor a cero."); return; }
+    }
+  }
+  COBRANDO = true;
+  var btn = q("cobBtn"); btn.disabled = true; btn.innerHTML = "<i class='bi bi-hourglass-split'></i> Cobrando...";
+  mostrarMsg("cobMsg", "info", "Registrando cobro...");
+  q("cobResultado").innerHTML = "";
+  api("/caja/periodo/" + PERIODO_ID + "/cobro", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      dnis: dnis, medio_pago: q("cobMedio").value, importe_total: sinCargo ? 0 : total,
+      sin_cargo: sinCargo, concepto: q("cobConcepto").value.trim(), observaciones: q("cobObs").value.trim()
+    })
+  }).then(function (res) {
+    var rec = (res && res.recibo) || {};
+    var h = "<div class='recibo-box'><div class='negrita'>Cobro registrado</div>";
+    h += "<div>Recibo N\u00b0 <b>" + esc(rec.numero !== undefined ? rec.numero : "\u2014") + "</b></div>";
+    h += "<div>Importe: <b class='num'>" + formatearImporte(rec.importe !== undefined ? rec.importe : total) + "</b></div>";
+    h += "<div>SON " + esc(rec.importe_letras || numeroALetras(num(rec.importe))) + "</div>";
+    h += "<div>Medio de pago: <b>" + esc(q("cobMedio").value) + "</b> \u00b7 Credenciales: <b>" + dnis.length + "</b></div>";
+    if (rec.pdf_base64) h += "<div class='row mt'>" + pdfLinkHtml(rec.pdf_base64, "Abrir recibo PDF") + "</div>";
+    h += "</div>";
+    q("cobResultado").innerHTML = h;
+    mostrarMsg("cobMsg", "ok", "Cobro registrado correctamente.");
+    return refrescarPeriodo().then(function () {
+      mostrarMsg("cobMsg", "ok", "Cobro registrado. Saldos actualizados.");
+      for (var k = 0; k < COBRABLES.length; k++) { var ck = q("cobChk_" + k); if (ck) ck.checked = false; }
+      var todos = q("cobTodos"); if (todos) todos.checked = false;
+      actualizarCobro();
+    });
+  }).catch(function (e) {
+    mostrarMsg("cobMsg", "err", e.message);
+  }).finally(function () {
+    COBRANDO = false;
+    btn.innerHTML = "<i class='bi bi-cash-coin'></i> Cobrar";
+    actualizarCobro();
+  });
+}
+
+/* ================= movimientos ================= */
+function cargarMovimientos() {
+  if (!PERIODO_ID) {
+    mostrarMsg("movMsg", "warn", "Seleccion\u00e1 un per\u00edodo para ver movimientos.");
+    q("movListaWrap").innerHTML = "<div class='empty'>Sin per\u00edodo seleccionado.</div>";
+    q("movTotales").innerHTML = "";
+    return;
+  }
+  var pa = [];
+  var t = q("movTipo").value, m = q("movMedio").value, d = q("movDesde").value, hh = q("movHasta").value;
+  if (t) pa.push("tipo=" + encodeURIComponent(t));
+  if (m) pa.push("medio=" + encodeURIComponent(m));
+  if (d) pa.push("desde=" + encodeURIComponent(d));
+  if (hh) pa.push("hasta=" + encodeURIComponent(hh));
+  var url = "/caja/periodo/" + PERIODO_ID + "/movimientos" + (pa.length ? "?" + pa.join("&") : "");
+  mostrarMsg("movMsg", "info", "Cargando movimientos...");
+  return api(url).then(function (r) {
+    MOVS = (r && r.movimientos) || [];
+    MOV_TOTALES = (r && r.totales) || {};
+    renderMovTotales();
+    renderMovimientos();
+    mostrarMsg("movMsg", MOVS.length ? "info" : "warn", MOVS.length ? MOVS.length + " movimiento(s)." : "Sin movimientos para los filtros aplicados.");
+  }).catch(function (e) {
+    MOVS = []; MOV_TOTALES = {};
+    renderMovTotales(); q("movListaWrap").innerHTML = "<div class='empty'>Error al cargar movimientos.</div>";
+    mostrarMsg("movMsg", "err", e.message);
+  });
+}
+function limpiarFiltrosMovimientos() {
+  q("movTipo").value = ""; q("movMedio").value = ""; q("movDesde").value = ""; q("movHasta").value = "";
+  cargarMovimientos();
+}
+function renderMovTotales() {
+  var wrap = q("movTotales"); if (!wrap) return;
+  var t = MOV_TOTALES || {};
+  var h = "<div class='totales'>";
+  h += "<span class='chip'>Ingresos <b class='num pos'>" + formatearImporte(pickNum(t.ingresos, 0)) + "</b></span>";
+  h += "<span class='chip'>Egresos <b class='num neg'>" + formatearImporte(pickNum(t.egresos, 0)) + "</b></span>";
+  var por = t.por_medio || t.totales_por_medio || {};
+  if (Array.isArray(por)) {
+    for (var i = 0; i < por.length; i++) {
+      var v = por[i] || {};
+      h += "<span class='chip'>" + esc(v.medio_pago || v.medio || "\u2014") + " ing <b>" + formatearImporte(pickNum(v.ingresos, 0)) + "</b> egr <b>" + formatearImporte(pickNum(v.egresos, 0)) + "</b></span>";
+    }
+  } else {
+    var claves = Object.keys(por);
+    for (var k = 0; k < claves.length; k++) {
+      var vv = por[claves[k]] || {};
+      h += "<span class='chip'>" + esc(claves[k]) + " ing <b>" + formatearImporte(pickNum(vv.ingresos, 0)) + "</b> egr <b>" + formatearImporte(pickNum(vv.egresos, 0)) + "</b></span>";
+    }
+  }
+  h += "</div>";
+  wrap.innerHTML = h;
+}
+function badgeTipo(tipo) {
+  var t = String(tipo || "");
+  var cls = "bg-p";
+  if (t === "EXTRACCION" || t === "DEVOLUCION") cls = "bg-a";
+  else if (t === "RENDICION" || t === "RENDICION_RECIBIDA") cls = "bg-b";
+  else if (t === "AJUSTE") cls = "bg-r";
+  else if (t === "COBRO_CREDENCIAL") cls = "bg-g";
+  return "<span class='badge " + cls + "'>" + esc(t || "\u2014") + "</span>";
+}
+function badgeEstadoMov(estado) {
+  var e = String(estado || "");
+  return "<span class='badge " + (e === "ACTIVO" ? "bg-g" : "bg-r") + "'>" + esc(e || "\u2014") + "</span>";
+}
+function renderMovimientos() {
+  var wrap = q("movListaWrap");
+  var list = MOVS || [];
+  if (!list.length) { wrap.innerHTML = "<div class='empty'>Sin movimientos.</div>"; return; }
+  var h = "<table><thead><tr><th>Fecha</th><th>Tipo</th><th>Medio</th><th>Persona / DNI</th><th>Concepto</th><th>Importe</th><th>Estado</th><th></th></tr></thead><tbody>";
+  for (var i = 0; i < list.length; i++) {
+    var m = list[i], id = num(m.id_movimiento);
+    var ing = String(m.es_ingreso) === "S";
+    var imp = num(m.importe);
+    var persona = m.persona || ((m.apellido || m.nombre) ? ((m.apellido || "") + " " + (m.nombre || "")).trim() : (m.dni || "\u2014"));
+    h += "<tr class='fila-link' onclick='toggleMovDetalle(" + id + ")'>" +
+      "<td class='num'>" + esc(fecha(m.fecha)) + "</td>" +
+      "<td>" + badgeTipo(m.tipo) + "</td>" +
+      "<td>" + esc(m.medio_pago || "\u2014") + "</td>" +
+      "<td>" + esc(persona) + (m.dni ? " <span class='hint'>(" + esc(m.dni) + ")</span>" : "") + "</td>" +
+      "<td>" + esc(m.concepto || "\u2014") + "</td>" +
+      "<td class='num " + (ing ? "pos" : "neg") + "'>" + (ing ? "+" : "\u2212") + formatearImporte(imp) + "</td>" +
+      "<td>" + badgeEstadoMov(m.estado) + "</td>" +
+      "<td><span class='link'>Detalle</span></td></tr>" +
+      "<tr id='movDet_" + id + "' style='display:none'><td colspan='8' class='detalle-cell'>" + detalleMovHtml(m) + "</td></tr>";
+  }
+  h += "</tbody></table>";
+  wrap.innerHTML = h;
+}
+function detalleMovHtml(m) {
+  var abierto = PERIODO_ID && String(perData().estado) === "ABIERTO";
+  var h = "<div class='detalle-grid'>" +
+    "<div><b>ID:</b> " + esc(m.id_movimiento) + "</div>" +
+    "<div><b>Usuario:</b> " + esc(m.usuario || m.id_usuario || "\u2014") + "</div>" +
+    "<div><b>Reg. credencial:</b> " + esc(m.id_reg_credencial || "\u2014") + "</div>" +
+    "<div><b>Recibo:</b> " + esc(m.id_recibo || "\u2014") + "</div>" +
+    (m.id_movimiento_origen ? "<div><b>Mov. origen:</b> " + esc(m.id_movimiento_origen) + "</div>" : "") +
+    "<div><b>Observaciones:</b> " + esc(m.observaciones || "\u2014") + "</div>" +
+    (m.motivo_anulacion ? "<div><b>Motivo anulaci\u00f3n:</b> " + esc(m.motivo_anulacion) + "</div>" : "") +
+    "</div>";
+  if (String(m.estado) === "ACTIVO" && abierto) {
+    if (nivel2()) {
+      h += "<div class='row mt'><button type='button' class='btn btn-d btn-sm' onclick='event.stopPropagation();toggleAnularMov(" + num(m.id_movimiento) + ")'><i class='bi bi-x-octagon'></i> Anular movimiento</button></div>" +
+        "<div class='inline-panel' id='movAnularPanel_" + num(m.id_movimiento) + "' style='display:none'>" +
+        "<div class='fg'><label class='fl' for='movAnularMotivo_" + num(m.id_movimiento) + "'>Motivo de la anulaci\u00f3n</label><input class='fi' id='movAnularMotivo_" + num(m.id_movimiento) + "' placeholder='Obligatorio'></div>" +
+        "<div class='row mt'><button type='button' class='btn btn-d btn-sm' onclick='event.stopPropagation();anularMovimiento(" + num(m.id_movimiento) + ")'>Confirmar anulaci\u00f3n</button><button type='button' class='btn btn-o btn-sm' onclick='event.stopPropagation();toggleAnularMov(" + num(m.id_movimiento) + ")'>Cancelar</button></div>" +
+        "<div class='msg' id='movAnularMsg_" + num(m.id_movimiento) + "'></div></div>";
+    } else {
+      h += "<div class='hint mt'>Tu nivel (" + esc(NIVEL) + ") no permite anular movimientos (solo nivel \u2264 2).</div>";
+    }
+  } else if (String(m.estado) === "ACTIVO" && !abierto) {
+    h += "<div class='hint mt'>Per\u00edodo cerrado: no se pueden anular movimientos.</div>";
+  }
+  return h;
+}
+function toggleMovDetalle(id) {
+  var row = q("movDet_" + id);
+  if (!row) return;
+  row.style.display = row.style.display === "none" ? "" : "none";
+}
+function toggleAnularMov(id) {
+  var p = q("movAnularPanel_" + id);
+  if (!p) return;
+  p.style.display = p.style.display === "none" ? "" : "none";
+}
+function anularMovimiento(id) {
+  var motivo = (q("movAnularMotivo_" + id) || {}).value || "";
+  if (!motivo.trim()) { mostrarMsg("movAnularMsg_" + id, "err", "Ingres\u00e1 el motivo de la anulaci\u00f3n."); return; }
+  api("/caja/movimiento/" + id + "/anular", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() })
+  }).then(function () {
+    return refrescarPeriodo();
+  }).then(function () {
+    mostrarMsg("movMsg", "ok", "Movimiento anulado.");
+  }).catch(function (e) {
+    mostrarMsg("movAnularMsg_" + id, "err", e.message);
+  });
+}
+
+/* ================= extracciones y ajustes ================= */
+function registrarExtraccion() {
+  if (!PERIODO_ID || String(perData().estado) !== "ABIERTO") { mostrarMsg("exMsg", "warn", "El per\u00edodo no est\u00e1 abierto."); return; }
+  var tipo = q("exTipo").value, medio = q("exMedio").value;
+  var imp = num(q("exImporte").value), concepto = q("exConcepto").value.trim();
+  if (imp <= 0) { mostrarMsg("exMsg", "err", "El importe debe ser mayor a cero."); return; }
+  if (tipo === "EXTRACCION" && !concepto) { mostrarMsg("exMsg", "err", "Ingres\u00e1 un concepto para la extracci\u00f3n."); return; }
+  var btn = q("exBtn"); btn.disabled = true;
+  api("/caja/periodo/" + PERIODO_ID + "/movimiento", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tipo: tipo, medio_pago: medio, importe: imp, concepto: concepto, observaciones: q("exObs").value.trim() })
+  }).then(function () {
+    return refrescarPeriodo();
+  }).then(function () {
+    mostrarMsg("exMsg", "ok", (tipo === "EXTRACCION" ? "Extracci\u00f3n" : "Ajuste") + " registrado.");
+    q("exImporte").value = "0"; q("exConcepto").value = ""; q("exObs").value = "";
+    actLetras("exImporte", "exImporteLetras");
+  }).catch(function (e) {
+    mostrarMsg("exMsg", "err", e.message);
+  }).finally(function () { btn.disabled = false; });
+}
+
+/* ================= rendiciones ================= */
+function cargarRendiciones() {
+  if (!PERIODO_ID) {
+    q("renLista").innerHTML = "<div class='empty'>Sin per\u00edodo seleccionado.</div>";
+    return;
+  }
+  api("/caja/rendiciones?periodo_id=" + PERIODO_ID).then(function (list) {
+    RENDICIONES = list || [];
+    renderRendiciones();
+  }).catch(function (e) {
+    RENDICIONES = []; renderRendiciones();
+    mostrarMsg("renListaMsg", "err", e.message);
+  });
+}
+function renderRendiciones() {
+  var wrap = q("renLista");
+  var list = RENDICIONES || [];
+  renderDestinosRendicion();
+  if (!list.length) { wrap.innerHTML = "<div class='empty'>Sin rendiciones en este per\u00edodo.</div>"; return; }
+  var h = "<div class='table-wrap'><table><thead><tr><th>Fecha</th><th>Caja destino</th><th>Importe</th><th>Medio</th><th>Comprobante</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>";
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i], id = num(r.id_rendicion);
+    var est = String(r.estado || "");
+    var cls = est === "PENDIENTE" ? "bg-a" : (est === "CONFIRMADA" ? "bg-g" : "bg-r");
+    h += "<tr><td class='num'>" + esc(fecha(r.fecha)) + "</td>" +
+      "<td>" + esc(r.caja_destino || r.id_caja_destino || "\u2014") + "</td>" +
+      "<td class='num'>" + formatearImporte(r.importe) + "</td>" +
+      "<td>" + esc(r.medio_pago || "\u2014") + "</td>" +
+      "<td>" + esc(r.comprobante || "\u2014") + "</td>" +
+      "<td><span class='badge " + cls + "'>" + esc(est || "\u2014") + "</span>" + (r.motivo_rechazo ? "<div class='hint mt'>" + esc(r.motivo_rechazo) + "</div>" : "") + "</td>" +
+      "<td>";
+    if (est === "PENDIENTE") {
+      h += "<div class='row'><button type='button' class='btn btn-g btn-sm' onclick='confirmarRendicion(" + id + ")'><i class='bi bi-check2'></i> Confirmar</button>" +
+        "<button type='button' class='btn btn-d btn-sm' onclick='toggleRechazoRendicion(" + id + ")'><i class='bi bi-x'></i> Rechazar</button></div>" +
+        "<div class='inline-panel' id='renRechazoPanel_" + id + "' style='display:none'>" +
+        "<div class='fg'><label class='fl' for='renRechazoMotivo_" + id + "'>Motivo del rechazo</label><input class='fi' id='renRechazoMotivo_" + id + "' placeholder='Obligatorio'></div>" +
+        "<div class='row mt'><button type='button' class='btn btn-d btn-sm' onclick='rechazarRendicion(" + id + ")'>Confirmar rechazo</button>" +
+        "<button type='button' class='btn btn-o btn-sm' onclick='toggleRechazoRendicion(" + id + ")'>Cancelar</button></div>" +
+        "<div class='msg' id='renRechazoMsg_" + id + "'></div></div>";
+    } else {
+      h += "<span class='hint'>" + (est === "CONFIRMADA" ? (r.fecha_confirmacion ? "Confirmada " + esc(fecha(r.fecha_confirmacion)) : "Confirmada") : "Rechazada") + "</span>";
+    }
+    h += "</td></tr>";
+  }
+  h += "</tbody></table></div>";
+  wrap.innerHTML = h;
+}
+function renderDestinosRendicion() {
+  var sel = q("renDestino"); if (!sel) return;
+  var actual = sel.value;
+  var h = "";
+  for (var i = 0; i < CAJAS.length; i++) {
+    if (num(CAJAS[i].id_caja) === CAJA_ID) continue;
+    h += "<option value='" + esc(CAJAS[i].id_caja) + "'>" + esc(CAJAS[i].nombre) + " \u00b7 " + esc(CAJAS[i].ambito) + "</option>";
+  }
+  if (!h) h = "<option value=''>No hay otra caja destino</option>";
+  sel.innerHTML = h;
+  if (actual) sel.value = actual;
+}
+function toggleRechazoRendicion(id) {
+  var p = q("renRechazoPanel_" + id);
+  if (!p) return;
+  p.style.display = p.style.display === "none" ? "" : "none";
+}
+function registrarRendicion() {
+  if (!PERIODO_ID || String(perData().estado) !== "ABIERTO") { mostrarMsg("renMsg", "warn", "El per\u00edodo no est\u00e1 abierto."); return; }
+  var destino = num(q("renDestino").value), imp = num(q("renImporte").value);
+  if (!destino) { mostrarMsg("renMsg", "err", "Seleccion\u00e1 la caja destino."); return; }
+  if (imp <= 0) { mostrarMsg("renMsg", "err", "El importe debe ser mayor a cero."); return; }
+  var btn = q("renBtn"); btn.disabled = true;
+  api("/caja/periodo/" + PERIODO_ID + "/movimiento", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      tipo: "RENDICION", medio_pago: q("renMedio").value, importe: imp,
+      concepto: q("renConcepto").value.trim(), observaciones: q("renObs").value.trim(),
+      id_caja_destino: destino, comprobante: q("renComprobante").value.trim()
+    })
+  }).then(function () {
+    return refrescarPeriodo();
+  }).then(function () {
+    mostrarMsg("renMsg", "ok", "Rendici\u00f3n registrada. Queda pendiente de confirmaci\u00f3n.");
+    q("renImporte").value = "0"; q("renObs").value = ""; q("renComprobante").value = "";
+    actLetras("renImporte", "renImporteLetras");
+  }).catch(function (e) {
+    mostrarMsg("renMsg", "err", e.message);
+  }).finally(function () { btn.disabled = false; });
+}
+function confirmarRendicion(id) {
+  api("/caja/rendicion/" + id + "/confirmar", { method: "POST" }).then(function (r) {
+    return refrescarPeriodo().then(function () {
+      mostrarMsg("renListaMsg", "ok", "Rendici\u00f3n confirmada." + (r && r.aviso ? " " + r.aviso : ""));
+    });
+  }).catch(function (e) { mostrarMsg("renListaMsg", "err", e.message); });
+}
+function rechazarRendicion(id) {
+  var motivo = (q("renRechazoMotivo_" + id) || {}).value || "";
+  if (!motivo.trim()) { mostrarMsg("renRechazoMsg_" + id, "err", "Ingres\u00e1 el motivo del rechazo."); return; }
+  api("/caja/rendicion/" + id + "/rechazar", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() })
+  }).then(function () {
+    return refrescarPeriodo();
+  }).then(function () {
+    mostrarMsg("renListaMsg", "ok", "Rendici\u00f3n rechazada y egreso origen anulado.");
+  }).catch(function (e) { mostrarMsg("renRechazoMsg_" + id, "err", e.message); });
+}
+
+/* ================= devoluciones ================= */
+function cargarOrigenes() {
+  if (!PERIODO_ID) {
+    q("devOrigen").innerHTML = "<option value=''>Sin per\u00edodo</option>";
+    return;
+  }
+  q("devOrigen").innerHTML = "<option value=''>Cargando cobros...</option>";
+  api("/caja/periodo/" + PERIODO_ID + "/movimientos?tipo=COBRO_CREDENCIAL").then(function (r) {
+    ORIGENES = ((r && r.movimientos) || []).filter(function (m) { return String(m.estado) === "ACTIVO" && num(m.importe) > 0; });
+    renderOrigenes();
+  }).catch(function (e) {
+    ORIGENES = [];
+    q("devOrigen").innerHTML = "<option value=''>Error al cargar</option>";
+    mostrarMsg("devMsg", "err", e.message);
+  });
+}
+function renderOrigenes() {
+  var sel = q("devOrigen"), h = "";
+  if (!ORIGENES.length) { h = "<option value=''>Sin cobros disponibles</option>"; }
+  else {
+    h = "<option value=''>Seleccion\u00e1 un cobro...</option>";
+    for (var i = 0; i < ORIGENES.length; i++) {
+      var m = ORIGENES[i];
+      h += "<option value='" + esc(m.id_movimiento) + "'>#" + esc(m.id_movimiento) + " \u00b7 " + esc(m.dni || m.persona || "\u2014") + " \u00b7 " + formatearImporte(m.importe) + " \u00b7 " + esc(fecha(m.fecha)) + "</option>";
+    }
+  }
+  sel.innerHTML = h;
+  onOrigenDevolucion();
+}
+function onOrigenDevolucion() {
+  var id = num(q("devOrigen").value), o = null;
+  for (var i = 0; i < ORIGENES.length; i++) if (num(ORIGENES[i].id_movimiento) === id) o = ORIGENES[i];
+  if (o) {
+    q("devImporte").value = String(num(o.importe));
+    q("devMedio").value = o.medio_pago || "EFECTIVO";
+    q("devMaxHint").textContent = "Importe del cobro origen: " + formatearImporte(num(o.importe)) + " (el servidor valida devoluciones previas).";
+  } else {
+    q("devImporte").value = "0";
+    q("devMaxHint").textContent = "";
+  }
+  actLetras("devImporte", "devImporteLetras");
+}
+function registrarDevolucion() {
+  if (!PERIODO_ID || String(perData().estado) !== "ABIERTO") { mostrarMsg("devMsg", "warn", "El per\u00edodo no est\u00e1 abierto."); return; }
+  var origen = num(q("devOrigen").value), imp = num(q("devImporte").value);
+  if (!origen) { mostrarMsg("devMsg", "err", "Seleccion\u00e1 el movimiento de cobro origen."); return; }
+  if (imp <= 0) { mostrarMsg("devMsg", "err", "El importe debe ser mayor a cero."); return; }
+  var btn = q("devBtn"); btn.disabled = true;
+  api("/caja/periodo/" + PERIODO_ID + "/movimiento", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      tipo: "DEVOLUCION", id_movimiento_origen: origen, medio_pago: q("devMedio").value,
+      importe: imp, concepto: q("devConcepto").value.trim(), observaciones: q("devObs").value.trim()
+    })
+  }).then(function () {
+    return refrescarPeriodo();
+  }).then(function () {
+    mostrarMsg("devMsg", "ok", "Devoluci\u00f3n registrada.");
+    q("devImporte").value = "0"; q("devObs").value = "";
+    actLetras("devImporte", "devImporteLetras");
+  }).catch(function (e) {
+    mostrarMsg("devMsg", "err", e.message);
+  }).finally(function () { btn.disabled = false; });
+}
+
+/* ================= arqueos ================= */
+function cargarArqueos() {
+  if (!PERIODO_ID) {
+    q("arqLista").innerHTML = "<div class='empty'>Sin per\u00edodo seleccionado.</div>";
+    return;
+  }
+  var s = saldosData();
+  var se = pickNum(s.esperado_efectivo, 0), so = pickNum(s.esperado_otros, 0);
+  q("arqEsperado").innerHTML =
+    "<div class='fg'><span class='fl'>Esperado efectivo</span><div class='num negrita' style='font-size:17px'>" + formatearImporte(se) + "</div></div>" +
+    "<div class='fg'><span class='fl'>Esperado otros medios</span><div class='num negrita' style='font-size:17px'>" + formatearImporte(so) + "</div></div>" +
+    "<div class='fg'><span class='fl'>Esperado total</span><div class='num negrita' style='font-size:17px'>" + formatearImporte(se + so) + "</div></div>";
+  calcArqueo();
+  api("/caja/periodo/" + PERIODO_ID + "/arqueos").then(function (list) {
+    ARQUEOS = list || [];
+    renderArqueos();
+  }).catch(function (e) {
+    ARQUEOS = []; renderArqueos();
+    mostrarMsg("arqMsg", "err", e.message);
+  });
+}
+function calcArqueo() {
+  var s = saldosData();
+  var se = pickNum(s.esperado_efectivo, 0), so = pickNum(s.esperado_otros, 0);
+  var ce = num(q("arqEfectivo").value), co = num(q("arqOtros").value);
+  var dif = Math.round(((ce + co) - (se + so)) * 100) / 100;
+  var el = q("arqDif");
+  el.textContent = (dif > 0 ? "+" : "") + formatearImporte(dif);
+  el.className = "num negrita " + (Math.abs(dif) < 0.005 ? "pos" : (dif > 0 ? "warnc" : "neg"));
+  actLetras("arqEfectivo", "arqEfectivoLetras");
+  actLetras("arqOtros", "arqOtrosLetras");
+}
+function renderArqueos() {
+  var wrap = q("arqLista");
+  var list = ARQUEOS || [];
+  if (!list.length) { wrap.innerHTML = "<div class='empty'>Sin arqueos registrados.</div>"; return; }
+  var h = "<div class='table-wrap'><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Esperado ef.</th><th>Esperado otros</th><th>Contado ef.</th><th>Contado otros</th><th>Diferencia</th><th>Observaciones</th></tr></thead><tbody>";
+  for (var i = 0; i < list.length; i++) {
+    var a = list[i], dif = pickNum(a.diferencia, 0);
+    h += "<tr><td class='num'>" + esc(fecha(a.fecha)) + "</td>" +
+      "<td><span class='badge " + (String(a.tipo) === "CIERRE" ? "bg-a" : "bg-p") + "'>" + esc(a.tipo || "\u2014") + "</span></td>" +
+      "<td class='num'>" + formatearImporte(a.esperado_efectivo) + "</td>" +
+      "<td class='num'>" + formatearImporte(a.esperado_otros) + "</td>" +
+      "<td class='num'>" + formatearImporte(a.contado_efectivo) + "</td>" +
+      "<td class='num'>" + formatearImporte(a.contado_otros) + "</td>" +
+      "<td class='num " + (Math.abs(dif) < 0.005 ? "pos" : "neg") + "'>" + (dif > 0 ? "+" : "") + formatearImporte(dif) + "</td>" +
+      "<td>" + esc(a.observaciones || "\u2014") + "</td></tr>";
+  }
+  h += "</tbody></table></div>";
+  wrap.innerHTML = h;
+}
+function registrarArqueo() {
+  if (!PERIODO_ID || String(perData().estado) !== "ABIERTO") { mostrarMsg("arqMsg", "warn", "El per\u00edodo no est\u00e1 abierto."); return; }
+  if (q("arqEfectivo").value === "" || q("arqOtros").value === "") { mostrarMsg("arqMsg", "err", "Ingres\u00e1 ambos importes contados."); return; }
+  var btn = q("arqBtn"); btn.disabled = true;
+  api("/caja/periodo/" + PERIODO_ID + "/arqueo", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contado_efectivo: num(q("arqEfectivo").value), contado_otros: num(q("arqOtros").value), observaciones: q("arqObs").value.trim() })
+  }).then(function (a) {
+    mostrarMsg("arqMsg", "ok", "Arqueo registrado. Diferencia: " + formatearImporte(a && a.diferencia) + ".");
+    q("arqObs").value = "";
+    return refrescarPeriodo();
+  }).catch(function (e) {
+    mostrarMsg("arqMsg", "err", e.message);
+  }).finally(function () { btn.disabled = false; });
+}
+
+/* ================= historial ================= */
+function renderHistorial() {
+  var wrap = q("histLista"); if (!wrap) return;
+  var list = periodosDeCaja(CAJA_ID);
+  if (!list.length) { wrap.innerHTML = "<div class='empty'>Sin per\u00edodos registrados para esta caja.</div>"; return; }
+  var h = "<div class='table-wrap'><table><thead><tr><th>Per\u00edodo</th><th>Estado</th><th>Apertura</th><th>Cierre</th><th>Inicial</th><th>Ingresos</th><th>Egresos</th><th>Esperado ef.</th><th>Contado</th><th>Diferencia</th><th></th></tr></thead><tbody>";
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i], dif = pickNum(r.diferencia);
+    h += "<tr class='fila-link' onclick='verPeriodo(null," + num(r.id_periodo) + ")'>" +
+      "<td class='num negrita'>" + esc(r.periodo) + "</td>" +
+      "<td><span class='badge " + (r.estado === "ABIERTO" ? "bg-g" : "bg-a") + "'>" + esc(r.estado) + "</span></td>" +
+      "<td class='num'>" + esc(fecha(r.fecha_apertura)) + "</td>" +
+      "<td class='num'>" + esc(fecha(r.fecha_cierre)) + "</td>" +
+      "<td class='num'>" + formatearImporte(r.saldo_inicial) + "</td>" +
+      "<td class='num'>" + formatearImporte(r.ingresos) + "</td>" +
+      "<td class='num'>" + formatearImporte(r.egresos) + "</td>" +
+      "<td class='num'>" + formatearImporte(r.esperado_efectivo) + "</td>" +
+      "<td class='num'>" + (r.contado_total === null || r.contado_total === undefined ? "\u2014" : formatearImporte(r.contado_total)) + "</td>" +
+      "<td class='num " + (dif === null ? "" : (Math.abs(dif) < 0.005 ? "pos" : "neg")) + "'>" + (dif === null ? "\u2014" : (dif > 0 ? "+" : "") + formatearImporte(dif)) + "</td>" +
+      "<td><span class='link'>Ver</span></td></tr>";
+  }
+  h += "</tbody></table></div>";
+  wrap.innerHTML = h;
+}
+
+/* ================= aranceles ================= */
+function cargarAranceles() {
+  api("/caja/arancel").then(function (list) {
+    ARANCELES = list || [];
+    renderAranceles();
+    renderArancelHint();
+  }).catch(function (e) { mostrarMsg("arMsg", "err", e.message); });
+}
+function renderAranceles() {
+  var wrap = q("arLista"), list = ARANCELES || [];
+  if (!list.length) wrap.innerHTML = "<div class='empty'>Sin aranceles registrados.</div>";
+  else {
+    var h = "<div class='table-wrap'><table><thead><tr><th>Importe</th><th>Vigente desde</th><th>Vigente hasta</th><th>Activo</th></tr></thead><tbody>";
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      h += "<tr><td class='num'>" + formatearImporte(a.importe) + "</td>" +
+        "<td class='num'>" + esc(fecha(a.vigente_desde)) + "</td>" +
+        "<td class='num'>" + (a.vigente_hasta ? esc(fecha(a.vigente_hasta)) : "\u2014") + "</td>" +
+        "<td>" + (String(a.activo) === "N" ? "<span class='badge bg-r'>NO</span>" : "<span class='badge bg-g'>S\u00cd</span>") + "</td></tr>";
+    }
+    h += "</tbody></table></div>";
+    wrap.innerHTML = h;
+  }
+  var puede = nivel2();
+  q("arBtn").disabled = !puede;
+  q("arImporte").disabled = !puede;
+  q("arDesde").disabled = !puede;
+  q("arancelPermisoHint").textContent = puede ? "Solo nivel \u2264 2 puede guardar un nuevo arancel." : ("Tu nivel (" + NIVEL + ") no permite modificar el arancel; solo nivel \u2264 2.");
+  if (!q("arDesde").value) q("arDesde").value = hoyISO();
+}
+function guardarArancel() {
+  if (!nivel2()) { mostrarMsg("arMsg", "err", "No ten\u00e9s permiso para modificar el arancel."); return; }
+  var imp = num(q("arImporte").value), desde = q("arDesde").value;
+  if (imp <= 0) { mostrarMsg("arMsg", "err", "El importe debe ser mayor a cero."); return; }
+  if (!desde) { mostrarMsg("arMsg", "err", "Indic\u00e1 la fecha de vigencia."); return; }
+  var btn = q("arBtn"); btn.disabled = true;
+  api("/caja/arancel", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ importe: imp, vigente_desde: desde })
+  }).then(function () {
+    mostrarMsg("arMsg", "ok", "Arancel actualizado.");
+    return cargarAranceles();
+  }).then(function () {
+    renderHeader();
+  }).catch(function (e) {
+    mostrarMsg("arMsg", "err", e.message);
+  }).finally(function () { btn.disabled = false; renderAranceles(); });
+}
+
+/* ================= arranque ================= */
+document.addEventListener("keydown", function (ev) {
+  if (ev.key === "Escape") {
+    var abiertos = document.querySelectorAll(".inline-panel");
+    for (var i = 0; i < abiertos.length; i++) abiertos[i].style.display = "none";
+  }
+});
+</script>
+</body>
+</html>

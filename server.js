@@ -43,6 +43,9 @@ app.get(['/admin', '/admin/'], (req, res) =>
   res.sendFile(path.join(PUBLIC_DIR, 'admin.html')));
 app.get(['/admin/credenciales', '/admin/credenciales/'], (req, res) =>
   res.sendFile(path.join(PUBLIC_DIR, 'credenciales.html')));
+// Caja v1: pagina propia sin modales (se sirve antes del proxy).
+app.get(['/admin/caja', '/admin/caja/'], (req, res) =>
+  res.sendFile(path.join(PUBLIC_DIR, 'caja.html')));
 
 // (b) Errores del proxy: 502/504 con mensaje generico (sin IP/puerto interno)
 // y registro en consola + logs/proxy-errors.log (fecha, metodo, path, error).

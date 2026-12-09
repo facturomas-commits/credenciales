@@ -96,6 +96,7 @@ body{background:var(--canvas);font-family:Inter,system-ui,-apple-system,"Segoe U
             <div id="personaData"></div>
             <div id="estadoData" class="mt-2"></div>
             <div id="botonesData" class="mt-3"></div>
+            <div id="pagoPanel" class="mt-2"></div>
           </div>
           <div class="col-md-5">
             <div id="previewBox" class="text-center" style="display:none"></div>
@@ -338,6 +339,60 @@ body{background:var(--canvas);font-family:Inter,system-ui,-apple-system,"Segoe U
 
 <div id="printTray"></div>
 
+<script>
+/* CAJA_LETRAS_BEGIN - Importe en letras (contrato Caja v1 §4). Copia exacta en credenciales.html. */
+var NL_UNIDADES = ['CERO','UNO','DOS','TRES','CUATRO','CINCO','SEIS','SIETE','OCHO','NUEVE','DIEZ','ONCE','DOCE','TRECE','CATORCE','QUINCE','DIECIS\u00c9IS','DIECISIETE','DIECIOCHO','DIECINUEVE','VEINTE'];
+var NL_DECENAS = ['','','VEINTE','TREINTA','CUARENTA','CINCUENTA','SESENTA','SETENTA','OCHENTA','NOVENTA'];
+var NL_CENTENAS = ['','CIENTO','DOSCIENTOS','TRESCIENTOS','CUATROCIENTOS','QUINIENTOS','SEISCIENTOS','SETECIENTOS','OCHOCIENTOS','NOVECIENTOS'];
+function nlDecenas(n) {
+  if (n <= 20) return NL_UNIDADES[n];
+  if (n < 30) { var u = n - 20; var acc = { 1: '\u00daN', 2: 'D\u00d3S', 3: 'TR\u00c9S', 6: 'S\u00c9IS' }; return 'VEINTI' + (acc[u] || NL_UNIDADES[u]); }
+  var d = Math.floor(n / 10), r = n % 10;
+  return r === 0 ? NL_DECENAS[d] : NL_DECENAS[d] + ' Y ' + NL_UNIDADES[r];
+}
+function nlCentenas(n) {
+  if (n === 100) return 'CIEN';
+  var c = Math.floor(n / 100), r = n % 100;
+  var out = c > 0 ? NL_CENTENAS[c] : '';
+  if (r > 0) out += (out ? ' ' : '') + nlDecenas(r);
+  return out;
+}
+function nlEntero(n) {
+  if (n === 0) return 'CERO';
+  if (n < 1000) return nlCentenas(n);
+  if (n < 1000000) {
+    var m = Math.floor(n / 1000), r = n % 1000;
+    var out = m === 1 ? 'MIL' : nlCentenas(m) + ' MIL';
+    if (r > 0) out += ' ' + nlCentenas(r);
+    return out;
+  }
+  if (n < 1000000000000) {
+    var mm = Math.floor(n / 1000000), rr = n % 1000000;
+    var out2 = mm === 1 ? 'UN MILL\u00d3N' : nlEntero(mm) + ' MILLONES';
+    if (rr > 0) out2 += ' ' + nlEntero(rr);
+    return out2;
+  }
+  var b = Math.floor(n / 1000000000000), rb = n % 1000000000000;
+  var out3 = b === 1 ? 'UN BILL\u00d3N' : nlEntero(b) + ' BILLONES';
+  if (rb > 0) out3 += ' ' + nlEntero(rb);
+  return out3;
+}
+function numeroALetras(importe) {
+  var x = Number(importe);
+  if (!isFinite(x)) x = 0;
+  var neg = x < 0;
+  if (neg) x = -x;
+  var total = Math.round(x * 100);
+  var ent = Math.floor(total / 100), cent = total % 100;
+  var out = nlEntero(ent).replace(/UNO$/, 'UN');
+  if (ent === 0) out += ' PESOS';
+  else if (ent === 1) out += (ent % 1000000 === 0 ? ' DE' : '') + ' PESO';
+  else out += (ent % 1000000 === 0 ? ' DE' : '') + ' PESOS';
+  if (cent > 0) out += ' CON ' + (cent < 10 ? '0' : '') + cent + '/100';
+  return (neg ? 'MENOS ' : '') + out;
+}
+/* CAJA_LETRAS_END */
+</script>
 <script>
 var TOKEN="",API=origin,cur=null,modoConsulta=false,previewImgSrc="",previewDni="";
 function q(s){return document.getElementById(s)}
@@ -607,6 +662,7 @@ function setSelectValor(id, valor){
 
 function buscar(noBuscarArchivos){
   var dni=q("dniInp").value.trim();if(!dni)return;
+  cerrarPanelPago();
   q("personaData").innerHTML="<div class='text-muted small'>Buscando...</div>";
   q("apellidoResult").innerHTML="";
   q("previewBox").style.display="none";
@@ -792,7 +848,7 @@ function mostrarEstado(dni){
       b+="<button class=\"btn btn-primary btn-sm\" onclick=\"generar()\" "+(gen&&!esBaja?"":"disabled")+">Generar Credencial</button>";
       b+="<button class=\"btn btn-warning btn-sm\" onclick=\"confirmarImpresion()\" "+((!gen&&!esBaja)?"":"disabled")+">Impresi&oacute;n</button>";
       b+="<button class=\"btn btn-success btn-sm\" onclick=\"confirmarEntrega()\" "+((!gen&&!esBaja)?"":"disabled")+">Entrega</button>";
-      b+="<button class=\"btn btn-info btn-sm\" onclick=\"confirmarPago()\" "+((!gen&&!esBaja)?"":"disabled")+">Pago</button>";
+      b+="<button class=\"btn btn-info btn-sm\" onclick=\"abrirPanelPago()\" "+((!gen&&!esBaja)?"":"disabled")+">Pago</button>";
       b+="<button class=\"btn btn-"+(esBaja?"success":"outline-dark")+" btn-sm\" onclick=\"toggleBaja("+esBaja+")\">"+(esBaja?"<i class='bi bi-arrow-counterclockwise'></i> Activar":"<i class='bi bi-x-circle'></i> Dar de baja")+"</button>";
       b+="</div>";
     }
@@ -812,9 +868,142 @@ function confirmarImpresion(){var dni=q("dniInp").value.trim();
 function confirmarEntrega(){var dni=q("dniInp").value.trim();
   api("/credenciales/entrega/"+dni,{method:"PUT"})
   .then(function(r){alert(r.mensaje||"OK");buscar();}).catch(function(e){alert(e.message);});}
-function confirmarPago(){var dni=q("dniInp").value.trim();
-  api("/credenciales/pago/"+dni,{method:"PUT"})
-  .then(function(r){alert(r.mensaje||"OK");buscar();}).catch(function(e){alert(e.message);});}
+/* ==== Caja v1: panel de Pago inline (sin modales ni alert/confirm) ==== */
+function cerrarPanelPago(){var p=q("pagoPanel");if(p){p.style.display="none";p.innerHTML="";}}
+function cajaFmtImporte(v){
+  var n=Math.round((Number(v)||0)*100)/100,neg=n<0;if(neg)n=-n;
+  var partes=n.toFixed(2).split(".");
+  return (neg?"-":"")+"$ "+partes[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")+","+partes[1];
+}
+function cajaPdfUrl(b64){
+  if(!b64)return "";
+  try{
+    var bin=atob(String(b64)),arr=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([arr],{type:"application/pdf"}));
+  }catch(e){return "data:application/pdf;base64,"+String(b64);}
+}
+function cajaPagoMsg(texto,tipo){
+  var el=q("pagoMsg");if(!el)return;
+  el.className="small mt-2 "+(tipo==="err"?"text-danger":(tipo==="ok"?"text-success":(tipo==="warn"?"text-warning":"text-muted")));
+  el.textContent=texto||"";
+}
+function cajaObtenerArancel(){
+  return api("/caja/resumen").then(function(r){
+    var imp=0;
+    if(r){
+      if(r.arancel&&Number(r.arancel.importe)>0)imp=Number(r.arancel.importe);
+      else if(r.periodo&&Number(r.periodo.arancel_importe)>0)imp=Number(r.periodo.arancel_importe);
+      else if(Number(r.arancel_importe)>0)imp=Number(r.arancel_importe);
+    }
+    if(imp>0)return imp;
+    throw new Error("sin arancel en resumen");
+  }).catch(function(){
+    return api("/caja/arancel").then(function(list){
+      list=list||[];var act=null;
+      for(var i=0;i<list.length;i++){var a=list[i];if(String(a.activo||"S")!=="N"){act=a;break;}}
+      if(!act&&list.length)act=list[0];
+      return act?Number(act.importe)||0:0;
+    });
+  });
+}
+function actualizarLetrasPago(){
+  var inp=q("pagoImporte"),out=q("pagoLetras");if(!inp||!out)return;
+  out.textContent="SON "+numeroALetras(Number(inp.value)||0);
+}
+function abrirPanelPago(){
+  var dni=q("dniInp").value.trim();
+  var box=q("pagoPanel");if(!box)return;
+  if(!dni){
+    box.style.display="block";
+    box.innerHTML="<div class='alert alert-warning py-2 px-3 mb-0 small'>Buscá una persona por DNI antes de registrar el pago.</div>";
+    return;
+  }
+  box.innerHTML="<div class='border rounded-3 p-3 bg-white'>"+
+    "<div class='d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2'>"+
+      "<div><div class='fw-semibold'><i class='bi bi-cash-coin me-1'></i>Pago de credencial</div>"+
+      "<div class='small text-muted'>DNI "+esc(dni)+" · el importe en letras se actualiza en vivo</div></div>"+
+      "<button type='button' class='btn btn-outline-secondary btn-sm' onclick='cerrarPanelPago()'><i class='bi bi-x-lg'></i> Cerrar</button>"+
+    "</div>"+
+    "<div class='row g-2'>"+
+      "<div class='col-md-4'><label class='form-label small fw-semibold' for='pagoMedio'>Medio de pago</label>"+
+        "<select class='form-select form-select-sm' id='pagoMedio'><option value='EFECTIVO'>EFECTIVO</option><option value='TRANSFERENCIA'>TRANSFERENCIA</option><option value='TARJETA'>TARJETA</option><option value='OTRO'>OTRO</option></select></div>"+
+      "<div class='col-md-4'><label class='form-label small fw-semibold' for='pagoImporte'>Importe</label>"+
+        "<input class='form-control form-control-sm' type='number' step='0.01' min='0' id='pagoImporte' value='0' oninput='actualizarLetrasPago()'>"+
+        "<div class='small text-success mt-1 fw-semibold' id='pagoLetras' style='text-transform:uppercase'>SON CERO PESOS</div></div>"+
+      "<div class='col-md-4 d-flex align-items-end'><button type='button' class='btn btn-success btn-sm w-100' id='pagoConfirmar' onclick='confirmarPagoInline()'><i class='bi bi-check2-circle me-1'></i>Confirmar pago</button></div>"+
+    "</div>"+
+    "<div class='small mt-2 text-muted' id='pagoMsg'>Consultando el arancel vigente...</div>"+
+    "<div id='pagoResultado'></div>"+
+  "</div>";
+  box.style.display="block";
+  cajaObtenerArancel().then(function(imp){
+    var el=q("pagoImporte");if(!el)return;
+    el.value=String(imp>0?imp:0);
+    actualizarLetrasPago();
+    cajaPagoMsg(imp>0?"":"No se pudo obtener el arancel vigente; ingresá el importe manualmente.",imp>0?"info":"warn");
+  }).catch(function(){
+    cajaPagoMsg("No se pudo obtener el arancel vigente; ingresá el importe manualmente.","warn");
+    actualizarLetrasPago();
+  });
+}
+function confirmarPagoInline(){
+  var dni=q("dniInp").value.trim();
+  if(!dni){cajaPagoMsg("Buscá una persona por DNI antes de registrar el pago.","err");return;}
+  var imp=Number(q("pagoImporte").value)||0;
+  if(imp<0){cajaPagoMsg("El importe no puede ser negativo.","err");return;}
+  var medio=q("pagoMedio").value;
+  var btn=q("pagoConfirmar");
+  if(btn){btn.disabled=true;btn.innerHTML="<span class='spinner-border spinner-border-sm me-1'></span> Procesando...";}
+  q("pagoResultado").innerHTML="";
+  function fin(){if(btn){btn.disabled=false;btn.innerHTML="<i class='bi bi-check2-circle me-1'></i>Confirmar pago";}}
+  api("/caja/resumen").then(function(r){
+    var pid=r&&r.periodo?Number(r.periodo.id_periodo):0;
+    if(!pid)return {sinCaja:true};
+    cajaPagoMsg("Registrando el cobro en caja...","info");
+    return api("/caja/periodo/"+pid+"/cobro",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({dnis:[dni],medio_pago:medio,importe_total:imp,sin_cargo:imp===0,concepto:"Credencial"})})
+      .then(function(res){return {res:res};},function(err){return {err:err};});
+  },function(){return {sinCaja:true};}).then(function(out){
+    out=out||{sinCaja:true};
+    if(out.err){
+      cajaPagoMsg("No se pudo registrar el pago: "+out.err.message,"err");
+      fin();
+      return;
+    }
+    if(out.res){
+      if(!out.res.recibo){
+        cajaPagoMsg("El servidor no devolvió el recibo del cobro.","err");
+        fin();
+        return;
+      }
+      var rec=out.res.recibo;
+      var url=rec.pdf_base64?cajaPdfUrl(rec.pdf_base64):"";
+      var h="<div class='alert alert-success py-2 px-3 mt-2 mb-0'>"+
+        "<div class='fw-semibold'>Cobro registrado &middot; Recibo N&deg; "+esc(rec.numero)+"</div>"+
+        "<div class='small'>Importe: <b>"+cajaFmtImporte(rec.importe)+"</b> · SON "+esc(rec.importe_letras||numeroALetras(Number(rec.importe)||0))+"</div>"+
+        "<div class='small'>Medio de pago: "+esc(medio)+"</div>"+
+        (url?"<a class='btn btn-outline-success btn-sm mt-2' target='_blank' rel='noopener' href='"+esc(url)+"'>Abrir recibo PDF</a>":"")+
+        "</div>";
+      q("pagoResultado").innerHTML=h;
+      cajaPagoMsg("Pago confirmado en caja.","ok");
+      mostrarEstado(dni);
+      fin();
+      return;
+    }
+    return api("/credenciales/pago/"+dni,{method:"PUT"}).then(function(r2){
+      var aviso=(r2&&(r2.aviso||r2.mensaje))||"Pago registrado (no hay período de caja abierto).";
+      cajaPagoMsg(aviso,"warn");
+      mostrarEstado(dni);
+    }).catch(function(e){
+      cajaPagoMsg("No se pudo registrar el pago: "+e.message,"err");
+    }).then(fin);
+  }).catch(function(e){
+    cajaPagoMsg("No se pudo registrar el pago: "+e.message,"err");
+    fin();
+  });
+
+}
 function toggleBaja(esBaja){
   var dni=q("dniInp").value.trim();if(!dni)return;
   var nueva=esBaja?"N":"S";
