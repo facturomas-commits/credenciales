@@ -38,3 +38,15 @@ test("credenciales: Editar Datos y Nueva persona abren la ficha, no el modal", (
   assert.match(cred, /if \(idP > 0\) \{ irAFichaPersona\(idP\); return; \}/);
   assert.match(cred, /function nuevaPersona\(\)\{\s*\r?\n  irAFichaPersona\(0\); return;/);
 });
+
+test("admin: titulos singulares correctos (Editar Filial, Nueva Cabecera)", () => {
+  assert.match(admin, /filiales: \{ s: "Filial", f: true \}/);
+  assert.match(admin, /cabeceras: \{ s: "Cabecera", f: true \}/);
+  assert.doesNotMatch(admin, /"Editar " \+ \(type === "personas"/);
+});
+
+test("filiales: la edicion incluye Localidad/Ciudad con sugerencias de la provincia", () => {
+  assert.match(admin, /id='f_localidad'/);
+  assert.match(admin, /ciudadesFilial/);
+  assert.match(admin, /api\("\/provincias\/" \+ pid \+ "\/ciudades"\)/);
+});

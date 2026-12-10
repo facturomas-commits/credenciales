@@ -336,8 +336,6 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 <div class="rec-nota"><i class="bi bi-info-circle"></i><span>Los recibos sin per&iacute;odo se muestran como <b>HIST&Oacute;RICO</b> y pueden asignarse a un per&iacute;odo ABIERTO. &quot;Ver PDF&quot; abre el recibo en una pesta&ntilde;a nueva.</span></div>
 </div>
 </div>
-</main></div>
-
 <div class="page" id="pg-editor">
 <div class="card" style="max-width:1000px;margin:0 auto">
 <div class="tbl-h" style="padding:0 0 10px"><h3 id="mTitle"></h3></div>
@@ -348,6 +346,8 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 </div>
 </div>
 </div>
+
+</main></div>
 
 <div class="toast" id="toast"></div>
 
@@ -940,16 +940,16 @@ function openForm(type, id) {
   var origenForm = paginaActiva();
   window._ultimaLista = origenForm === "editor" ? (window._ultimaLista || "dashboard") : origenForm;
   mType = type; mId = id || null;
-  var label;
-  if (type === "personas") label = "Persona";
-  else if (type === "usuarios") label = "Usuario";
-  else if (type === "roles") label = "Rol";
-  else if (type === "resp-filial") label = "Responsable de Filial";
-  else if (type === "resp-anexo") label = "Responsable de Anexo";
-  else label = type.slice(0, -1).charAt(0).toUpperCase() + type.slice(1, -1);
-  $("mTitle").textContent = (type === "usuarios" || type === "roles")
-    ? ((id ? "Editar " : "Nuevo ") + label)
-    : ((id ? "Editar " : "Nuev") + (type === "personas" ? "a " : "o ") + label);
+  var ETIQUETAS = {
+    cabeceras: { s: "Cabecera", f: true }, filiales: { s: "Filial", f: true },
+    anexos: { s: "Anexo" }, miembros: { s: "Miembro" }, obreros: { s: "Obrero" },
+    ministerios: { s: "Ministerio" }, usuarios: { s: "Usuario" }, roles: { s: "Rol" },
+    "resp-filial": { s: "Responsable de Filial" }, "resp-anexo": { s: "Responsable de Anexo" },
+    personas: { s: "Persona", f: true }
+  };
+  var et = ETIQUETAS[type] || { s: type };
+  var label = et.s;
+  $("mTitle").textContent = (id ? "Editar " : (et.f ? "Nueva " : "Nuevo ")) + label;
 
   var b = "";
   if (type === "personas") {
@@ -965,7 +965,9 @@ function openForm(type, id) {
   } else if (type === "filiales") {
     b = inp("f_nombre","Nombre") +
         "<div class='fr'>" + sel("f_id_cabecera","Cabecera") + sel("f_id_provincia","Provincia") + "</div>" +
-        "<div class='fr'>" + inp("f_direccion","Direccion") + inp("f_telefono","Telefono") + "</div>";
+        "<div class='fr'><div class='fg'><label class='fl'>Localidad / Ciudad</label><input class='fi' id='f_localidad' list='ciudadesFilial' placeholder='Ciudad de esa provincia'><datalist id='ciudadesFilial'></datalist></div>" +
+        inp("f_direccion","Direccion") + "</div>" +
+        "<div class='fr'>" + inp("f_telefono","Telefono") + inp("f_email","Email") + "</div>";
   } else if (type === "anexos") {
     b = inp("f_nombre","Nombre") +
         "<div class='fr'>" + sel("f_id_filial","Filial") + inp("f_direccion","Direccion") + "</div>";
@@ -1056,6 +1058,20 @@ function openForm(type, id) {
   }
   if (type === "filiales") {
     loadSelect("f_id_cabecera", "/cabeceras", "id_cabecera", "nombre", 0);
+    var provFil = $("f_id_provincia");
+    if (provFil) {
+      provFil.onchange = function() {
+        var pid = this.value, dl = $("ciudadesFilial");
+        if (!dl) return;
+        dl.innerHTML = "";
+        if (!pid) return;
+        api("/provincias/" + pid + "/ciudades").then(function(list) {
+          var h = "";
+          (list || []).forEach(function(d) { h += "<option value='" + esc(d.nombre || "") + "'></option>"; });
+          dl.innerHTML = h;
+        }).catch(function() {});
+      };
+    }
   }
   if (type === "anexos" || type === "miembros") {
     loadSelect("f_id_filial", "/filiales", "id_filial", "nombre", 0);
