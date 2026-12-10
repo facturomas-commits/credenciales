@@ -338,13 +338,16 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 </div>
 </main></div>
 
-<div class="mo" id="modal">
-<div class="md">
-<h3 id="mTitle"></h3><div id="mBody"></div>
+<div class="page" id="pg-editor">
+<div class="card" style="max-width:1000px;margin:0 auto">
+<div class="tbl-h" style="padding:0 0 10px"><h3 id="mTitle"></h3></div>
+<div id="mBody"></div>
 <div class="md-btns" id="mFooter">
 <button class="btn btn-o" onclick="closeModal()">Cancelar</button>
 <button class="btn btn-p" id="mSave" onclick="saveModalAction()">Guardar</button>
-</div></div></div>
+</div>
+</div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -465,7 +468,22 @@ $("sn").addEventListener("click", function(e) {
 
 // goPage respeta el guard de cambios de la ficha: si hay cambios sin guardar
 // en Datos, se muestra la barra inline y la navegacion queda pendiente.
+function paginaActiva() {
+  var p = document.querySelector(".page.active");
+  return p ? p.id.replace(/^pg-/, "") : "dashboard";
+}
+
+function mostrarEditor() {
+  document.querySelectorAll(".page").forEach(function(el) { el.classList.remove("active"); });
+  var p = $("pg-editor");
+  if (p) p.classList.add("active");
+  $("bread").textContent = "Edición";
+  if (window.innerWidth < 768) closeSB();
+  window.scrollTo(0, 0);
+}
+
 function goPage(pg) {
+  if (!pg) pg = window._ultimaLista || "dashboard";
   if (pg !== "persona" && typeof fichaActiva === "function" && fichaActiva() && fichaDirty()) {
     fichaPedirGuardado(function() { goPageForzado(pg); });
     return;
@@ -482,6 +500,11 @@ function goPageForzado(pg) {
   document.querySelectorAll(".page").forEach(function(el) { el.classList.remove("active"); });
   var p = $("pg-" + pg);
   if (p) p.classList.add("active");
+  if (pg === "editor") {
+    $("bread").textContent = "Edición";
+    if (window.innerWidth < 768) closeSB();
+    return;
+  }
   if (pg === "persona") {
     $("bread").textContent = FICHA.nuevo ? "Personas / Nueva persona" : "Personas / Ficha";
     if (window.innerWidth < 768) closeSB();
@@ -538,16 +561,18 @@ function toggleInactivos(type, on) {
 }
 /* LISTAS_INACTIVOS_END */
 
-function tblHead(title, count, type) {
+function tblHead(title, count, type, extra) {
   // No abrir la cabecera de tabla aca: cada loader agrega la suya.
   var chk = "";
   if (tipoConInactivos(type)) {
     chk = "<label class='chk-inact'><input type='checkbox' onchange='toggleInactivos(\"" + esc(type) + "\", this.checked)'" +
       (inactivosState[type] ? " checked" : "") + "> Incluir inactivos</label>";
   }
+  var buscar = type === "filiales" ? "aplicarFiltrosFiliales()" : "filterTbl(this)";
   return "<div class='tbl'><div class='tbl-h'><h3>" + esc(title) + " (" + num(count) + ")</h3>" +
-    "<input type='text' placeholder='Buscar...' oninput='filterTbl(this)'>" + chk +
+    "<input type='text' placeholder='Buscar...' oninput='" + buscar + "'>" + chk +
     "<button class='btn btn-p btn-sm' onclick='nuevoItem(\"" + esc(type) + "\")'><i class='bi bi-plus-lg'></i> Nuevo</button></div>" +
+    (extra ? "<div style='padding:0 16px'>" + extra + "</div>" : "") +
     "<div style='overflow-x:auto'><table>";
 }
 function tblFoot() { return "</tbody></table></div></div>"; }
@@ -577,21 +602,94 @@ function loadDashboard() {
 }
 
 function loadCabeceras() { loadList("cabeceras", "Cabeceras", ["nombre","provincia_nombre"], ["Nombre","Provincia"], "id_cabecera", true); }
+var FILTROS_FILIALES = { prov: "", cab: "", reg: "", loc: "", resp: "", q: "" };
+
+function uniqOrdenado(arr) {
+  var vistos = {}, out = [];
+  arr.forEach(function(v) { var t = String(v == null ? "" : v).trim(); if (t && !vistos[t]) { vistos[t] = 1; out.push(t); } });
+  out.sort(function(a, b) { return a.localeCompare(b, "es"); });
+  return out;
+}
+
+function filtroSelFil(id, label, opciones, valor) {
+  var h = "<label style='display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text3);margin:6px 10px 6px 0'>" + esc(label) +
+    "<select id='" + id + "' class='fs' style='padding:6px 8px;font-size:12px;min-width:110px;max-width:200px' onchange='aplicarFiltrosFiliales()'><option value=''>Todos</option>";
+  opciones.forEach(function(o) {
+    h += "<option value='" + esc(o.v) + "'" + (String(o.v) === String(valor) ? " selected" : "") + ">" + esc(o.t) + "</option>";
+  });
+  return h + "</select></label>";
+}
+
+function aplicarFiltrosFiliales() {
+  var el = $("ld-filiales");
+  if (!el) return;
+  var inp = el.querySelector(".tbl-h input[type=text]");
+  var val = function(id) { var e = $(id); return e ? e.value : ""; };
+  FILTROS_FILIALES = { prov: val("ffProv"), cab: val("ffCab"), reg: val("ffReg"), loc: val("ffLoc"), resp: val("ffResp"), q: inp ? inp.value.toLowerCase().trim() : "" };
+  var f = FILTROS_FILIALES;
+  el.querySelectorAll("tbody tr[data-prov]").forEach(function(tr) {
+    var ok = true;
+    if (f.prov && tr.getAttribute("data-prov") !== f.prov) ok = false;
+    if (f.cab && tr.getAttribute("data-cab") !== f.cab) ok = false;
+    if (f.reg && tr.getAttribute("data-reg") !== f.reg) ok = false;
+    if (f.loc && tr.getAttribute("data-loc") !== f.loc) ok = false;
+    if (f.resp && ("," + tr.getAttribute("data-resp") + ",").indexOf("," + f.resp + ",") < 0) ok = false;
+    if (f.q && (tr.textContent || "").toLowerCase().indexOf(f.q) < 0) ok = false;
+    tr.style.display = ok ? "" : "none";
+  });
+}
+
 function loadFiliales() {
   var el = $("ld-filiales");
-  api(urlLista("filiales")).then(function(r) {
-    if (!r || !r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
-    var h = tblHead("Filiales", r.length, "filiales");
-    h += "<thead><tr><th>Nombre</th><th>Provincia</th><th>Localidad</th><th>Telefono</th><th>Estado</th><th></th></tr></thead><tbody>";
-    for (var i = 0; i < r.length; i++) {
-      var d = r[i];
+  Promise.all([api(urlLista("filiales")), api("/cabeceras"), api("/responsables-filial")]).then(function(rr) {
+    var r = rr[0] || [], cabs = rr[1] || [], resps = rr[2] || [];
+    if (!r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
+    var cabMap = {};
+    cabs.forEach(function(c) { cabMap[String(c.id_cabecera)] = c; });
+    var respMap = {};
+    resps.forEach(function(x) { var k = String(x.id_filial); (respMap[k] = respMap[k] || []).push(x); });
+    var f = FILTROS_FILIALES;
+    var provOpts = uniqOrdenado(r.map(function(d) { return d.provincia_nombre; })).map(function(v) { return { v: v, t: v }; });
+    var locOpts = uniqOrdenado(r.map(function(d) { return d.localidad; })).map(function(v) { return { v: v, t: v }; });
+    var regOpts = uniqOrdenado(cabs.map(function(c) { return c.region_nombre; })).map(function(v) { return { v: v, t: v }; });
+    var cabOpts = cabs.filter(function(c) { return c.activo === "S" || c.activo === "s"; }).map(function(c) { return { v: String(c.id_cabecera), t: c.nombre }; });
+    var pers = {};
+    resps.forEach(function(x) { if (x.id_persona && !pers[String(x.id_persona)]) pers[String(x.id_persona)] = x.persona_nombre || ("Persona " + x.id_persona); });
+    var respOpts = Object.keys(pers).map(function(k) { return { v: k, t: pers[k] }; }).sort(function(a, b) { return a.t.localeCompare(b.t, "es"); });
+    var filtros = "<div style='display:flex;flex-wrap:wrap;align-items:center'>" +
+      filtroSelFil("ffProv", "Provincia", provOpts, f.prov) +
+      filtroSelFil("ffCab", "Cabecera", cabOpts, f.cab) +
+      filtroSelFil("ffReg", "Región", regOpts, f.reg) +
+      filtroSelFil("ffLoc", "Localidad", locOpts, f.loc) +
+      filtroSelFil("ffResp", "Responsable", respOpts, f.resp) +
+      "</div>";
+    var h = tblHead("Filiales", r.length, "filiales", filtros);
+    h += "<thead><tr><th>Nombre</th><th>Provincia</th><th>Cabecera</th><th>Región</th><th>Localidad</th><th>Responsable</th><th>Telefono</th><th>Estado</th><th></th></tr></thead><tbody>";
+    r.forEach(function(d) {
       var idFilial = num(d.id_filial);
+      var cab = cabMap[String(d.id_cabecera)] || {};
+      var reg = cab.region_nombre || "";
+      var rs = respMap[String(d.id_filial)] || [];
+      var respTxt = rs.map(function(x) { return x.persona_nombre; }).filter(Boolean).join(", ") || "-";
+      var respIds = rs.map(function(x) { return String(x.id_persona); }).join(",");
       var btnE = "<button class='btn btn-o btn-sm' onclick='openForm(\"filiales\"," + idFilial + ")'>Editar</button>";
       var btnF = "<button class='btn btn-o btn-sm' onclick='openFoto(\"filiales\"," + idFilial + ")'><i class='bi bi-image'></i> Foto</button>";
       var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"filiales\"," + idFilial + ")'>Eliminar</button>";
-      h += row(["<strong>" + esc(d.nombre || "-") + "</strong>", esc(d.provincia_nombre || "-"), esc(d.localidad || "-"), esc(d.telefono1 || "-"), estadoBadge(d), btnE + " " + btnF + " " + btnD]);
-    }
+      h += "<tr data-prov='" + esc(d.provincia_nombre || "") + "' data-cab='" + esc(String(d.id_cabecera || "")) + "' data-reg='" + esc(reg) + "' data-loc='" + esc(d.localidad || "") + "' data-resp='" + esc(respIds) + "'>" +
+        "<td><strong>" + esc(d.nombre || "-") + "</strong></td>" +
+        "<td>" + esc(d.provincia_nombre || "-") + "</td>" +
+        "<td>" + esc(d.cabecera_nombre || "-") + "</td>" +
+        "<td>" + esc(reg || "-") + "</td>" +
+        "<td>" + esc(d.localidad || "-") + "</td>" +
+        "<td>" + esc(respTxt) + "</td>" +
+        "<td>" + esc(d.telefono1 || "-") + "</td>" +
+        "<td>" + estadoBadge(d) + "</td>" +
+        "<td>" + btnE + " " + btnF + " " + btnD + "</td></tr>";
+    });
     el.innerHTML = h + tblFoot();
+    var si = el.querySelector(".tbl-h input[type=text]");
+    if (si && f.q) si.value = f.q;
+    aplicarFiltrosFiliales();
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 function loadAnexos() { loadList("anexos", "Anexos", ["nombre","filial_nombre","direccion"], ["Nombre","Filial","Direccion"], "id_anexo", true); }
@@ -839,6 +937,8 @@ function nuevoItem(type) {
 function openForm(type, id) {
   // Ficha v1: editar persona NUNCA abre el modal; se redirige a la ficha.
   if (type === "personas") { openFicha(id); return; }
+  var origenForm = paginaActiva();
+  window._ultimaLista = origenForm === "editor" ? (window._ultimaLista || "dashboard") : origenForm;
   mType = type; mId = id || null;
   var label;
   if (type === "personas") label = "Persona";
@@ -1008,7 +1108,8 @@ function openForm(type, id) {
       if (d.telefono1) { try { $("f_telefono").value = d.telefono1; } catch(ex) {} }
     }).catch(function() {});
   }
-  $("modal").classList.add("open");
+  $("mFooter").style.display = "";
+  mostrarEditor();
 }
 
 // Carga las opciones de /roles en un <select>. multi=true permite varios.
@@ -1088,6 +1189,8 @@ function openMiembroForm(idPersona) {
 
 function buildMiembroForm(idPersona) {
   var existente = window._miembroExistente;
+  var origenM = paginaActiva();
+  window._ultimaLista = origenM === "editor" ? (window._ultimaLista || "dashboard") : origenM;
   mType = "miembro"; mId = null;
   $("mTitle").textContent = existente ? "Editar Miembro" : "Alta Miembro";
 
@@ -1143,7 +1246,8 @@ function buildMiembroForm(idPersona) {
     cargarFiliales(0);
   }
 
-  $("modal").classList.add("open");
+  $("mFooter").style.display = "";
+  mostrarEditor();
 }
 
 function saveMiembroModal() {
@@ -1166,10 +1270,13 @@ function saveMiembroModal() {
 }
 
 function closeModal() {
-  $("modal").classList.remove("open");
   $("mFooter").style.display = "";
+  var dest = (window._ultimaLista && window._ultimaLista !== "editor")
+    ? window._ultimaLista
+    : (mType === "resp-filial" ? "resp-filial" : mType === "resp-anexo" ? "resp-anexo" : mType === "foto" ? "personas" : (mType || "dashboard"));
   mType = ""; mId = null;
   _fotoType = ""; _fotoId = 0;
+  goPage(dest);
 }
 
 function saveModalAction() {
@@ -1259,6 +1366,8 @@ function delItem(type, id) {
 var _fotoType = "", _fotoId = 0;
 
 function openFoto(type, id) {
+  var origenF = paginaActiva();
+  window._ultimaLista = origenF === "editor" ? (window._ultimaLista || "dashboard") : origenF;
   _fotoType = type; _fotoId = num(id);
   var label = type === "personas" ? "Persona" : "Filial";
   mType = "foto"; mId = null;
@@ -1275,7 +1384,7 @@ function openFoto(type, id) {
     "<button class='btn btn-o' onclick='closeModal()'>Cancelar</button>" +
     "<button class='btn btn-p' onclick='uploadFoto()'><i class='bi bi-upload'></i> Subir</button>" +
     "</div>";
-  $("modal").classList.add("open");
+  mostrarEditor();
   api("/" + _fotoType + "/" + _fotoId + "/foto").then(function(d) {
     // El base64 que viene de la base se valida antes de usarlo como src.
     var foto = (d && d.tiene_foto && typeof d.foto === "string" && /^[A-Za-z0-9+/=\s]+$/.test(d.foto)) ? d.foto : "";
@@ -1319,8 +1428,6 @@ function delFoto() {
   .then(function() { toast("Foto eliminada", true); closeModal(); })
   .catch(function(e) { toast("Error: " + e.message, false); });
 }
-
-$("modal").addEventListener("click", function(e) { if (e.target === this) closeModal(); });
 
 /* ==================== Unificacion v1: sesion unica y modulos embebidos ==================== */
 var EMBED_FRAMES = {

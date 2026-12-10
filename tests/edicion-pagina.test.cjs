@@ -1,0 +1,40 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const admin = fs.readFileSync(path.join(__dirname, "..", "public", "admin.html"), "utf8");
+const cred = fs.readFileSync(path.join(__dirname, "..", "public", "credenciales.html"), "utf8");
+
+test("admin: la edicion es una pagina (pg-editor), no un modal", () => {
+  assert.match(admin, /<div class="page" id="pg-editor">/);
+  assert.doesNotMatch(admin, /<div class="mo" id="modal">/);
+  assert.match(admin, /function mostrarEditor\(\)/);
+  assert.match(admin, /function closeModal\(\)/);
+});
+
+test("admin: openForm y alta de miembro abren la pagina de edicion", () => {
+  assert.match(admin, /\$\("mFooter"\)\.style\.display = "";\r?\n  mostrarEditor\(\);/);
+  assert.doesNotMatch(admin, /\$\("modal"\)/);
+});
+
+test("admin: guardar/cancelar no deja el contenido en blanco (goPage con fallback)", () => {
+  assert.match(admin, /window\._ultimaLista/);
+  assert.match(admin, /if \(!pg\) pg = window\._ultimaLista \|\| "dashboard";/);
+  assert.match(admin, /goPage\(dest\);/);
+});
+
+test("admin: filiales tiene filtros por provincia/cabecera/region/localidad/responsable", () => {
+  for (const id of ["ffProv", "ffCab", "ffReg", "ffLoc", "ffResp"]) {
+    assert.match(admin, new RegExp('filtroSelFil\\("' + id + '"'));
+  }
+  assert.match(admin, /function aplicarFiltrosFiliales\(\)/);
+  assert.match(admin, /data-prov=/);
+  assert.match(admin, /data-resp=/);
+});
+
+test("credenciales: Editar Datos y Nueva persona abren la ficha, no el modal", () => {
+  assert.match(cred, /function irAFichaPersona\(id\)/);
+  assert.match(cred, /if \(idP > 0\) \{ irAFichaPersona\(idP\); return; \}/);
+  assert.match(cred, /function nuevaPersona\(\)\{\s*\r?\n  irAFichaPersona\(0\); return;/);
+});

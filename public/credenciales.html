@@ -1565,8 +1565,18 @@ function descargarReporte(){
 // ---------- Editar datos ----------
 var modoNuevo=false;
 var vencimientoOriginal="";
+function irAFichaPersona(id) {
+  var url = "/admin?persona=" + (id ? encodeURIComponent(id) : "nuevo");
+  try { if (window.top && window.top !== window) { window.top.location.href = url; return; } } catch (e) {}
+  window.location.href = url;
+}
+
 function abrirEditar(){
   if(!cur)return;
+  var idP = parseInt(cur.id_persona, 10) || 0;
+  if (idP > 0) { irAFichaPersona(idP); return; }
+  api("/personas/dni/" + encodeURIComponent(cur.dni)).then(function(p) { irAFichaPersona(parseInt(p && p.id_persona, 10) || 0); }).catch(function() { toast("No se pudo abrir la ficha de la persona"); });
+  return;
   modoNuevo=false;
   var p=cur;
   vencimientoOriginal=safeDate(p.fecha_vencimiento);
@@ -1606,6 +1616,7 @@ function abrirEditar(){
   new bootstrap.Modal(q("editModal")).show();
 }
 function nuevaPersona(){
+  irAFichaPersona(0); return;
   modoNuevo=true;
   q("e_dni").readOnly=false;
   q("e_dni").value="";
