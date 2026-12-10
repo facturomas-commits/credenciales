@@ -272,6 +272,22 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
  .miem-radio{flex:1 1 100%}
  .miem-form{padding:12px}
 }
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  body { background: #fff !important; }
+  .sidebar, .sb, .navbar, .bread, .navbar-actions, .no-print, #toast { display: none !important; }
+  .main { margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+  .page:not(#pg-listado-cred) { display: none !important; }
+  #pg-listado-cred { display: block !important; }
+  #pg-listado-cred .card { border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; background: #fff !important; color: #000 !important; }
+  #listadoCredPrintHead { display: block !important; color:#000 !important; }
+  #credListadoContenido table { width: 100% !important; border-collapse: collapse !important; font-size: 8.5px !important; color: #000 !important; }
+  #credListadoContenido th, #credListadoContenido td { border: 1px solid #777 !important; padding: 2px 3px !important; color: #000 !important; background: #fff !important; }
+  #credListadoContenido thead { display: table-header-group; }
+  #credListadoContenido tr { page-break-inside: avoid; }
+  #credListadoContenido .badge { background: #eee !important; color: #000 !important; border: 1px solid #999 !important; }
+  a { color: #000 !important; text-decoration: none !important; }
+}
 </style>
 </head>
 <body>
@@ -305,6 +321,7 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 <div class="nav-item" data-p="resp-anexo"><i class="bi bi-person-vcard-fill"></i>Responsables Anexo</div>
 <div class="nav-sec">Central</div>
 <div class="nav-item" data-p="reportes"><i class="bi bi-bar-chart"></i>Reportes</div>
+<div class="nav-item" data-p="listado-cred"><i class="bi bi-table"></i>Listado credenciales</div>
 <div class="nav-item" data-p="credenciales"><i class="bi bi-card-checklist"></i>Credenciales</div>
 <div class="nav-item" data-p="caja"><i class="bi bi-cash-stack"></i>Caja</div>
 <div class="nav-item" data-p="recibos"><i class="bi bi-receipt"></i>Recibos</div>
@@ -334,6 +351,23 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 <div class="page" id="pg-resp-filial"><div class="ld" id="ld-resp-filial"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-resp-anexo"><div class="ld" id="ld-resp-anexo"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-reportes"><div class="ld" id="ld-reportes"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
+<div class="page" id="pg-listado-cred">
+<div class="card">
+<div class="tbl-h no-print" style="flex-wrap:wrap;gap:8px">
+<h3>Listado de credenciales</h3>
+<span class="badge bg-b" id="credListadoCuenta">—</span>
+<select class="fs" id="credListadoModo" style="padding:7px 9px;font-size:12px" onchange="cambiarModoListadoCred(this.value)"><option value="credenciales">Solo con credencial</option><option value="personas">Todas las personas</option><option value="obreros">Obreros</option></select>
+<button class="btn btn-p btn-sm" onclick="imprimirListadoCred()"><i class="bi bi-printer"></i> Imprimir / PDF</button>
+<button class="btn btn-o btn-sm" onclick="exportarListadoCredCSV()"><i class="bi bi-download"></i> Exportar CSV</button>
+</div>
+<div id="listadoCredPrintHead" style="display:none">
+<div style="font-size:16px;font-weight:700;margin-bottom:2px">TEADEM — Listado de credenciales</div>
+<div id="credListadoPrintSub" style="font-size:10px;color:#444;margin-bottom:8px"></div>
+</div>
+<div id="credListadoFiltros" class="no-print" style="padding:0 16px"></div>
+<div id="credListadoContenido"><div class="ld" id="ld-listado-cred"><i class="bi bi-arrow-repeat"></i> Cargando listado...</div></div>
+</div>
+</div>
 <div class="page" id="pg-usuarios"><div class="ld" id="ld-usuarios"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-roles"><div class="ld" id="ld-roles"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 
@@ -702,7 +736,7 @@ function goPageForzado(pg) {
     dashboard: loadDashboard, centro: loadCentro, cabeceras: loadCabeceras, filiales: loadFiliales,
     anexos: loadAnexos, personas: loadPersonas, miembros: loadMiembros,
     obreros: loadObreros, ministerios: loadMinisterios,
-    "resp-filial": loadRespFilial, "resp-anexo": loadRespAnexo, reportes: loadReportes,
+    "resp-filial": loadRespFilial, "resp-anexo": loadRespAnexo, reportes: loadReportes, "listado-cred": loadListadoCred,
     usuarios: loadUsuarios, roles: loadRoles, recibos: cargarSeccionRecibos
   };
   if (L[pg]) L[pg]();
@@ -4529,6 +4563,214 @@ function filialHoyISO() {
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
 }
 /* FILIAL_HELPERS_END */
+
+/* ==================== Listado de credenciales (reporte con filtros e impresion) ==================== */
+var CRED_LISTADO = { modo: "credenciales", datos: null, filtros: { q: "", prov: "", cab: "", fil: "", cargo: "", resp: "", estado: "", obrero: "" } };
+
+function credListadoEstado(c) {
+  if (!c) return "Sin credencial";
+  if (String(c.baja).toUpperCase() === "S") return "BAJA";
+  if (String(c.sin_cargo).toUpperCase() === "S") return "SIN CARGO";
+  if (String(c.pagado).toUpperCase() === "S") return "PAGADA";
+  if (String(c.entregado).toUpperCase() === "S") return "ENTREGADA";
+  if (String(c.impreso).toUpperCase() === "S") return "IMPRESA";
+  return "GENERADA";
+}
+function credListadoConstruir(d) {
+  var fmap = {}, amap = {}, pmap = {}, mmap = {}, memById = {}, omap = {}, credP = {}, credD = {}, respFil = {};
+  (d.filiales || []).forEach(function(f) { fmap[String(f.id_filial)] = f; if (f.responsable) respFil[String(f.id_filial)] = f.responsable; });
+  (d.anexos || []).forEach(function(a) { amap[String(a.id_anexo)] = a; });
+  (d.personas || []).forEach(function(p) { pmap[String(p.id_persona)] = p; });
+  (d.miembros || []).forEach(function(m) {
+    memById[String(m.id_miembro)] = m;
+    var k = String(m.id_persona), prev = mmap[k];
+    var rank = function(x) { return (String(x.activo).toUpperCase() === "S" ? 1000 : 0) + Number(x.id_miembro || 0); };
+    if (!prev || rank(m) > rank(prev)) mmap[k] = m;
+  });
+  (d.obreros || []).forEach(function(o) {
+    var k = String(o.id_miembro), prev = omap[k];
+    var rank = function(x) { return (String(x.activo).toUpperCase() === "S" ? 1000 : 0) + Number(x.id_obrero || 0); };
+    if (!prev || rank(o) > rank(prev)) omap[k] = o;
+  });
+  (d.credenciales || []).forEach(function(c) {
+    var k = String(c.id_persona); var prev = credP[k];
+    if (!prev || Number(c.id) > Number(prev.id)) credP[k] = c;
+    if (c.dni) { var pk = String(c.dni); var prev2 = credD[pk]; if (!prev2 || Number(c.id) > Number(prev2.id)) credD[pk] = c; }
+  });
+  function fila(p, m, c, o) {
+    p = p || {}; m = m || null; o = o || null;
+    var idFil = num(m ? m.id_filial : p.id_filial);
+    var idAnx = num(m ? m.id_anexo : 0);
+    var f = fmap[String(idFil)] || {};
+    var a = amap[String(idAnx)] || {};
+    var resp = respFil[String(idFil)] || f.responsable || null;
+    return {
+      apellido: p.apellido || "", nombre: p.nombre || "", dni: p.dni || "",
+      ministerio: p.ministerio || (m && m.ministerio) || "",
+      filial: f.nombre || (m && m.filial_nombre) || "", anexo: a.nombre || (m && m.anexo_nombre) || "",
+      localidad: a.localidad || f.localidad || (c && c.localidad) || p.localidad || "",
+      provincia: a.provincia_nombre || f.provincia_nombre || (c && c.provincia) || "",
+      cab: f.id_cabecera ? String(f.id_cabecera) : "", fil: idFil ? String(idFil) : "",
+      resp_id: resp ? String(resp.id_persona || resp.id_responsable || "") : "",
+      responsable: resp ? ((resp.nombre_completo || resp.persona_nombre || "") + (resp.dni ? " — DNI " + resp.dni : "")) : "",
+      estado: credListadoEstado(c), generada: (c && c.fecha) || "", vencimiento: (c && c.fecha_vencimiento) || "",
+      obrero: (o && o.tipo_obrero) || "", nivel: (o && o.nivel_autorizacion) || "", obrero_activo: (o && o.activo) || "",
+      es_obrero: !!o
+    };
+  }
+  var credRows = (d.credenciales || []).map(function(c) {
+    var m = mmap[String(c.id_persona)] || null;
+    return fila(pmap[String(c.id_persona)] || { apellido: c.apellido, nombre: c.nombre, dni: c.dni, ministerio: c.ministerio, localidad: c.localidad }, m, c, m ? omap[String(m.id_miembro)] : null);
+  });
+  var perRows = (d.personas || []).map(function(p) {
+    var m = mmap[String(p.id_persona)] || null;
+    var c = credP[String(p.id_persona)] || credD[String(p.dni)] || null;
+    return fila(p, m, c, m ? omap[String(m.id_miembro)] : null);
+  });
+  var obRows = (d.obreros || []).map(function(o) {
+    var m = memById[String(o.id_miembro)] || null;
+    var p = (o.persona && o.persona.id_persona) ? o.persona : (m ? (pmap[String(m.id_persona)] || {}) : {});
+    var c = credP[String(p.id_persona)] || credD[String(p.dni)] || null;
+    return fila(p, m, c, o);
+  });
+  return { credenciales: credRows, personas: perRows, obreros: obRows };
+}
+function credListadoOpciones(rows, campo) {
+  var vistos = {}, out = [];
+  (rows || []).forEach(function(r) { var v = String(r[campo] || "").trim(); if (v && !vistos[v]) { vistos[v] = 1; out.push(v); } });
+  out.sort(function(a, b) { return a.localeCompare(b, "es"); });
+  return out;
+}
+function loadListadoCred() {
+  var cont = $("ld-listado-cred");
+  if (cont) cont.innerHTML = "<div class='ld'><i class='bi bi-arrow-repeat'></i> Cargando listado...</div>";
+  Promise.all([api("/personas"), api("/credenciales/lista"), api("/miembros?incluir_inactivos=1"), api("/obreros"), api("/filiales?incluir_inactivos=1"), api("/anexos?incluir_inactivos=1")]).then(function(rr) {
+    CRED_LISTADO.datos = credListadoConstruir({ personas: rr[0] || [], credenciales: rr[1] || [], miembros: rr[2] || [], obreros: rr[3] || [], filiales: rr[4] || [], anexos: rr[5] || [] });
+    renderListadoCred();
+  }).catch(function(e) {
+    var c = $("credListadoContenido");
+    if (c) c.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>";
+  });
+}
+function cambiarModoListadoCred(v) {
+  CRED_LISTADO.modo = v || "credenciales";
+  CRED_LISTADO.filtros = { q: "", prov: "", cab: "", fil: "", cargo: "", resp: "", estado: "", obrero: "" };
+  renderListadoCred();
+}
+function credListadoFiltroSel(k, label, opciones, valor) {
+  var h = "<label style='display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text3);margin:6px 10px 6px 0'>" + esc(label) +
+    "<select class='fs cred-filtro' data-filtro='" + k + "' style='padding:6px 8px;font-size:12px;min-width:110px;max-width:210px' onchange='credListadoAplicar()'><option value=''>Todos</option>";
+  opciones.forEach(function(o) {
+    h += "<option value='" + esc(o) + "'" + (String(o) === String(valor || "") ? " selected" : "") + ">" + esc(o) + "</option>";
+  });
+  return h + "</select></label>";
+}
+function renderListadoCred() {
+  var datos = CRED_LISTADO.datos;
+  var cont = $("credListadoContenido");
+  if (!cont || !datos) return;
+  var rows = datos[CRED_LISTADO.modo] || [];
+  var f = CRED_LISTADO.filtros;
+  var provs = credListadoOpciones(rows, "provincia");
+  var cargos = credListadoOpciones(rows, "ministerio");
+  var resps = [];
+  var vistos = {};
+  rows.forEach(function(r) { if (r.resp_id && !vistos[r.resp_id]) { vistos[r.resp_id] = 1; resps.push({ v: r.resp_id, t: r.responsable }); } });
+  resps.sort(function(a, b) { return a.t.localeCompare(b.t, "es"); });
+  var filtros = "<div style='display:flex;flex-wrap:wrap;align-items:center;margin-bottom:6px'>" +
+    "<label style='display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text3);margin:6px 10px 6px 0'>Buscar<input class='fs' id='credListadoQ' type='text' placeholder='Apellido, nombre o DNI' value='" + esc(f.q) + "' style='padding:6px 8px;font-size:12px;min-width:190px' oninput='credListadoAplicar()'></label>" +
+    credListadoFiltroSel("prov", "Provincia", provs, f.prov) +
+    credListadoFiltroSel("cab", "Cabecera", [], f.cab) +
+    credListadoFiltroSel("fil", "Filial", [], f.fil) +
+    credListadoFiltroSel("cargo", "Cargo / Ministerio", cargos, f.cargo) +
+    credListadoFiltroSel("resp", "Responsable", resps.map(function(x) { return x.v; }), f.resp) +
+    credListadoFiltroSel("estado", "Estado credencial", ["GENERADA", "IMPRESA", "ENTREGADA", "PAGADA", "SIN CARGO", "BAJA", "Sin credencial"], f.estado) +
+    credListadoFiltroSel("obrero", "Obrero", ["Si", "No"], f.obrero) +
+    "</div>";
+  $("credListadoFiltros").innerHTML = filtros;
+  // opciones dependientes: cabecera/filial desde las filiales y responsable con etiqueta
+  var cabOpts = {}, filOpts = {};
+  rows.forEach(function(r) { if (r.cab) cabOpts[r.cab] = 1; if (r.fil) filOpts[r.fil] = 1; });
+  var selCab = document.querySelector("#credListadoFiltros select[data-filtro=cab]");
+  var selFil = document.querySelector("#credListadoFiltros select[data-filtro=fil]");
+  if (selCab) { Object.keys(cabOpts).sort().forEach(function(k) { var o = document.createElement("option"); o.value = k; o.textContent = "Cabecera #" + k; selCab.appendChild(o); }); selCab.value = f.cab; }
+  if (selFil) { Object.keys(filOpts).sort(function(a, b) { return a.localeCompare(b); }).forEach(function(k) { var o = document.createElement("option"); o.value = k; o.textContent = "Filial #" + k; selFil.appendChild(o); }); selFil.value = f.fil; }
+  var selResp = document.querySelector("#credListadoFiltros select[data-filtro=resp]");
+  if (selResp) { selResp.innerHTML = "<option value=''>Todos</option>"; resps.forEach(function(x) { var o = document.createElement("option"); o.value = x.v; o.textContent = x.t; selResp.appendChild(o); }); selResp.value = f.resp; }
+  var h = "<div style='overflow-x:auto'><table class='cred-listado-tabla'><thead><tr>" +
+    "<th>#</th><th>Apellido y Nombre</th><th>DNI</th><th>Ministerio</th><th>Filial / Anexo</th><th>Localidad</th><th>Provincia</th><th>Responsable</th><th>Credencial</th><th>Generada</th><th>Vencimiento</th><th>Obrero</th><th>Nivel</th><th>Activo</th>" +
+    "</tr></thead><tbody>";
+  rows.forEach(function(r, i) {
+    var filAnex = r.filial ? r.filial : "";
+    var lugar = filAnex + (r.anexo ? (filAnex ? " / " : "") + r.anexo : "");
+    h += "<tr data-fila='1' data-prov='" + esc(r.provincia) + "' data-cab='" + esc(r.cab) + "' data-fil='" + esc(r.fil) + "' data-cargo='" + esc(r.ministerio) + "' data-resp='" + esc(r.resp_id) + "' data-estado='" + esc(r.estado) + "' data-obrero='" + (r.es_obrero ? "Si" : "No") + "'>" +
+      "<td>" + (i + 1) + "</td><td>" + esc(r.apellido + (r.apellido && r.nombre ? ", " : "") + r.nombre) + "</td><td>" + esc(r.dni) + "</td><td>" + esc(r.ministerio) + "</td>" +
+      "<td>" + esc(lugar) + "</td><td>" + esc(r.localidad) + "</td><td>" + esc(r.provincia) + "</td><td>" + esc(r.responsable) + "</td>" +
+      "<td>" + esc(r.estado) + "</td><td>" + esc(r.generada) + "</td><td>" + esc(r.vencimiento) + "</td>" +
+      "<td>" + esc(r.obrero) + "</td><td>" + esc(r.nivel) + "</td><td>" + esc(r.obrero_activo) + "</td></tr>";
+  });
+  cont.innerHTML = h + "</tbody></table></div>";
+  credListadoAplicar();
+}
+function credListadoAplicar() {
+  var cont = $("credListadoContenido");
+  if (!cont) return;
+  var f = CRED_LISTADO.filtros;
+  var q = $("credListadoQ"); f.q = q ? q.value : (f.q || "");
+  document.querySelectorAll("#credListadoFiltros select.cred-filtro").forEach(function(s) { f[s.getAttribute("data-filtro")] = s.value; });
+  var rows = cont.querySelectorAll("tbody tr[data-fila]");
+  var visibles = 0;
+  var qq = String(f.q || "").toLowerCase().trim();
+  rows.forEach(function(tr) {
+    var ok = true;
+    ["prov", "cab", "fil", "cargo", "resp", "estado", "obrero"].forEach(function(k) {
+      if (f[k] && tr.getAttribute("data-" + k) !== f[k]) ok = false;
+    });
+    if (ok && qq && (tr.textContent || "").toLowerCase().indexOf(qq) < 0) ok = false;
+    tr.style.display = ok ? "" : "none";
+    if (ok) visibles++;
+  });
+  var total = rows.length;
+  var cuenta = $("credListadoCuenta"); if (cuenta) cuenta.textContent = visibles + " de " + total + " registros";
+  var sub = $("credListadoPrintSub");
+  if (sub) {
+    var fs = [];
+    if (f.prov) fs.push("Provincia: " + f.prov);
+    if (f.cargo) fs.push("Cargo: " + f.cargo);
+    if (f.estado) fs.push("Estado: " + f.estado);
+    if (f.obrero) fs.push("Obrero: " + f.obrero);
+    if (qq) fs.push("Busqueda: " + f.q);
+    sub.textContent = "Generado: " + new Date().toLocaleString("es-AR") + " · " + visibles + " de " + total + " registros" + (fs.length ? " · " + fs.join(" · ") : "");
+  }
+}
+function imprimirListadoCred() {
+  credListadoAplicar();
+  var prev = document.title;
+  document.title = "TEADEM - Listado de credenciales";
+  setTimeout(function() { window.print(); document.title = prev; }, 60);
+}
+function exportarListadoCredCSV() {
+  var cont = $("credListadoContenido");
+  if (!cont) return;
+  var filas = [];
+  cont.querySelectorAll("thead tr").forEach(function(tr) {
+    var cols = []; tr.querySelectorAll("th").forEach(function(th) { cols.push(tr.querySelectorAll("th").length ? th.textContent : ""); });
+    filas.push(cols);
+  });
+  cont.querySelectorAll("tbody tr[data-fila]").forEach(function(tr) {
+    if (tr.style.display === "none") return;
+    var cols = []; tr.querySelectorAll("td").forEach(function(td) { cols.push(td.textContent); });
+    filas.push(cols);
+  });
+  var csv = filas.map(function(cols) { return cols.map(function(c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
+  var blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "listado_credenciales_" + new Date().toISOString().slice(0, 10) + ".csv";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
+}
+/* ==================== fin listado credenciales ==================== */
 
 /* PG_FILIAL_BEGIN */
 var FILIAL = { abierta: false, id: 0, datos: null, tab: "datos", origen: "filiales", filtro: { q: "", estado: "" }, error: "" };
