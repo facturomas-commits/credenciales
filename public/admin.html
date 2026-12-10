@@ -749,7 +749,7 @@ function tblHead(title, count, type, extra) {
     chk = "<label class='chk-inact'><input type='checkbox' onchange='toggleInactivos(\"" + esc(type) + "\", this.checked)'" +
       (inactivosState[type] ? " checked" : "") + "> Incluir inactivos</label>";
   }
-  var buscar = type === "filiales" ? "aplicarFiltrosFiliales()" : "filterTbl(this)";
+  var buscar = type === "filiales" ? "aplicarFiltrosFiliales()" : ((type === "personas" || type === "miembros" || type === "obreros") ? ("aplicarFiltrosLista('" + type + "')") : "filterTbl(this)");
   return "<div class='tbl'><div class='tbl-h'><h3>" + esc(title) + " (" + num(count) + ")</h3>" +
     "<input type='text' placeholder='Buscar...' oninput='" + buscar + "'>" + chk +
     "<button class='btn btn-p btn-sm' onclick='nuevoItem(\"" + esc(type) + "\")'><i class='bi bi-plus-lg'></i> Nuevo</button></div>" +
@@ -820,6 +820,66 @@ function aplicarFiltrosFiliales() {
   });
 }
 
+var FILTROS_LISTAS = { personas: {}, miembros: {}, obreros: {} };
+function listaFiltroSel(tipo, k, label, opciones, valor) {
+  var st = FILTROS_LISTAS[tipo] || {};
+  var h = "<label style='display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text3);margin:6px 10px 6px 0'>" + esc(label) +
+    "<select class='fs' data-filtro='" + k + "' style='padding:6px 8px;font-size:12px;min-width:110px;max-width:210px' onchange='aplicarFiltrosLista(\"" + tipo + "\")'><option value=''>Todos</option>";
+  opciones.forEach(function(o) {
+    h += "<option value='" + esc(o.v) + "'" + (String(o.v) === String(valor || "") ? " selected" : "") + ">" + esc(o.t) + "</option>";
+  });
+  return h + "</select></label>";
+}
+function listaFiltrosBarra(tipo, defs) {
+  var st = FILTROS_LISTAS[tipo] || {};
+  var h = "<div style='display:flex;flex-wrap:wrap;align-items:center'>";
+  defs.forEach(function(d) { h += listaFiltroSel(tipo, d.k, d.label, d.opts, st[d.k]); });
+  return h + "</div>";
+}
+function aplicarFiltrosLista(tipo) {
+  var box = $("ld-" + tipo);
+  if (!box) return;
+  var st = FILTROS_LISTAS[tipo] || {};
+  var inp = box.querySelector(".tbl-h input[type=text]");
+  st.q = inp ? inp.value.toLowerCase().trim() : "";
+  box.querySelectorAll("select[data-filtro]").forEach(function(sel) { st[sel.getAttribute("data-filtro")] = sel.value; });
+  FILTROS_LISTAS[tipo] = st;
+  box.querySelectorAll("tbody tr[data-fila]").forEach(function(tr) {
+    var ok = true;
+    ["prov", "cab", "fil", "cargo", "resp"].forEach(function(k) {
+      if (st[k] && tr.getAttribute("data-" + k) !== st[k]) ok = false;
+    });
+    if (ok && st.q && (tr.textContent || "").toLowerCase().indexOf(st.q) < 0) ok = false;
+    tr.style.display = ok ? "" : "none";
+  });
+}
+function filialesMapa(fils) {
+  var m = {};
+  (fils || []).forEach(function(f) { m[String(f.id_filial)] = f; });
+  return m;
+}
+function opcionesUnicas(lista, fn) {
+  var vistos = {}, out = [];
+  (lista || []).forEach(function(x) {
+    var o = fn(x);
+    if (o && String(o.v) !== "" && !vistos[String(o.v)]) { vistos[String(o.v)] = 1; out.push(o); }
+  });
+  out.sort(function(a, b) { return String(a.t).localeCompare(String(b.t), "es"); });
+  return out;
+}
+function defsFiltrosFilial(tipo, fils) {
+  return [
+    { k: "prov", label: "Provincia", opts: opcionesUnicas(fils, function(f) { return f.provincia_nombre ? { v: f.provincia_nombre, t: f.provincia_nombre } : null; }) },
+    { k: "cab", label: "Cabecera", opts: opcionesUnicas(fils, function(f) { return f.id_cabecera ? { v: String(f.id_cabecera), t: f.cabecera_nombre || ("#" + f.id_cabecera) } : null; }) },
+    { k: "fil", label: "Filial", opts: opcionesUnicas(fils, function(f) { return f.id_filial ? { v: String(f.id_filial), t: f.nombre } : null; }) }
+  ];
+}
+function respDeFilial(f) {
+  if (!f || !f.responsable) return { id: "", nombre: "" };
+  var r = f.responsable;
+  return { id: String(r.id_persona || r.id_responsable || ""), nombre: (r.nombre_completo || "") + (r.dni ? " — DNI " + r.dni : "") };
+}
+
 function loadFiliales() {
   var el = $("ld-filiales");
   Promise.all([api(urlLista("filiales")), api("/cabeceras"), api("/responsables-filial")]).then(function(rr) {
@@ -878,38 +938,62 @@ function loadFiliales() {
 function loadAnexos() { loadList("anexos", "Anexos", ["nombre","filial_nombre","direccion"], ["Nombre","Filial","Direccion"], "id_anexo", true); }
 function loadPersonas() {
   var el = $("ld-personas");
-  api("/personas").then(function(r) {
-    if (!r || !r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
-    // Normalizacion v1: Filial y Ministerio se agregan solo si el endpoint los
-    // trae (backend viejo => no se muestran columnas vacias).
-    var conFilial = r.some(function(d) { return Object.prototype.hasOwnProperty.call(d, "filial_nombre"); });
-    var conMinisterio = r.some(function(d) { return Object.prototype.hasOwnProperty.call(d, "ministerio"); });
-    var h = tblHead("Personas", r.length, "personas");
-    h += "<thead><tr><th>Nombre</th><th>Apellido</th><th>DNI</th><th>Localidad</th>";
-    if (conFilial) h += "<th>Filial</th>";
-    if (conMinisterio) h += "<th>Ministerio</th>";
-    h += "<th>Estado</th><th></th></tr></thead><tbody>";
-    for (var i = 0; i < r.length; i++) {
-      var d = r[i];
+  Promise.all([api("/personas"), api("/filiales?incluir_inactivos=1")]).then(function(rr) {
+    var r = rr[0] || [], fils = rr[1] || [];
+    if (!r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
+    var fmap = filialesMapa(fils);
+    var defs = defsFiltrosFilial("personas", fils);
+    defs.push({ k: "cargo", label: "Cargo / Ministerio", opts: opcionesUnicas(r, function(d) { return d.ministerio ? { v: d.ministerio, t: d.ministerio } : null; }) });
+    defs.push({ k: "resp", label: "Responsable", opts: opcionesUnicas(fils, function(f) { var x = respDeFilial(f); return x.id ? { v: x.id, t: x.nombre } : null; }) });
+    var h = tblHead("Personas", r.length, "personas", listaFiltrosBarra("personas", defs));
+    h += "<thead><tr><th>Nombre</th><th>Apellido</th><th>DNI</th><th>Localidad</th><th>Filial</th><th>Provincia</th><th>Ministerio</th><th>Estado</th><th></th></tr></thead><tbody>";
+    r.forEach(function(d) {
       var idPersona = num(d.id_persona);
-      // Ficha v1: Editar abre la ficha como pagina completa (ya no el modal).
+      var f = fmap[String(d.id_filial)] || {};
+      var resp = respDeFilial(f);
       var btnE = "<button class='btn btn-o btn-sm' onclick='openFicha(" + idPersona + ")'><i class='bi bi-pencil'></i> Editar</button>";
       var btnM = "<button class='btn btn-o btn-sm' onclick='openMiembroForm(" + idPersona + ")'><i class='bi bi-person-check'></i> Miembro</button>";
       var btnF = "<button class='btn btn-o btn-sm' onclick='openFoto(\"personas\"," + idPersona + ")'><i class='bi bi-image'></i> Foto</button>";
       var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"personas\"," + idPersona + ")'>Eliminar</button>";
-      var cols = ["<strong>" + esc(d.nombre || "-") + "</strong>", esc(d.apellido || "-"), esc(d.dni || "-"), esc(d.localidad || "-")];
-      if (conFilial) cols.push(esc(d.filial_nombre || "-"));
-      if (conMinisterio) cols.push(esc(d.ministerio || "-"));
-      cols.push(estadoBadge(d));
-      cols.push(btnE + " " + btnM + " " + btnF + " " + btnD);
-      h += row(cols);
-    }
+      h += "<tr data-fila='1' data-prov='" + esc(f.provincia_nombre || "") + "' data-cab='" + esc(f.id_cabecera ? String(f.id_cabecera) : "") + "' data-fil='" + esc(d.id_filial ? String(d.id_filial) : "") + "' data-cargo='" + esc(d.ministerio || "") + "' data-resp='" + esc(resp.id) + "'>" +
+        "<td><strong>" + esc(d.nombre || "-") + "</strong></td><td>" + esc(d.apellido || "-") + "</td><td>" + esc(d.dni || "-") + "</td>" +
+        "<td>" + esc(d.localidad || "-") + "</td><td>" + esc(d.filial_nombre || "-") + "</td><td>" + esc(f.provincia_nombre || "-") + "</td>" +
+        "<td>" + esc(d.ministerio || "-") + "</td><td>" + estadoBadge(d) + "</td><td>" + btnE + " " + btnM + " " + btnF + " " + btnD + "</td></tr>";
+    });
     el.innerHTML = h + tblFoot();
+    aplicarFiltrosLista("personas");
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
-
 function loadMiembros() { loadListM("miembros", "Miembros"); }
-function loadObreros() { loadList("obreros", "Obreros", ["id_obrero","nombre_miembro","nombre_ministerio"], ["ID","Miembro","Ministerio"], "id_obrero", true); }
+function loadObreros() {
+  var el = $("ld-obreros");
+  Promise.all([api("/obreros"), api("/filiales?incluir_inactivos=1"), api("/miembros?incluir_inactivos=1")]).then(function(rr) {
+    var obs = rr[0] || [], fils = rr[1] || [], miem = rr[2] || [];
+    if (!obs.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
+    var fmap = filialesMapa(fils), mmap = {};
+    miem.forEach(function(m) { mmap[String(m.id_miembro)] = m; });
+    var defs = defsFiltrosFilial("obreros", fils);
+    defs.push({ k: "cargo", label: "Cargo / Tipo", opts: opcionesUnicas(obs, function(o) { return o.tipo_obrero ? { v: o.tipo_obrero, t: o.tipo_obrero } : null; }) });
+    defs.push({ k: "resp", label: "Responsable", opts: opcionesUnicas(fils, function(f) { var x = respDeFilial(f); return x.id ? { v: x.id, t: x.nombre } : null; }) });
+    var h = tblHead("Obreros", obs.length, "obreros", listaFiltrosBarra("obreros", defs));
+    h += "<thead><tr><th>Persona</th><th>DNI</th><th>Cargo / Tipo</th><th>Nivel</th><th>Filial</th><th>Provincia</th><th>Responsable</th><th>Estado</th><th></th></tr></thead><tbody>";
+    obs.forEach(function(o) {
+      var p = o.persona || {};
+      var m = mmap[String(o.id_miembro)] || {};
+      var idFil = num(o.filial && o.filial.id_filial) || num(m.id_filial);
+      var f = fmap[String(idFil)] || o.filial || {};
+      var resp = respDeFilial(f);
+      var nombre = ((p.apellido || "").trim() ? (p.apellido + ", " + (p.nombre || "")) : (p.nombre || "")).trim();
+      h += "<tr data-fila='1' data-prov='" + esc(f.provincia_nombre || "") + "' data-cab='" + esc(f.id_cabecera ? String(f.id_cabecera) : "") + "' data-fil='" + esc(idFil ? String(idFil) : "") + "' data-cargo='" + esc(o.tipo_obrero || "") + "' data-resp='" + esc(resp.id) + "'>" +
+        "<td><strong>" + esc(nombre || "-") + "</strong></td><td>" + esc(p.dni || "-") + "</td><td>" + esc(o.tipo_obrero || "-") + "</td><td>" + esc(o.nivel_autorizacion || "-") + "</td>" +
+        "<td>" + esc((o.filial && o.filial.nombre) || m.filial_nombre || "-") + "</td><td>" + esc(f.provincia_nombre || (o.filial && o.filial.provincia) || "-") + "</td>" +
+        "<td>" + esc(resp.nombre || "-") + "</td><td>" + estadoBadge(o) + "</td>" +
+        "<td>" + (p.id_persona ? "<button class='btn btn-o btn-sm' onclick='openFicha(" + num(p.id_persona) + ")'><i class='bi bi-pencil'></i> Ficha</button>" : "") + "</td></tr>";
+    });
+    el.innerHTML = h + tblFoot();
+    aplicarFiltrosLista("obreros");
+  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
+}
 function loadMinisterios() { loadList("ministerios", "Ministerios", ["nombre"], ["Nombre"], "id", false); }
 function loadUsuarios() { loadList("usuarios", "Usuarios", ["email","nombre_usuario"], ["Email","Usuario"], "id_usuario", false); }
 function loadRoles() { loadList("roles", "Roles", ["nombre_rol","nivel_jerarquico"], ["Rol","Nivel"], "id_rol", false); }
@@ -969,27 +1053,27 @@ function loadList(type, title, fields, labels, idField, showState) {
 
 function loadListM(type, title) {
   var el = $("ld-" + type);
-  return api(urlLista(type)).then(function(r) {
+  return Promise.all([api(urlLista(type)), api("/filiales?incluir_inactivos=1")]).then(function(rr) {
+    var r = rr[0] || [], fils = rr[1] || [], fmap = filialesMapa(fils);
     if (!r || !r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
-    var h = tblHead(title, r.length, type);
-    h += "<thead><tr><th>Persona</th><th>DNI</th><th>Filial</th><th>Estado</th><th></th></tr></thead><tbody>";
+    var defs = defsFiltrosFilial(type, fils);
+    defs.push({ k: "cargo", label: "Cargo / Ministerio", opts: opcionesUnicas(r, function(d) { var mi = d.ministerio || (d.persona && d.persona.ministerio) || ""; return mi ? { v: mi, t: mi } : null; }) });
+    defs.push({ k: "resp", label: "Responsable", opts: opcionesUnicas(fils, function(f) { var x = respDeFilial(f); return x.id ? { v: x.id, t: x.nombre } : null; }) });
+    var h = tblHead(title, r.length, type, listaFiltrosBarra(type, defs));
+    h += "<thead><tr><th>Persona</th><th>DNI</th><th>Filial</th><th>Provincia</th><th>Ministerio</th><th>Responsable</th><th>Estado</th><th></th></tr></thead><tbody>";
     r.forEach(function(d) {
       var p = d.persona || {};
       var idPersona = num(d.id_persona) || num(p.id_persona);
       var idMiembro = num(d.id_miembro);
       var idFilial = num(d.id_filial) || num(p.id_filial);
-      var idAnexo = num(d.id_anexo);
-      var nombre = (p.nombre || "") + " " + (p.apellido || "");
+      var f = fmap[String(idFilial)] || {};
+      var resp = respDeFilial(f);
       var nombreCorto = ((p.apellido || "").trim() ? (p.apellido + ", " + (p.nombre || "")).replace(/,\s*$/, "") : (p.nombre || "")).trim();
-      // Ficha v1: Editar abre la ficha de la persona (pagina completa).
       var acciones = "<button class='btn btn-o btn-sm' onclick='openFicha(" + idPersona + ")'><i class='bi bi-pencil'></i> Editar</button>";
       if (idMiembro) {
-        // Task-28: editor de pertenencia INLINE (filial/anexo/fechas/tipo/estado) sin modal.
         acciones += " <button class='btn btn-o btn-sm' id='btnMiembroEditar_" + idMiembro + "' onclick='miembrosListaEditar(" + idMiembro + ")'><i class='bi bi-person-gear'></i> Membresía</button>";
-        // Task-28: Transferir en pagina, sin modal (destino/fecha/motivo).
         acciones += " <button class='btn btn-o btn-sm' id='btnTransferirMiembro_" + idMiembro + "' onclick='miembrosListaTransferir(" + idMiembro + ")'><i class='bi bi-arrow-left-right'></i> Transferir</button>";
       }
-      // Adenda ficha v1: alta de obrero inline desde el listado de Miembros.
       var esObrero = !!d.es_obrero || num(d.id_obrero_activo) > 0;
       if (esObrero) {
         acciones += " <span class='badge bg-g'>Obrero</span>";
@@ -999,27 +1083,19 @@ function loadListM(type, title) {
       if (idMiembro) {
         acciones += " <button class='btn btn-d btn-sm' onclick='delItem(\"miembros\"," + idMiembro + ")'><i class='bi bi-person-dash'></i> Quitar</button>";
       }
-      h += "<tr data-miembro-id='" + idMiembro + "' data-id-persona='" + idPersona + "' data-id-filial='" + idFilial + "' data-id-anexo='" + idAnexo +
-        "' data-persona='" + esc(nombreCorto) + "' data-filial-nombre='" + esc(d.filial_nombre || "") +
-        "' data-fecha-ingreso='" + esc(d.fecha_ingreso || "") + "' data-fecha-baja='" + esc(d.fecha_baja || "") +
-        "' data-tipo-ingreso='" + esc(d.tipo_ingreso || "") + "' data-activo='" + esc(d.activo || "S") +
-        "' data-observaciones='" + esc(d.observaciones || "") + "'>" +
-        "<td>" + esc(nombre.trim()) + "</td>" +
-        "<td>" + esc(p.dni || "-") + "</td>" +
-        "<td>" + esc(d.filial_nombre || "-") + "</td>" +
-        "<td>" + estadoBadge(d) + "</td>" +
-        "<td class='miem-acciones'>" + acciones + "</td></tr>";
+      h += "<tr data-fila='1' data-miembro-id='" + idMiembro + "' data-id-persona='" + idPersona + "' data-id-filial='" + idFilial + "' data-id-anexo='" + num(d.id_anexo) + "' data-prov='" + esc(f.provincia_nombre || "") + "' data-cab='" + esc(f.id_cabecera ? String(f.id_cabecera) : "") + "' data-fil='" + esc(idFilial ? String(idFilial) : "") + "' data-cargo='" + esc(d.ministerio || "") + "' data-resp='" + esc(resp.id) + "' data-persona='" + esc(nombreCorto) + "' data-filial-nombre='" + esc(d.filial_nombre || "") + "' data-fecha-ingreso='" + esc(d.fecha_ingreso || "") + "' data-fecha-baja='" + esc(d.fecha_baja || "") + "' data-tipo-ingreso='" + esc(d.tipo_ingreso || "") + "' data-activo='" + esc(d.activo || "S") + "' data-observaciones='" + esc(d.observaciones || "") + "'>" +
+        "<td>" + esc(nombreCorto || "-") + "</td><td>" + esc(p.dni || "-") + "</td><td>" + esc(d.filial_nombre || "-") + "</td>" +
+        "<td>" + esc(f.provincia_nombre || "-") + "</td><td>" + esc(d.ministerio || "-") + "</td><td>" + esc(resp.nombre || "-") + "</td>" +
+        "<td>" + estadoBadge(d) + "</td><td class='miem-acciones'>" + acciones + "</td></tr>";
       if (idMiembro) {
-        h += "<tr class='fila-alta-obrero' id='altaObreroRow_" + idMiembro + "' style='display:none'><td colspan='5'></td></tr>";
+        h += "<tr class='fila-alta-obrero' id='altaObreroRow_" + idMiembro + "' style='display:none'><td colspan='8'></td></tr>";
       }
     });
-    // El editor de pertenencia/transferencia va ARRIBA de la tabla, visible al
-    // hacer click en la fila y a ancho completo en 390 (sin modal).
     el.innerHTML = "<div id='miembrosPaneles' class='miem-lista-paneles'></div>" + h + tblFoot();
     if (typeof renderMiembrosListaPaneles === "function") renderMiembrosListaPaneles();
+    aplicarFiltrosLista(type);
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
-
 var mType = "", mId = null;
 
 function loadResp(kind, title) {

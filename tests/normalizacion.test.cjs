@@ -177,14 +177,15 @@ test('admin.html: cada fila de los listados muestra badge Activo/Inactivo',()=>{
     assert.ok(src.includes('estadoBadge(d)'),from+' debe usar estadoBadge');
     assert.doesNotMatch(src,/dot g|dot r/,'sin el badge viejo en '+from);
   }
-  assert.ok(admin.includes('function loadObreros() { loadList("obreros"'),'obreros usa loadList');
-  assert.ok(admin.includes('["ID","Miembro","Ministerio"], "id_obrero", true)'),'obreros muestra estado (showState=true)');
+  const obrerosSrc=between(admin,'function loadObreros() {','function loadList(type');
+  assert.ok(obrerosSrc.includes('estadoBadge(o)')||obrerosSrc.includes('estadoBadge(d)'),'obreros muestra estado');
+  assert.ok(obrerosSrc.includes('aplicarFiltrosLista("obreros")'),'obreros con filtros');
 });
 
 test('admin.html: Personas muestra Filial y Ministerio si el endpoint los trae',()=>{
   const src=between(admin,'function loadPersonas()','function loadMiembros()');
-  assert.ok(src.includes('Object.prototype.hasOwnProperty.call(d, "filial_nombre")'),'detecta filial_nombre');
-  assert.ok(src.includes('Object.prototype.hasOwnProperty.call(d, "ministerio")'),'detecta ministerio');
+  assert.ok(src.includes('listaFiltrosBarra("personas"'),'Personas: barra de filtros');
+  assert.ok(src.includes('data-prov='),'Personas: atributo provincia para filtrar');
   assert.ok(src.includes('esc(d.filial_nombre || "-")'),'columna Filial escapada');
   assert.ok(src.includes('esc(d.ministerio || "-")'),'columna Ministerio escapada');
   assert.match(src,/<th>Filial<\/th>/);
