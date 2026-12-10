@@ -65,3 +65,14 @@ test("filial: Editar precarga cabecera/provincia/localidad y Agregar responsable
   assert.match(admin, /openForm\("resp-filial", null, \{ id_filial: FILIAL\.id \}\)/);
   assert.match(admin, /Agregar responsable/);
 });
+
+test("sesion persistente: restaura al recargar, expira y limpia al salir", () => {
+  assert.match(admin, /var SESSION_KEY = "teadem_sesion_v1"/);
+  assert.match(admin, /function guardarSesion\(\)/);
+  assert.match(admin, /function leerSesion\(\)/);
+  assert.match(admin, /function restaurarSesion\(\)/);
+  assert.match(admin, /function limpiarSesion\(\)/);
+  assert.match(admin, /try \{ restaurarSesion\(\); \}/);
+  assert.match(admin, /guardarSesion\(\);\r?\n      \$\("lp"\)/);
+  assert.match(admin, /function doLogout\(\) \{\r?\n  limpiarSesion\(\);/);
+});

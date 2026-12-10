@@ -435,6 +435,50 @@ function api(path, opt) {
   });
 }
 
+var SESSION_KEY = "teadem_sesion_v1";
+function tokenExpira(tok) {
+  try {
+    var b = String(tok || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    var p = JSON.parse(atob(b));
+    return Number(p.exp) || 0;
+  } catch (e) { return 0; }
+}
+function guardarSesion() {
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: TOKEN, nivel: NIVEL, exp: tokenExpira(TOKEN) })); } catch (e) {}
+}
+function leerSesion() {
+  try {
+    var raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    var s = JSON.parse(raw);
+    if (!s || !s.token) return null;
+    var exp = Number(s.exp) || tokenExpira(s.token);
+    if (exp && exp * 1000 <= Date.now()) { localStorage.removeItem(SESSION_KEY); return null; }
+    return s;
+  } catch (e) { return null; }
+}
+function limpiarSesion() {
+  try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+}
+function restaurarSesion() {
+  var s = leerSesion();
+  if (!s) return false;
+  TOKEN = s.token;
+  NIVEL = num(s.nivel);
+  var lp = $("lp"), app = $("app");
+  if (lp) lp.style.display = "none";
+  if (app) app.style.display = "block";
+  if (FILIAL_URL) {
+    openFilial(num(FILIAL_URL), { sinHistorial: true, origen: "filiales" });
+  } else if (PERSONA_URL) {
+    openFicha(PERSONA_URL === "nuevo" ? 0 : num(PERSONA_URL), { sinHistorial: true, origen: "personas" });
+  } else {
+    goPage(PAGINA_INICIAL);
+  }
+  enviarSesionAIframes();
+  return true;
+}
+
 function $(id) { return document.getElementById(id); }
 
 // Elemento del formulario de edicion (#mBody). Evita colisiones de id con paneles
@@ -469,6 +513,7 @@ function doLogin() {
     if (d.token) {
       TOKEN = d.token;
       NIVEL = num(d.nivel_maximo);
+      guardarSesion();
       $("lp").style.display = "none";
       $("app").style.display = "block";
       if (FILIAL_URL) {
@@ -490,6 +535,7 @@ function doLogin() {
 }
 
 function doLogout() {
+  limpiarSesion();
   TOKEN = "";
   NIVEL = 0;
   // Avisar a los modulos embebidos que la sesion del shell termino.
@@ -4908,12 +4954,15 @@ window.addEventListener("popstate", function () {
   goPageForzado(FICHA.origen || "personas");
 });
 window.addEventListener("beforeunload", function (e) {
-  if (fichaDirty()) {
+  if ((typeof fichaDirty === "function" && fichaDirty()) || (typeof editorDirty !== "undefined" && editorDirty)) {
     e.preventDefault();
     e.returnValue = "";
     return "";
   }
 });
+
+/* Sesion persistente: al recargar la web se restaura el login (si el JWT no expiro). */
+try { restaurarSesion(); } catch (e) { /* si falla queda el login */ }
 </script>
 </body>
 </html>
