@@ -242,6 +242,36 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
  .filial-filtros input.fi,.filial-filtros select.fs{width:100%}
  .filial-tabla-acc{white-space:normal}
 }
+/* ==================== Miembros v1: alta, edicion, transferencias e historial ==================== */
+.miem-sec-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.miem-sec-top h3{margin:0}
+.miem-acciones{white-space:nowrap}
+.miem-acciones .btn-sm{margin:1px 3px 1px 0}
+.miem-form{border:1px solid var(--brand);background:var(--brand-bg);border-radius:var(--radius);padding:14px;margin:10px 0 14px}
+.miem-form .ficha-grid{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}
+.miem-form textarea.fi{min-height:58px;resize:vertical}
+.miem-form-tit{font-size:12px;font-weight:700;color:var(--brand);text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.miem-radios{display:flex;gap:16px;flex-wrap:wrap;margin:2px 0 12px}
+.miem-radio{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--text2);cursor:pointer}
+.miem-radio input{accent-color:var(--brand);width:15px;height:15px}
+.miem-buscar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.miem-buscar .fi{flex:1 1 200px;width:auto}
+.miem-persona-sel{font-size:13px;padding:8px 12px;border:1px dashed var(--border);border-radius:var(--radius-sm);background:var(--surface2);margin-bottom:8px;color:var(--text);overflow-wrap:anywhere}
+.miem-persona-op{text-align:left;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius-sm);padding:8px 10px;font-size:12px;cursor:pointer;display:block;width:100%}
+.miem-persona-op:hover{border-color:var(--brand);background:var(--brand-bg)}
+.miem-persona-res{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.miem-fila-activa td{background:var(--brand-bg)!important}
+.miem-hist-wrap{overflow-x:auto}
+.miem-hint{font-size:11px;color:var(--text3);margin-top:6px}
+.miem-lista-paneles{margin-bottom:14px}
+.miem-lista-paneles:empty{display:none}
+@media(max-width:768px){
+ .miem-acciones{white-space:normal}
+ .miem-form .ficha-grid{grid-template-columns:1fr}
+ .miem-radios{gap:10px}
+ .miem-radio{flex:1 1 100%}
+ .miem-form{padding:12px}
+}
 </style>
 </head>
 <body>
@@ -939,7 +969,7 @@ function loadList(type, title, fields, labels, idField, showState) {
 
 function loadListM(type, title) {
   var el = $("ld-" + type);
-  api(urlLista(type)).then(function(r) {
+  return api(urlLista(type)).then(function(r) {
     if (!r || !r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
     var h = tblHead(title, r.length, type);
     h += "<thead><tr><th>Persona</th><th>DNI</th><th>Filial</th><th>Estado</th><th></th></tr></thead><tbody>";
@@ -947,8 +977,18 @@ function loadListM(type, title) {
       var p = d.persona || {};
       var idPersona = num(d.id_persona) || num(p.id_persona);
       var idMiembro = num(d.id_miembro);
+      var idFilial = num(d.id_filial) || num(p.id_filial);
+      var idAnexo = num(d.id_anexo);
+      var nombre = (p.nombre || "") + " " + (p.apellido || "");
+      var nombreCorto = ((p.apellido || "").trim() ? (p.apellido + ", " + (p.nombre || "")).replace(/,\s*$/, "") : (p.nombre || "")).trim();
       // Ficha v1: Editar abre la ficha de la persona (pagina completa).
       var acciones = "<button class='btn btn-o btn-sm' onclick='openFicha(" + idPersona + ")'><i class='bi bi-pencil'></i> Editar</button>";
+      if (idMiembro) {
+        // Task-28: editor de pertenencia INLINE (filial/anexo/fechas/tipo/estado) sin modal.
+        acciones += " <button class='btn btn-o btn-sm' id='btnMiembroEditar_" + idMiembro + "' onclick='miembrosListaEditar(" + idMiembro + ")'><i class='bi bi-person-gear'></i> Membresía</button>";
+        // Task-28: Transferir en pagina, sin modal (destino/fecha/motivo).
+        acciones += " <button class='btn btn-o btn-sm' id='btnTransferirMiembro_" + idMiembro + "' onclick='miembrosListaTransferir(" + idMiembro + ")'><i class='bi bi-arrow-left-right'></i> Transferir</button>";
+      }
       // Adenda ficha v1: alta de obrero inline desde el listado de Miembros.
       var esObrero = !!d.es_obrero || num(d.id_obrero_activo) > 0;
       if (esObrero) {
@@ -959,18 +999,24 @@ function loadListM(type, title) {
       if (idMiembro) {
         acciones += " <button class='btn btn-d btn-sm' onclick='delItem(\"miembros\"," + idMiembro + ")'><i class='bi bi-person-dash'></i> Quitar</button>";
       }
-      h += row([
-        esc((p.nombre || "") + " " + (p.apellido || "")),
-        esc(p.dni || "-"),
-        esc(d.filial_nombre || "-"),
-        estadoBadge(d),
-        acciones
-      ]);
+      h += "<tr data-miembro-id='" + idMiembro + "' data-id-persona='" + idPersona + "' data-id-filial='" + idFilial + "' data-id-anexo='" + idAnexo +
+        "' data-persona='" + esc(nombreCorto) + "' data-filial-nombre='" + esc(d.filial_nombre || "") +
+        "' data-fecha-ingreso='" + esc(d.fecha_ingreso || "") + "' data-fecha-baja='" + esc(d.fecha_baja || "") +
+        "' data-tipo-ingreso='" + esc(d.tipo_ingreso || "") + "' data-activo='" + esc(d.activo || "S") +
+        "' data-observaciones='" + esc(d.observaciones || "") + "'>" +
+        "<td>" + esc(nombre.trim()) + "</td>" +
+        "<td>" + esc(p.dni || "-") + "</td>" +
+        "<td>" + esc(d.filial_nombre || "-") + "</td>" +
+        "<td>" + estadoBadge(d) + "</td>" +
+        "<td class='miem-acciones'>" + acciones + "</td></tr>";
       if (idMiembro) {
         h += "<tr class='fila-alta-obrero' id='altaObreroRow_" + idMiembro + "' style='display:none'><td colspan='5'></td></tr>";
       }
     });
-    el.innerHTML = h + tblFoot();
+    // El editor de pertenencia/transferencia va ARRIBA de la tabla, visible al
+    // hacer click en la fila y a ancho completo en 390 (sin modal).
+    el.innerHTML = "<div id='miembrosPaneles' class='miem-lista-paneles'></div>" + h + tblFoot();
+    if (typeof renderMiembrosListaPaneles === "function") renderMiembrosListaPaneles();
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 
@@ -4511,6 +4557,7 @@ function filialRender() {
   h += "<div class='ftab-panel" + (tab === "cajas" ? " active" : "") + "' id='filialPanelCajas'>" + filialCajasHTML(d) + "</div>";
   cont.innerHTML = h;
   if (tab === "responsables") filialAplicarFiltroResp();
+  if (tab === "miembros") filialMiembroHidratar();
 }
 function filialHeaderHTML(f, d) {
   f = f || {}; d = d || {};
@@ -4592,6 +4639,7 @@ function filialMostrarTab(tab) {
     if (el) el.classList.toggle("active", k === tab);
   });
   if (tab === "responsables") filialAplicarFiltroResp();
+  if (tab === "miembros") filialMiembroHidratar();
 }
 function filialTablaHTML(headers, rows, icono, vacio) {
   if (!rows || !rows.length) {
@@ -4766,18 +4814,362 @@ function filialAbrirPersonaLink(ev, idPersona) {
   filialAbrirPersona(idPersona);
   return false;
 }
+function filialMiembroBuscarPorId(idMiembro) {
+  var list = (FILIAL.datos && Array.isArray(FILIAL.datos.miembros)) ? FILIAL.datos.miembros : [];
+  for (var i = 0; i < list.length; i++) {
+    if (filialEntero(list[i].id_miembro || list[i].id) === filialEntero(idMiembro)) return list[i];
+  }
+  return null;
+}
+function filialMiembroMsg(texto, tipo) {
+  MIEMBROS_FILIAL.msg = texto || "";
+  MIEMBROS_FILIAL.msgTipo = tipo || "";
+  var el = $("filialMiembroMsg");
+  if (el) { el.className = "ficha-msg " + (tipo || ""); el.textContent = texto || ""; }
+}
+var MIEMBROS_FILIAL = { alta: { abierto: false, persona: null, resultados: [] }, editId: 0, transId: 0, quitarId: 0, msg: "", msgTipo: "" };
+function filialMiembroRenderPanel() {
+  var p = $("filialPanelMiembros");
+  if (!p) return;
+  p.innerHTML = filialMiembrosHTML(FILIAL.datos || {});
+  filialMiembroHidratar();
+}
+function filialMiembroScrollPanel() {
+  var p = $("filialMiembroPaneles");
+  if (!p || !p.scrollIntoView) return;
+  try { p.scrollIntoView({ block: "center" }); } catch (e) { /* sin scroll */ }
+}
+// Rehidrata selects de los paneles abiertos (los catalogos se piden una sola vez).
+function filialMiembroHidratar() {
+  var st = MIEMBROS_FILIAL;
+  var pedir = false;
+  if (MIEM_EDIT_CTX["fmEdit"]) {
+    pedir = true;
+    miembrosCatalogoCargar().then(function () { if (MIEM_EDIT_CTX["fmEdit"]) miemPanelEditHidratar("fmEdit"); }).catch(function () {});
+  }
+  if (MIEM_TRANS_CTX["fmTrans"]) {
+    pedir = true;
+    miembrosCatalogoCargar().then(function () { if (MIEM_TRANS_CTX["fmTrans"]) miemPanelTransHidratar("fmTrans"); }).catch(function () {});
+  }
+  if (st.alta.abierto) filialMiembroPersonaRender();
+  return pedir;
+}
+function filialMiembroCerrarPaneles() {
+  MIEMBROS_FILIAL.alta.abierto = false;
+  MIEMBROS_FILIAL.editId = 0;
+  MIEMBROS_FILIAL.transId = 0;
+  MIEMBROS_FILIAL.quitarId = 0;
+  delete MIEM_EDIT_CTX["fmEdit"];
+  delete MIEM_TRANS_CTX["fmTrans"];
+  filialMiembroRenderPanel();
+}
+function filialMiembroAbrirAlta() {
+  var st = MIEMBROS_FILIAL;
+  st.alta.abierto = !st.alta.abierto;
+  st.editId = 0; st.transId = 0; st.quitarId = 0;
+  st.msg = ""; st.msgTipo = "";
+  st.alta.persona = null;
+  st.alta.resultados = [];
+  delete MIEM_EDIT_CTX["fmEdit"];
+  delete MIEM_TRANS_CTX["fmTrans"];
+  filialMiembroRenderPanel();
+  var inp = $("filialMiembroBuscar");
+  if (inp) inp.focus();
+}
+function filialMiembroAbrirEditar(idMiembro) {
+  var st = MIEMBROS_FILIAL, id = filialEntero(idMiembro);
+  var abrir = st.editId !== id;
+  st.editId = abrir ? id : 0;
+  st.transId = 0; st.quitarId = 0; st.alta.abierto = false;
+  st.msg = ""; st.msgTipo = "";
+  delete MIEM_EDIT_CTX["fmEdit"];
+  delete MIEM_TRANS_CTX["fmTrans"];
+  if (abrir) {
+    var m = filialMiembroBuscarPorId(id);
+    if (!m) { filialMiembroMsg("No se encontró el miembro en la ficha. Recargá la ficha e intentá de nuevo.", "err"); st.editId = 0; }
+    else {
+      MIEM_EDIT_CTX["fmEdit"] = {
+        id_miembro: id,
+        miembro: m,
+        filialActual: { id_filial: filialEntero(FILIAL.id), nombre: ((FILIAL.datos && FILIAL.datos.filial) || {}).nombre },
+        onOk: function () {
+          var msg = "Cambios del miembro guardados.";
+          MIEMBROS_FILIAL.editId = 0;
+          MIEMBROS_FILIAL.msg = msg;
+          MIEMBROS_FILIAL.msgTipo = "ok";
+          cargarFilialFicha().then(function () { filialMiembroMsg(msg, "ok"); });
+          toast("Miembro actualizado", true);
+        },
+        onCancel: function () { filialMiembroCerrarPaneles(); }
+      };
+    }
+  }
+  filialMiembroRenderPanel();
+  if (abrir) filialMiembroScrollPanel();
+  if (abrir && MIEM_EDIT_CTX["fmEdit"]) {
+    miembrosCatalogoCargar().then(function () { if (MIEM_EDIT_CTX["fmEdit"]) miemPanelEditHidratar("fmEdit"); }).catch(function (e) {
+      filialMiembroMsg("No se pudieron cargar filiales/anexos: " + ((e && e.message) || e), "err");
+    });
+  }
+}
+function filialMiembroAbrirTransferir(idMiembro) {
+  var st = MIEMBROS_FILIAL, id = filialEntero(idMiembro);
+  var abrir = st.transId !== id;
+  st.transId = abrir ? id : 0;
+  st.editId = 0; st.quitarId = 0; st.alta.abierto = false;
+  st.msg = ""; st.msgTipo = "";
+  delete MIEM_EDIT_CTX["fmEdit"];
+  delete MIEM_TRANS_CTX["fmTrans"];
+  if (abrir) {
+    var m = filialMiembroBuscarPorId(id);
+    if (!m) { filialMiembroMsg("No se encontró el miembro en la ficha. Recargá la ficha e intentá de nuevo.", "err"); st.transId = 0; }
+    else {
+      MIEM_TRANS_CTX["fmTrans"] = {
+        id_miembro: id,
+        miembro: m,
+        filialActual: { id_filial: filialEntero(FILIAL.id), nombre: ((FILIAL.datos && FILIAL.datos.filial) || {}).nombre },
+        onOk: function (t) {
+          var dest = t ? miemTransHacia(t) : "";
+          MIEMBROS_FILIAL.transId = 0;
+          MIEMBROS_FILIAL.msg = "Miembro transferido" + (dest && dest !== "-" ? " a " + dest : "") + ". Se actualizaron la ficha y el historial.";
+          MIEMBROS_FILIAL.msgTipo = "ok";
+          cargarFilialFicha().then(function () { filialMiembroMsg(MIEMBROS_FILIAL.msg, "ok"); });
+          toast("Miembro transferido", true);
+        },
+        onCancel: function () { filialMiembroCerrarPaneles(); }
+      };
+    }
+  }
+  filialMiembroRenderPanel();
+  if (abrir) filialMiembroScrollPanel();
+  if (abrir && MIEM_TRANS_CTX["fmTrans"]) {
+    miembrosCatalogoCargar().then(function () { if (MIEM_TRANS_CTX["fmTrans"]) miemPanelTransHidratar("fmTrans"); }).catch(function (e) {
+      filialMiembroMsg("No se pudieron cargar filiales/anexos: " + ((e && e.message) || e), "err");
+    });
+  }
+}
+function filialMiembroAbrirQuitar(idMiembro) {
+  var st = MIEMBROS_FILIAL, id = filialEntero(idMiembro);
+  st.quitarId = st.quitarId === id ? 0 : id;
+  st.editId = 0; st.transId = 0; st.alta.abierto = false;
+  st.msg = ""; st.msgTipo = "";
+  delete MIEM_EDIT_CTX["fmEdit"];
+  delete MIEM_TRANS_CTX["fmTrans"];
+  filialMiembroRenderPanel();
+  if (st.quitarId) filialMiembroScrollPanel();
+}
+function filialMiembroConfirmarQuitar() {
+  var st = MIEMBROS_FILIAL;
+  var m = filialMiembroBuscarPorId(st.quitarId);
+  if (!m) { filialMiembroMsg("No se encontró el miembro en la ficha. Recargá la ficha.", "err"); return; }
+  var id = filialEntero(m.id_miembro || m.id);
+  filialMiembroMsg("Quitando miembro de la filial...", "info");
+  var btn = $("filialMiembroQuitarBtn");
+  if (btn) btn.disabled = true;
+  api("/miembros/" + id, { method: "DELETE" }).then(function () {
+    var msg = "Miembro quitado de la filial. La persona y su ficha se mantienen.";
+    MIEMBROS_FILIAL.quitarId = 0;
+    MIEMBROS_FILIAL.msg = msg;
+    MIEMBROS_FILIAL.msgTipo = "ok";
+    cargarFilialFicha().then(function () { filialMiembroMsg(msg, "ok"); });
+    toast("Miembro quitado", true);
+  }).catch(function (e) {
+    if (btn) btn.disabled = false;
+    filialMiembroMsg("No se pudo quitar el miembro: " + ((e && e.message) || e), "err");
+  });
+}
+function filialMiembroAltaHTML() {
+  var per = MIEMBROS_FILIAL.alta.persona;
+  var idSel = per ? filialEntero(per.id_persona || per.id) : 0;
+  var nombreSel = per ? (filialNombreCompleto(per) || per.persona_nombre || ("Persona #" + idSel)) : "";
+  return "<div class='miem-form' id='filialMiembroAltaPanel'>" +
+    "<div class='miem-form-tit'><i class='bi bi-person-plus'></i> Agregar miembro a " + esc(((FILIAL.datos && FILIAL.datos.filial) || {}).nombre || "esta filial") + "</div>" +
+    "<div class='miem-persona-sel' id='filialMiembroPersonaSel'>" + (per ? ("Persona: <b>" + esc(nombreSel) + "</b>" + (per.dni ? " — DNI " + esc(per.dni) : "")) : "Sin persona seleccionada") + "</div>" +
+    "<input type='hidden' id='filialMiembroIdPersona' value='" + (idSel || "") + "'>" +
+    "<div class='fg'><label class='fl' for='filialMiembroBuscar'>Persona (apellido, nombre o DNI) *</label>" +
+    "<div class='miem-buscar'><input class='fi' id='filialMiembroBuscar' type='text' placeholder='Apellido, nombre o DNI' onkeydown='filialMiembroBuscarKey(event)'>" +
+    "<button type='button' class='btn btn-o btn-sm' id='filialMiembroBtnBuscar' onclick='filialMiembroBuscarPersona()'><i class='bi bi-search'></i> Buscar</button>" +
+    "<button type='button' class='btn btn-o btn-sm' onclick='filialMiembroLimpiarPersona()'><i class='bi bi-x-lg'></i> Limpiar</button></div></div>" +
+    "<div class='miem-persona-res' id='filialMiembroResultados'></div>" +
+    "<div class='ficha-grid'>" +
+    "<div class='fg'><label class='fl' for='filialMiembroFechaIngreso'>Fecha de ingreso *</label><input class='fi' type='date' id='filialMiembroFechaIngreso' value='" + esc(filialHoyISO()) + "'></div>" +
+    "<div class='fg'><label class='fl' for='filialMiembroTipoIngreso'>Tipo de ingreso *</label><input class='fi' id='filialMiembroTipoIngreso' placeholder='Bautismo, Transferencia, ...'></div>" +
+    "</div>" +
+    "<div class='ficha-acciones'><button class='btn btn-p' id='filialMiembroBtnCrear' onclick='filialMiembroCrear()'><i class='bi bi-check-lg'></i> Agregar miembro</button>" +
+    "<button class='btn btn-o' onclick='filialMiembroCerrarPaneles()'>Cancelar</button></div></div>";
+}
+function filialMiembroPersonaRender() {
+  var sel = $("filialMiembroPersonaSel");
+  if (!sel) return;
+  var per = MIEMBROS_FILIAL.alta.persona;
+  if (!per) { sel.textContent = "Sin persona seleccionada"; return; }
+  var id = filialEntero(per.id_persona || per.id);
+  var nombre = filialNombreCompleto(per) || per.persona_nombre || ("Persona #" + id);
+  sel.innerHTML = "Persona: <b>" + esc(nombre) + "</b>" + (per.dni ? " — DNI " + esc(per.dni) : "");
+  var hid = $("filialMiembroIdPersona");
+  if (hid) hid.value = id ? String(id) : "";
+}
+function filialMiembroBuscarKey(ev) {
+  if (ev && (ev.key === "Enter" || ev.keyCode === 13)) { ev.preventDefault(); filialMiembroBuscarPersona(); }
+}
+function filialMiembroBuscarPersona() {
+  var inp = $("filialMiembroBuscar"), box = $("filialMiembroResultados");
+  if (!inp || !box) return;
+  var valid = filialFiltroPersona(inp.value);
+  if (!valid.ok) { box.className = "ficha-msg warn"; box.textContent = valid.mensaje; return; }
+  box.className = "ficha-msg info";
+  box.textContent = "Buscando personas...";
+  api("/personas/buscar?q=" + encodeURIComponent(valid.q)).then(function (list) {
+    var arr = Array.isArray(list) ? list : (list && Array.isArray(list.personas) ? list.personas : []);
+    MIEMBROS_FILIAL.alta.resultados = arr.slice(0, 20);
+    filialMiembroResultadosRender();
+  }).catch(function (e) {
+    var b = $("filialMiembroResultados");
+    if (b) { b.className = "ficha-msg warn"; b.textContent = "La búsqueda de personas no está disponible: " + ((e && e.message) || e); }
+  });
+}
+function filialMiembroResultadosRender() {
+  var box = $("filialMiembroResultados");
+  if (!box) return;
+  var arr = MIEMBROS_FILIAL.alta.resultados || [];
+  if (!arr.length) { box.className = "ficha-msg warn"; box.textContent = "Sin resultados. Probá con apellido, nombre o DNI."; return; }
+  var h = "<div class='miem-persona-res'>";
+  arr.forEach(function (per, i) {
+    var nom = filialNombreCompleto(per) || per.persona_nombre || ("Persona #" + filialEntero(per.id_persona));
+    h += "<button type='button' class='miem-persona-op' id='filialMiembroOp_" + i + "' onclick='filialMiembroElegirPersona(" + i + ")'><b>" + esc(nom) + "</b>" +
+      (per.dni ? " — DNI " + esc(per.dni) : "") + (per.filial_nombre ? " · " + esc(per.filial_nombre) : "") + "</button>";
+  });
+  box.className = "ficha-msg info";
+  box.innerHTML = h + "</div><div class='ficha-subtit'>" + arr.length + " resultado(s). Elegí una persona.</div>";
+}
+function filialMiembroElegirPersona(i) {
+  var per = (MIEMBROS_FILIAL.alta.resultados || [])[filialEntero(i)];
+  if (!per) return;
+  MIEMBROS_FILIAL.alta.persona = per;
+  filialMiembroPersonaRender();
+  var box = $("filialMiembroResultados");
+  if (box) {
+    box.className = "ficha-msg ok";
+    box.textContent = "Persona seleccionada: " + (filialNombreCompleto(per) || per.persona_nombre || ("Persona #" + filialEntero(per.id_persona))) + (per.dni ? " — DNI " + per.dni : "") + ".";
+  }
+}
+function filialMiembroLimpiarPersona() {
+  MIEMBROS_FILIAL.alta.persona = null;
+  MIEMBROS_FILIAL.alta.resultados = [];
+  filialMiembroPersonaRender();
+  var inp = $("filialMiembroBuscar");
+  if (inp) inp.value = "";
+  var box = $("filialMiembroResultados");
+  if (box) { box.className = "ficha-msg info"; box.textContent = "Persona quitada. Buscá y elegí otra persona para el alta."; }
+}
+function filialMiembroCrear() {
+  var st = MIEMBROS_FILIAL;
+  var per = st.alta.persona;
+  var datos = {
+    id_persona: per ? filialEntero(per.id_persona || per.id) : 0,
+    id_filial: filialEntero(FILIAL.id),
+    fecha_ingreso: $("filialMiembroFechaIngreso") ? $("filialMiembroFechaIngreso").value : "",
+    tipo_ingreso: $("filialMiembroTipoIngreso") ? $("filialMiembroTipoIngreso").value : ""
+  };
+  var v = miemAltaValidar(datos);
+  if (!v.ok) { filialMiembroMsg(v.mensaje, "err"); return; }
+  filialMiembroMsg("Agregando miembro a la filial...", "info");
+  var btn = $("filialMiembroBtnCrear");
+  if (btn) btn.disabled = true;
+  api("/miembros", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v.body) }).then(function (res) {
+    var nombre = (res && res.persona_nombre) || (per ? (filialNombreCompleto(per) || per.persona_nombre) : "") || "La persona";
+    var msg = "Miembro agregado: " + nombre + ".";
+    st.alta.abierto = false;
+    st.alta.persona = null;
+    st.alta.resultados = [];
+    st.msg = msg;
+    st.msgTipo = "ok";
+    cargarFilialFicha().then(function () { filialMiembroMsg(msg, "ok"); });
+    toast("Miembro agregado", true);
+  }).catch(function (e) {
+    if (btn) btn.disabled = false;
+    filialMiembroMsg("No se pudo agregar el miembro: " + ((e && e.message) || e), "err");
+  });
+}
+function filialMiembroQuitarHTML(m) {
+  var id = filialEntero(m.id_miembro || m.id);
+  var nombre = m.persona_nombre || filialNombreCompleto(m.persona) || ("Persona #" + filialEntero(m.id_persona));
+  return "<div class='miem-form' id='filialMiembroQuitarPanel'>" +
+    "<div class='miem-form-tit'><i class='bi bi-person-dash'></i> Quitar miembro de la filial</div>" +
+    "<div class='ficha-confirm'><i class='bi bi-exclamation-triangle'></i><span>¿Quitar a <b>" + esc(nombre) + "</b> de esta filial? Se elimina la membresía actual; la persona y su ficha no se borran.</span></div>" +
+    "<div class='ficha-acciones'><button class='btn btn-d' id='filialMiembroQuitarBtn' onclick='filialMiembroConfirmarQuitar()'><i class='bi bi-person-dash'></i> Confirmar quitar</button>" +
+    "<button class='btn btn-o' onclick='filialMiembroCerrarPaneles()'>Cancelar</button></div></div>";
+}
 function filialMiembrosHTML(d) {
   var list = Array.isArray(d && d.miembros) ? d.miembros : [];
+  var st = MIEMBROS_FILIAL;
+  var h = "<div class='ficha-sec'><div class='miem-sec-top'><h3>Miembros (" + list.length + ")</h3>" +
+    "<div class='ficha-acciones' style='margin:0'><button class='btn btn-p btn-sm' id='filialMiembroBtnAlta' onclick='filialMiembroAbrirAlta()'><i class='bi bi-person-plus'></i> Agregar miembro</button></div></div>" +
+    "<div class='ficha-subtit' style='margin:0 0 10px'>Click en la persona abre su ficha · Editar pertenencia, Transferir y Quitar sin salir de la filial.</div>" +
+    "<div class='ficha-msg " + esc(st.msgTipo) + "' id='filialMiembroMsg'>" + esc(st.msg) + "</div>";
+  if (st.alta.abierto) h += filialMiembroAltaHTML();
   var rows = list.map(function (m) {
+    var idMiembro = filialEntero(m.id_miembro || m.id);
     var idPersona = filialEntero(m.id_persona || (m.persona && m.persona.id_persona));
     var dni = m.persona_dni || (m.persona && m.persona.dni) || "";
-    return "<tr><td><a class='filial-link' href='#' onclick='return filialAbrirPersonaLink(event," + idPersona + ")' title='Abrir ficha de la persona'><strong>" +
-      esc(m.persona_nombre || filialNombreCompleto(m.persona) || ("Persona #" + idPersona)) + "</strong></a></td>" +
-      "<td>" + esc(dni || "-") + "</td><td>" + esc(filialFecha(m.fecha_ingreso)) + "</td><td>" + esc(m.tipo_ingreso || "-") + "</td>" +
-      "<td>" + esc(m.ministerio || "-") + "</td><td>" + (filialActivo(m.activo) ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td></tr>";
+    var nombre = m.persona_nombre || filialNombreCompleto(m.persona) || ("Persona #" + idPersona);
+    var anexo = filialEntero(m.id_anexo);
+    var activa = st.editId === idMiembro || st.transId === idMiembro || st.quitarId === idMiembro;
+    var fila = "<tr data-miembro-id='" + idMiembro + "'" + (activa ? " class='miem-fila-activa'" : "") + "><td><a class='filial-link' href='#' onclick='return filialAbrirPersonaLink(event," + idPersona + ")' title='Abrir ficha de la persona'><strong>" +
+      esc(nombre) + "</strong></a></td>" +
+      "<td>" + esc(dni || "-") + "</td>" +
+      "<td>" + esc(m.anexo_nombre || (anexo ? ("Anexo #" + anexo) : "-")) + "</td>" +
+      "<td>" + esc(filialFecha(m.fecha_ingreso)) + "</td>" +
+      "<td>" + esc(m.tipo_ingreso || "-") + "</td>" +
+      "<td>" + esc(m.ministerio || "-") + "</td>" +
+      "<td>" + (filialActivo(m.activo) ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td>" +
+      "<td class='miem-acciones'>" + (idMiembro ? (
+        "<button class='btn btn-o btn-sm' id='filialMiembroEdit_" + idMiembro + "' onclick='filialMiembroAbrirEditar(" + idMiembro + ")'><i class='bi bi-pencil'></i> Editar</button>" +
+        "<button class='btn btn-o btn-sm' id='filialMiembroTrans_" + idMiembro + "' onclick='filialMiembroAbrirTransferir(" + idMiembro + ")'><i class='bi bi-arrow-left-right'></i> Transferir</button>" +
+        "<button class='btn btn-o btn-sm' id='filialMiembroQuitar_" + idMiembro + "' onclick='filialMiembroAbrirQuitar(" + idMiembro + ")'><i class='bi bi-person-dash'></i> Quitar</button>"
+      ) : "<span class='ficha-subtit' style='margin:0'>Sin id de miembro</span>") + "</td></tr>";
+    return fila;
   });
-  return "<div class='ficha-sec'><div class='filial-sec-top'><h3>Miembros (" + list.length + ")</h3><span class='ficha-subtit' style='margin:0'>Click en la persona abre su ficha</span></div>" +
-    filialTablaHTML(["Persona", "DNI", "Ingreso", "Tipo de ingreso", "Ministerio", "Estado"], rows, "bi-people", "Sin miembros registrados en esta filial.") + "</div>";
+  h += filialTablaHTML(
+    ["Persona", "DNI", "Anexo", "Ingreso", "Tipo de ingreso", "Ministerio", "Estado", "Acciones"],
+    rows, "bi-people", "Sin miembros registrados en esta filial."
+  );
+  // Paneles inline FUERA de la tabla (ancho completo y responsive 390): editar,
+  // transferir y confirmar quitar. La fila del miembro queda resaltada.
+  var paneles = "";
+  if (st.editId) {
+    var mEdit = filialMiembroBuscarPorId(st.editId);
+    if (mEdit) paneles += miemPanelEditHTML("fmEdit", mEdit, (mEdit.persona_nombre || filialNombreCompleto(mEdit.persona) || ("Miembro #" + st.editId)));
+  }
+  if (st.transId) {
+    var mTrans = filialMiembroBuscarPorId(st.transId);
+    if (mTrans) {
+      var anexoTrans = filialEntero(mTrans.id_anexo);
+      var origenTrans = "Origen: " + (((FILIAL.datos && FILIAL.datos.filial) || {}).nombre || ("Filial #" + FILIAL.id)) + (anexoTrans ? " · Anexo #" + anexoTrans : "");
+      paneles += miemPanelTransHTML("fmTrans", mTrans, (mTrans.persona_nombre || filialNombreCompleto(mTrans.persona) || ("Miembro #" + st.transId)), origenTrans);
+    }
+  }
+  if (st.quitarId) {
+    var mQuitar = filialMiembroBuscarPorId(st.quitarId);
+    if (mQuitar) paneles += filialMiembroQuitarHTML(mQuitar);
+  }
+  h += "<div id='filialMiembroPaneles' class='miem-lista-paneles'>" + paneles + "</div>";
+  h += "</div>";
+  h += filialTransferenciasHTML(d);
+  return h;
+}
+function filialTransferenciasHTML(d) {
+  var list = Array.isArray(d && d.transferencias) ? d.transferencias : [];
+  var rows = list.map(function (t) {
+    return "<tr data-transferencia-id='" + filialEntero(t.id_transferencia) + "'><td>" + esc(miemTransFecha(t)) + "</td>" +
+      "<td><strong>" + esc(miemTransPersona(t)) + "</strong></td>" +
+      "<td>" + esc(miemTransDesde(t)) + "</td>" +
+      "<td>" + esc(miemTransHacia(t)) + "</td>" +
+      "<td>" + esc(t.motivo || "-") + "</td></tr>";
+  });
+  return "<div class='ficha-sec'><div class='miem-sec-top'><h3>Historial de transferencias (" + list.length + ")</h3>" +
+    "<span class='ficha-subtit' style='margin:0'>Transferencias con origen o destino en esta filial</span></div>" +
+    filialTablaHTML(["Fecha", "Persona", "Desde", "Hacia", "Motivo"], rows, "bi-arrow-left-right", "Sin transferencias registradas para esta filial.") + "</div>";
 }
 
 /* ---------- Pestana Obreros ---------- */
@@ -4930,6 +5322,443 @@ function respLimpiarPersona() {
   if (box) { box.className = "ficha-msg info"; box.textContent = "Persona quitada. Buscá y elegí otra para el responsable."; }
 }
 /* PG_FILIAL_END */
+
+/* MIEMBROS_HELPERS_BEGIN */
+// Task-28: helpers PUROS de la seccion Miembros (sin DOM ni red). Se prueban
+// aislados con vm en tests/miembros-transferencia.test.cjs.
+function miemEntero(v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
+function miemTexto(v) { return String(v == null ? "" : v).trim(); }
+function miemFechaISO(v) {
+  var s = miemTexto(v).slice(0, 10);
+  var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
+  if (m) return m[3] + "-" + m[2] + "-" + m[1];
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
+}
+function miemFechaValida(v) { return miemFechaISO(v) !== ""; }
+function miemActivo(v) {
+  var s = miemTexto(v).toUpperCase();
+  return !(s === "N" || s === "0" || s === "FALSE" || s === "INACTIVO");
+}
+// Valida exactamente UN destino de transferencia: filial | anexo | externo.
+function miemTransValidar(tipo, valor, origen) {
+  var t = miemTexto(tipo).toLowerCase();
+  origen = origen || {};
+  if (t !== "filial" && t !== "anexo" && t !== "externo") {
+    return { ok: false, mensaje: "Elegí el destino: Filial, Anexo u Otra institución.", campo: "", body: null };
+  }
+  if (t === "externo") {
+    var inst = miemTexto(valor);
+    if (inst.length < 2) return { ok: false, mensaje: "Ingresá el nombre de la institución destino (mínimo 2 caracteres).", campo: "institucion_externa", body: null };
+    if (inst.length > 150) return { ok: false, mensaje: "La institución destino no puede superar los 150 caracteres.", campo: "institucion_externa", body: null };
+    return { ok: true, mensaje: "", campo: "institucion_externa", body: { institucion_externa: inst } };
+  }
+  var id = miemEntero(valor);
+  if (id <= 0) return { ok: false, mensaje: t === "filial" ? "Elegí la filial destino." : "Elegí el anexo destino.", campo: t === "filial" ? "id_filial" : "id_anexo", body: null };
+  var origenTipo = miemTexto(origen.tipo).toLowerCase();
+  if (origenTipo === t && miemEntero(origen.id) === id) {
+    return { ok: false, mensaje: "El destino debe ser distinto del actual.", campo: t === "filial" ? "id_filial" : "id_anexo", body: null };
+  }
+  return { ok: true, mensaje: "", campo: t === "filial" ? "id_filial" : "id_anexo", body: t === "filial" ? { id_filial: id } : { id_anexo: id } };
+}
+// Body para POST /miembros/:id/transferir (fecha y motivo opcionales).
+function miemTransBody(tipo, valor, fecha, motivo, origen) {
+  var v = miemTransValidar(tipo, valor, origen);
+  if (!v.ok) return null;
+  var body = {};
+  Object.keys(v.body).forEach(function (k) { body[k] = v.body[k]; });
+  var f = miemFechaISO(fecha);
+  if (f) body.fecha = f;
+  var m = miemTexto(motivo);
+  if (m) body.motivo = m.slice(0, 300);
+  return body;
+}
+// Formato tolerante del historial de transferencias: el backend devuelve
+// persona_nombre plano y filial_origen_nombre / anexo_origen_nombre /
+// filial_destino_nombre / anexo_destino_nombre / institucion_externa.
+function miemTransPersona(t) {
+  t = t || {};
+  var n = miemTexto(t.persona_nombre);
+  if (n) return n;
+  var p = t.persona || {};
+  var ape = miemTexto(p.apellido), nom = miemTexto(p.nombre);
+  if (ape && nom) return ape + ", " + nom;
+  if (ape || nom) return ape || nom;
+  return miemEntero(t.id_persona) ? ("Persona #" + miemEntero(t.id_persona)) : "-";
+}
+function miemTransDesde(t) {
+  t = t || {};
+  var f = miemTexto(t.filial_origen_nombre), a = miemTexto(t.anexo_origen_nombre);
+  if (f && a) return f + " / " + a;
+  return f || a || miemTexto(t.origen_nombre) || "-";
+}
+function miemTransHacia(t) {
+  t = t || {};
+  var inst = miemTexto(t.institucion_externa);
+  var f = miemTexto(t.filial_destino_nombre), a = miemTexto(t.anexo_destino_nombre);
+  if (inst && !f && !a) return "Otra institución: " + inst;
+  if (f && a) return f + " / " + a;
+  if (f || a) return f || a;
+  return inst ? ("Otra institución: " + inst) : (miemTexto(t.destino_nombre) || "-");
+}
+function miemTransFecha(t) {
+  t = t || {};
+  return miemFechaISO(t.fecha) || miemFechaISO(t.fecha_registro) || "-";
+}
+// Validacion del editor de pertenencia (PUT /miembros/:id).
+function miemEditValidar(c) {
+  c = c || {};
+  var body = {};
+  var idFilial = miemEntero(c.id_filial);
+  if (idFilial <= 0) return { ok: false, mensaje: "Elegí la filial del miembro.", campo: "id_filial", body: null };
+  body.id_filial = idFilial;
+  var idAnexo = miemEntero(c.id_anexo);
+  body.id_anexo = idAnexo > 0 ? idAnexo : 0;
+  var fi = miemFechaISO(c.fecha_ingreso);
+  if (miemTexto(c.fecha_ingreso) && !fi) return { ok: false, mensaje: "La fecha de ingreso no es válida (AAAA-MM-DD).", campo: "fecha_ingreso", body: null };
+  if (fi) body.fecha_ingreso = fi;
+  var fb = miemFechaISO(c.fecha_baja);
+  if (miemTexto(c.fecha_baja) && !fb) return { ok: false, mensaje: "La fecha de baja no es válida (AAAA-MM-DD).", campo: "fecha_baja", body: null };
+  body.fecha_baja = fb || "";
+  if (fi && fb && fb < fi) return { ok: false, mensaje: "La fecha de baja no puede ser anterior a la fecha de ingreso.", campo: "fecha_baja", body: null };
+  body.tipo_ingreso = miemTexto(c.tipo_ingreso).slice(0, 80);
+  body.activo = miemTexto(c.activo).toUpperCase() === "N" ? "N" : "S";
+  body.observaciones = miemTexto(c.observaciones).slice(0, 300);
+  return { ok: true, mensaje: "", campo: "", body: body };
+}
+// Validacion del alta de miembro desde la ficha de Filial (POST /miembros).
+function miemAltaValidar(c) {
+  c = c || {};
+  var idPersona = miemEntero(c.id_persona);
+  if (idPersona <= 0) return { ok: false, mensaje: "Buscá y elegí la persona que se suma a la filial.", campo: "id_persona", body: null };
+  var idFilial = miemEntero(c.id_filial);
+  if (idFilial <= 0) return { ok: false, mensaje: "Falta la filial destino del alta.", campo: "id_filial", body: null };
+  var fi = miemFechaISO(c.fecha_ingreso);
+  if (!fi) return { ok: false, mensaje: "Ingresá una fecha de ingreso válida (AAAA-MM-DD).", campo: "fecha_ingreso", body: null };
+  var tipo = miemTexto(c.tipo_ingreso);
+  if (!tipo) return { ok: false, mensaje: "Elegí el tipo de ingreso (Bautismo, Transferencia, etc.).", campo: "tipo_ingreso", body: null };
+  var body = { id_persona: idPersona, id_filial: idFilial, fecha_ingreso: fi, tipo_ingreso: tipo.slice(0, 80), activo: "S" };
+  if (miemEntero(c.id_anexo) > 0) body.id_anexo = miemEntero(c.id_anexo);
+  return { ok: true, mensaje: "", campo: "", body: body };
+}
+/* MIEMBROS_HELPERS_END */
+
+/* MIEMBROS_CAT_BEGIN */
+// Catalogos de destino (filiales y anexos) para los editores de pertenencia y
+// transferencia. Se cargan UNA sola vez y bajo demanda al abrir un panel: la ficha
+// de filial sigue haciendo una sola llamada a /filiales/:id/ficha.
+var MIEMBROS_CAT = { filiales: [], anexos: [], cargados: false, cargando: null };
+function miembrosCatalogoCargar() {
+  if (MIEMBROS_CAT.cargados) return Promise.resolve(MIEMBROS_CAT);
+  if (MIEMBROS_CAT.cargando) return MIEMBROS_CAT.cargando;
+  MIEMBROS_CAT.cargando = Promise.all([api("/filiales"), api("/anexos")]).then(function (rr) {
+    MIEMBROS_CAT.filiales = Array.isArray(rr[0]) ? rr[0] : [];
+    MIEMBROS_CAT.anexos = Array.isArray(rr[1]) ? rr[1] : [];
+    MIEMBROS_CAT.cargados = true;
+    MIEMBROS_CAT.cargando = null;
+    return MIEMBROS_CAT;
+  }).catch(function (e) {
+    MIEMBROS_CAT.cargando = null;
+    throw e;
+  });
+  return MIEMBROS_CAT.cargando;
+}
+function miembrosCatalogoRefrescar() {
+  MIEMBROS_CAT.cargados = false;
+  MIEMBROS_CAT.cargando = null;
+  return miembrosCatalogoCargar();
+}
+function miembrosOpcionesFiliales(selected, extra) {
+  var sel = miemEntero(selected), vistos = {}, h = "";
+  var list = (MIEMBROS_CAT.filiales || []).slice();
+  if (extra && miemEntero(extra.id_filial)) {
+    var existe = list.some(function (x) { return miemEntero(x.id_filial) === miemEntero(extra.id_filial); });
+    if (!existe) list.unshift(extra);
+  }
+  list.forEach(function (f) {
+    var id = miemEntero(f.id_filial);
+    if (!id || vistos[id]) return;
+    vistos[id] = 1;
+    h += "<option value='" + id + "'" + (id === sel ? " selected" : "") + ">" + esc(f.nombre || ("Filial #" + id)) + "</option>";
+  });
+  if (!h) h = "<option value='0'>Sin filiales disponibles</option>";
+  return h;
+}
+function miembrosOpcionesAnexos(selected, idFilial, todos) {
+  var sel = miemEntero(selected), k = miemEntero(idFilial), h = "<option value='0'>Sin anexo</option>";
+  (MIEMBROS_CAT.anexos || []).forEach(function (a) {
+    var id = miemEntero(a.id_anexo);
+    if (!id) return;
+    if (!todos && k && miemEntero(a.id_filial) !== k) return;
+    h += "<option value='" + id + "'" + (id === sel ? " selected" : "") + ">" + esc(a.nombre || ("Anexo #" + id)) + (a.filial_nombre ? " — " + esc(a.filial_nombre) : "") + "</option>";
+  });
+  return h;
+}
+/* MIEMBROS_CAT_END */
+
+/* MIEMBROS_PANELES_BEGIN */
+// Paneles INLINE compartidos por la ficha de Filial y la lista global de Miembros.
+// Cada panel lleva un prefijo de ids y su contexto en MIEM_EDIT_CTX / MIEM_TRANS_CTX.
+var MIEM_EDIT_CTX = {}, MIEM_TRANS_CTX = {};
+function miemPanelMsg(prefix, texto, tipo) {
+  var el = $(prefix + "Msg");
+  if (el) { el.className = "ficha-msg " + (tipo || "info"); el.textContent = texto || ""; }
+}
+function miemPanelEditHTML(prefix, m, nombre) {
+  m = m || {};
+  var activo = miemActivo(m.activo === undefined ? "S" : m.activo);
+  return "<div class='miem-form' id='" + prefix + "Panel'>" +
+    "<div class='miem-form-tit'><i class='bi bi-pencil'></i> Editar membresía: " + esc(nombre || "") + "</div>" +
+    "<div class='ficha-grid'>" +
+    "<div class='fg'><label class='fl' for='" + prefix + "Filial'>Filial *</label><select class='fi' id='" + prefix + "Filial' onchange='miemEditFilialChange(\"" + prefix + "\")'><option value='0'>Cargando filiales...</option></select></div>" +
+    "<div class='fg'><label class='fl' for='" + prefix + "Anexo'>Anexo (opcional)</label><select class='fi' id='" + prefix + "Anexo'><option value='0'>Sin anexo</option></select></div>" +
+    "<div class='fg'><label class='fl' for='" + prefix + "Ingreso'>Fecha de ingreso</label><input class='fi' type='date' id='" + prefix + "Ingreso' value='" + esc(filialFechaISO(m.fecha_ingreso)) + "'></div>" +
+    "<div class='fg'><label class='fl' for='" + prefix + "Baja'>Fecha de baja</label><input class='fi' type='date' id='" + prefix + "Baja' value='" + esc(filialFechaISO(m.fecha_baja)) + "'></div>" +
+    "<div class='fg'><label class='fl' for='" + prefix + "Tipo'>Tipo de ingreso</label><input class='fi' id='" + prefix + "Tipo' value='" + esc(m.tipo_ingreso || "") + "' placeholder='Bautismo, Transferencia, ...'></div>" +
+    "<div class='fg'><label class='fl' for='" + prefix + "Activo'>Estado</label><select class='fi' id='" + prefix + "Activo'><option value='S'" + (activo ? " selected" : "") + ">Activo</option><option value='N'" + (activo ? "" : " selected") + ">Inactivo</option></select></div>" +
+    "<div class='fg ficha-fg-full'><label class='fl' for='" + prefix + "Obs'>Observaciones</label><textarea class='fi' id='" + prefix + "Obs' maxlength='300'>" + esc(m.observaciones || "") + "</textarea></div>" +
+    "</div>" +
+    "<div class='ficha-msg' id='" + prefix + "Msg'></div>" +
+    "<div class='ficha-acciones'><button class='btn btn-p' id='" + prefix + "BtnGuardar' onclick='miemEditGuardar(\"" + prefix + "\")'><i class='bi bi-save'></i> Guardar cambios</button>" +
+    "<button class='btn btn-o' onclick='miemPanelCancelar(\"" + prefix + "\")'>Cancelar</button></div></div>";
+}
+function miemEditFilialChange(prefix) {
+  var ctx = MIEM_EDIT_CTX[prefix];
+  var sf = $(prefix + "Filial"), sa = $(prefix + "Anexo");
+  if (!sa) return;
+  var actual = miemEntero(sa.value);
+  if (ctx && ctx.inicial) { actual = miemEntero((ctx.miembro || {}).id_anexo); ctx.inicial = false; }
+  sa.innerHTML = miembrosOpcionesAnexos(actual, sf ? miemEntero(sf.value) : 0, false);
+}
+function miemPanelEditHidratar(prefix) {
+  var ctx = MIEM_EDIT_CTX[prefix];
+  if (!ctx) return;
+  var sf = $(prefix + "Filial");
+  if (!sf) return;
+  if (!MIEMBROS_CAT.cargados) { sf.innerHTML = "<option value='0'>Cargando filiales...</option>"; return; }
+  var m = ctx.miembro || {};
+  sf.innerHTML = miembrosOpcionesFiliales(miemEntero(m.id_filial), ctx.filialActual);
+  ctx.inicial = true;
+  miemEditFilialChange(prefix);
+}
+function miemEditGuardar(prefix) {
+  var ctx = MIEM_EDIT_CTX[prefix];
+  if (!ctx) { miemPanelMsg(prefix, "El editor ya no está disponible. Reabrilo.", "err"); return; }
+  var datos = {
+    id_filial: $(prefix + "Filial") ? $(prefix + "Filial").value : 0,
+    id_anexo: $(prefix + "Anexo") ? $(prefix + "Anexo").value : 0,
+    fecha_ingreso: $(prefix + "Ingreso") ? $(prefix + "Ingreso").value : "",
+    fecha_baja: $(prefix + "Baja") ? $(prefix + "Baja").value : "",
+    tipo_ingreso: $(prefix + "Tipo") ? $(prefix + "Tipo").value : "",
+    activo: $(prefix + "Activo") ? $(prefix + "Activo").value : "S",
+    observaciones: $(prefix + "Obs") ? $(prefix + "Obs").value : ""
+  };
+  var v = miemEditValidar(datos);
+  if (!v.ok) { miemPanelMsg(prefix, v.mensaje, "err"); return; }
+  miemPanelMsg(prefix, "Guardando cambios del miembro...", "info");
+  var btn = $(prefix + "BtnGuardar");
+  if (btn) btn.disabled = true;
+  api("/miembros/" + miemEntero(ctx.id_miembro), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v.body) }).then(function () {
+    delete MIEM_EDIT_CTX[prefix];
+    if (typeof ctx.onOk === "function") ctx.onOk();
+  }).catch(function (e) {
+    if (btn) btn.disabled = false;
+    miemPanelMsg(prefix, "No se pudo guardar el miembro: " + ((e && e.message) || e), "err");
+  });
+}
+function miemPanelTransHTML(prefix, m, nombre, origen) {
+  var radios = [
+    ["filial", "Filial"], ["anexo", "Anexo"], ["externo", "Otra institución"]
+  ].map(function (x) {
+    return "<label class='miem-radio'><input type='radio' name='" + prefix + "Destino' id='" + prefix + "Destino_" + x[0] + "' value='" + x[0] + "'" + (x[0] === "filial" ? " checked" : "") + " onchange='miemPanelTransDestino(\"" + prefix + "\",\"" + x[0] + "\")'> " + x[1] + "</label>";
+  }).join("");
+  return "<div class='miem-form' id='" + prefix + "Panel'>" +
+    "<div class='miem-form-tit'><i class='bi bi-arrow-left-right'></i> Transferir miembro: " + esc(nombre || "") + "</div>" +
+    "<div class='ficha-subtit' style='margin:-4px 0 10px'>" + esc(origen || "") + "</div>" +
+    "<div class='miem-radios' role='radiogroup' aria-label='Destino de la transferencia'>" + radios + "</div>" +
+    "<div class='ficha-grid'>" +
+    "<div class='fg' id='" + prefix + "FilialWrap'><label class='fl' for='" + prefix + "Filial'>Filial destino *</label><select class='fi' id='" + prefix + "Filial'><option value='0'>Cargando filiales...</option></select></div>" +
+    "<div class='fg' id='" + prefix + "AnexoWrap' style='display:none'><label class='fl' for='" + prefix + "Anexo'>Anexo destino *</label><select class='fi' id='" + prefix + "Anexo'><option value='0'>Sin anexo</option></select></div>" +
+    "<div class='fg' id='" + prefix + "InstitucionWrap' style='display:none'><label class='fl' for='" + prefix + "Institucion'>Institución destino *</label><input class='fi' id='" + prefix + "Institucion' maxlength='150' placeholder='Nombre de la institución destino'></div>" +
+    "<div class='fg'><label class='fl' for='" + prefix + "Fecha'>Fecha *</label><input class='fi' type='date' id='" + prefix + "Fecha' value='" + esc(filialHoyISO()) + "'></div>" +
+    "<div class='fg ficha-fg-full'><label class='fl' for='" + prefix + "Motivo'>Motivo</label><textarea class='fi' id='" + prefix + "Motivo' maxlength='300' placeholder='Motivo de la transferencia (opcional)'></textarea></div>" +
+    "</div>" +
+    "<div class='ficha-msg' id='" + prefix + "Msg'></div>" +
+    "<div class='ficha-acciones'><button class='btn btn-p' id='" + prefix + "BtnGuardar' onclick='miemTransGuardar(\"" + prefix + "\")'><i class='bi bi-arrow-left-right'></i> Transferir</button>" +
+    "<button class='btn btn-o' onclick='miemPanelCancelar(\"" + prefix + "\")'>Cancelar</button></div></div>";
+}
+function miemPanelTransTipo(prefix) {
+  var r = document.querySelector("input[name='" + prefix + "Destino']:checked");
+  return r ? r.value : "filial";
+}
+function miemPanelTransDestino(prefix, tipo) {
+  var t = String(tipo || "filial");
+  var mapa = { filial: prefix + "FilialWrap", anexo: prefix + "AnexoWrap", externo: prefix + "InstitucionWrap" };
+  Object.keys(mapa).forEach(function (k) {
+    var el = $(mapa[k]);
+    if (el) el.style.display = (k === t ? "" : "none");
+  });
+}
+function miemPanelTransHidratar(prefix) {
+  var ctx = MIEM_TRANS_CTX[prefix];
+  if (!ctx) return;
+  var sf = $(prefix + "Filial"), sa = $(prefix + "Anexo");
+  if (!MIEMBROS_CAT.cargados) { if (sf) sf.innerHTML = "<option value='0'>Cargando filiales...</option>"; return; }
+  var m = ctx.miembro || {};
+  var actual = miemEntero(m.id_filial);
+  if (sf) {
+    sf.innerHTML = miembrosOpcionesFiliales(0, ctx.filialActual);
+    var opciones = [].slice.call(sf.options).filter(function (o) { var v = miemEntero(o.value); return v > 0 && v !== actual; });
+    if (opciones.length) sf.value = opciones[0].value; else if (sf.options.length) sf.selectedIndex = 0;
+  }
+  if (sa) sa.innerHTML = miembrosOpcionesAnexos(0, 0, true);
+  miemPanelTransDestino(prefix, miemPanelTransTipo(prefix));
+}
+function miemTransGuardar(prefix) {
+  var ctx = MIEM_TRANS_CTX[prefix];
+  if (!ctx) { miemPanelMsg(prefix, "El editor ya no está disponible. Reabrilo.", "err"); return; }
+  var tipo = miemPanelTransTipo(prefix);
+  var valor = tipo === "filial" ? ($(prefix + "Filial") ? $(prefix + "Filial").value : "")
+    : tipo === "anexo" ? ($(prefix + "Anexo") ? $(prefix + "Anexo").value : "")
+    : ($(prefix + "Institucion") ? $(prefix + "Institucion").value : "");
+  var m = ctx.miembro || {};
+  var origen = tipo === "anexo"
+    ? { tipo: "anexo", id: miemEntero(m.id_anexo) }
+    : { tipo: "filial", id: miemEntero(m.id_filial) };
+  var v = miemTransValidar(tipo, valor, tipo === "externo" ? null : origen);
+  if (!v.ok) { miemPanelMsg(prefix, v.mensaje, "err"); return; }
+  var body = miemTransBody(tipo, valor, $(prefix + "Fecha") ? $(prefix + "Fecha").value : "", $(prefix + "Motivo") ? $(prefix + "Motivo").value : "", tipo === "externo" ? null : origen);
+  if (!body) { miemPanelMsg(prefix, "Revisá los datos de la transferencia.", "err"); return; }
+  miemPanelMsg(prefix, "Transfiriendo miembro...", "info");
+  var btn = $(prefix + "BtnGuardar");
+  if (btn) btn.disabled = true;
+  api("/miembros/" + miemEntero(ctx.id_miembro) + "/transferir", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (res) {
+    delete MIEM_TRANS_CTX[prefix];
+    if (typeof ctx.onOk === "function") ctx.onOk(res && res.transferencia);
+  }).catch(function (e) {
+    if (btn) btn.disabled = false;
+    miemPanelMsg(prefix, "No se pudo transferir el miembro: " + ((e && e.message) || e), "err");
+  });
+}
+function miemPanelCancelar(prefix) {
+  var ctx = MIEM_EDIT_CTX[prefix] || MIEM_TRANS_CTX[prefix] || {};
+  delete MIEM_EDIT_CTX[prefix];
+  delete MIEM_TRANS_CTX[prefix];
+  if (typeof ctx.onCancel === "function") ctx.onCancel();
+}
+function miemPanelCtxLimpiar() {
+  MIEM_EDIT_CTX = {};
+  MIEM_TRANS_CTX = {};
+}
+/* MIEMBROS_PANELES_END */
+
+/* MIEMBROS_LISTA_BEGIN */
+// Lista global de Miembros: Editar membresía y Transferir EN PAGINA (sin modal),
+// debajo de la tabla, con destino/fecha/motivo y validaciones inline.
+var MIEMBROS_LISTA = { editId: 0, transId: 0, msg: "", msgTipo: "" };
+function miembrosListaDatos(idMiembro) {
+  var tr = document.querySelector("#ld-miembros tbody tr[data-miembro-id='" + miemEntero(idMiembro) + "']");
+  if (!tr) return null;
+  var d = function (k) { return tr.getAttribute("data-" + k) || ""; };
+  return {
+    id_miembro: miemEntero(d("miembro-id")),
+    id_persona: miemEntero(d("id-persona")),
+    id_filial: miemEntero(d("id-filial")),
+    id_anexo: miemEntero(d("id-anexo")),
+    filial_nombre: d("filial-nombre"),
+    persona_nombre: d("persona") || ("Miembro #" + miemEntero(idMiembro)),
+    fecha_ingreso: d("fecha-ingreso"),
+    fecha_baja: d("fecha-baja"),
+    tipo_ingreso: d("tipo-ingreso"),
+    activo: d("activo") || "S",
+    observaciones: d("observaciones")
+  };
+}
+function miembrosListaCerrarPaneles() {
+  MIEMBROS_LISTA.editId = 0;
+  MIEMBROS_LISTA.transId = 0;
+  delete MIEM_EDIT_CTX["mlEdit"];
+  delete MIEM_TRANS_CTX["mlTrans"];
+  renderMiembrosListaPaneles();
+}
+function miembrosListaEditar(idMiembro) {
+  var id = miemEntero(idMiembro);
+  var abrir = MIEMBROS_LISTA.editId !== id;
+  MIEMBROS_LISTA.editId = abrir ? id : 0;
+  MIEMBROS_LISTA.transId = 0;
+  MIEMBROS_LISTA.msg = "";
+  MIEMBROS_LISTA.msgTipo = "";
+  delete MIEM_EDIT_CTX["mlEdit"];
+  delete MIEM_TRANS_CTX["mlTrans"];
+  var m = abrir ? miembrosListaDatos(id) : null;
+  if (abrir && m) {
+    MIEM_EDIT_CTX["mlEdit"] = {
+      id_miembro: m.id_miembro,
+      miembro: m,
+      filialActual: { id_filial: m.id_filial, nombre: m.filial_nombre },
+      onOk: function () {
+        MIEMBROS_LISTA.editId = 0;
+        MIEMBROS_LISTA.msg = "Cambios del miembro guardados.";
+        MIEMBROS_LISTA.msgTipo = "ok";
+        loadMiembros();
+        toast("Miembro actualizado", true);
+      },
+      onCancel: function () { miembrosListaCerrarPaneles(); }
+    };
+  }
+  renderMiembrosListaPaneles();
+  if (abrir) { var boxE = $("miembrosPaneles"); if (boxE && boxE.scrollIntoView) { try { boxE.scrollIntoView({ block: "center" }); } catch (e) { /* sin scroll */ } } }
+  if (abrir) miembrosCatalogoCargar().then(function () { if (MIEM_EDIT_CTX["mlEdit"]) miemPanelEditHidratar("mlEdit"); }).catch(function (e) {
+    miemPanelMsg("mlEdit", "No se pudieron cargar filiales/anexos: " + ((e && e.message) || e), "err");
+  });
+}
+function miembrosListaTransferir(idMiembro) {
+  var id = miemEntero(idMiembro);
+  var abrir = MIEMBROS_LISTA.transId !== id;
+  MIEMBROS_LISTA.transId = abrir ? id : 0;
+  MIEMBROS_LISTA.editId = 0;
+  MIEMBROS_LISTA.msg = "";
+  MIEMBROS_LISTA.msgTipo = "";
+  delete MIEM_EDIT_CTX["mlEdit"];
+  delete MIEM_TRANS_CTX["mlTrans"];
+  var m = abrir ? miembrosListaDatos(id) : null;
+  if (abrir && m) {
+    MIEM_TRANS_CTX["mlTrans"] = {
+      id_miembro: m.id_miembro,
+      miembro: m,
+      filialActual: { id_filial: m.id_filial, nombre: m.filial_nombre },
+      onOk: function (t) {
+        var dest = t ? miemTransHacia(t) : "";
+        MIEMBROS_LISTA.transId = 0;
+        MIEMBROS_LISTA.msg = "Miembro transferido" + (dest && dest !== "-" ? " a " + dest : "") + ". La lista se actualizó.";
+        MIEMBROS_LISTA.msgTipo = "ok";
+        loadMiembros();
+        toast("Miembro transferido", true);
+      },
+      onCancel: function () { miembrosListaCerrarPaneles(); }
+    };
+  }
+  renderMiembrosListaPaneles();
+  if (abrir) { var boxT = $("miembrosPaneles"); if (boxT && boxT.scrollIntoView) { try { boxT.scrollIntoView({ block: "center" }); } catch (e) { /* sin scroll */ } } }
+  if (abrir) miembrosCatalogoCargar().then(function () { if (MIEM_TRANS_CTX["mlTrans"]) miemPanelTransHidratar("mlTrans"); }).catch(function (e) {
+    miemPanelMsg("mlTrans", "No se pudieron cargar filiales/anexos: " + ((e && e.message) || e), "err");
+  });
+}
+function renderMiembrosListaPaneles() {
+  var box = $("miembrosPaneles");
+  if (!box) return;
+  var st = MIEMBROS_LISTA, h = "";
+  if (st.msg) h += "<div class='ficha-msg " + esc(st.msgTipo) + "' id='miembrosListaMsg'>" + esc(st.msg) + "</div>";
+  if (st.editId) {
+    var me = miembrosListaDatos(st.editId);
+    if (me) h += "<div class='ficha-sec'>" + miemPanelEditHTML("mlEdit", me, me.persona_nombre) + "</div>";
+  }
+  if (st.transId) {
+    var mt = miembrosListaDatos(st.transId);
+    if (mt) h += "<div class='ficha-sec'>" + miemPanelTransHTML("mlTrans", mt, mt.persona_nombre, "Origen: " + (mt.filial_nombre || "Filial actual")) + "</div>";
+  }
+  box.innerHTML = h;
+}
+/* MIEMBROS_LISTA_END */
 
 /* ---------- Navegacion del navegador y cierre de pestana ---------- */
 window.addEventListener("popstate", function () {
