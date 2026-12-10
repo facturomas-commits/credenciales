@@ -801,7 +801,7 @@ function inp(id, label) {
   return "<div class='fg'><label class='fl'>" + label + "</label><input class='fi' id='" + id + "'></div>";
 }
 function loadSelect(id, url, valField, txtField, selected) {
-  api(url).then(function(list) {
+  return api(url).then(function(list) {
     var s = $(id), h = "<option value=''>--</option>";
     if (list && list.length) {
       list.forEach(function(d) {
@@ -860,7 +860,8 @@ function openForm(type, id) {
         sel("f_id_filial","Filial") + inp("f_direccion","Direccion");
   } else if (type === "cabeceras") {
     b = inp("f_nombre","Nombre") +
-        "<div class='fr'>" + inp("f_id_region","ID Region") + sel("f_id_provincia","Provincia") + "</div>";
+        "<div class='fr'>" + sel("f_id_region","Región") + sel("f_id_provincia","Provincia") + "</div>" +
+        "<small style='color:var(--text3);display:block;margin-top:-6px'>La región se autoselecciona según la provincia; podés cambiarla.</small>";
   } else if (type === "filiales") {
     b = inp("f_nombre","Nombre") +
         "<div class='fr'>" + sel("f_id_cabecera","Cabecera") + sel("f_id_provincia","Provincia") + "</div>" +
@@ -906,6 +907,34 @@ function openForm(type, id) {
   // Load select options
   if (type === "personas" || type === "cabeceras" || type === "filiales") {
     loadSelect("f_id_provincia", "/provincias", "id_provincia", "nombre", 0);
+  }
+  if (type === "cabeceras") {
+    var pReg = loadSelect("f_id_region", "/regiones", "id_region", "nombre", 0);
+    (function() {
+      var REGION_POR_PROVINCIA = {
+        "buenos aires": 7, "ciudad de buenos aires": 8, "caba": 8, "catamarca": 4, "chaco": 3,
+        "chubut": 6, "cordoba": 1, "corrientes": 9, "entre rios": 9, "formosa": 3, "jujuy": 4,
+        "la pampa": 10, "la rioja": 4, "mendoza": 5, "misiones": 3, "neuquen": 6, "rio negro": 6,
+        "salta": 4, "san juan": 5, "san luis": 5, "santa cruz": 10, "santa fe": 9,
+        "santiago del estero": 4, "tierra del fuego": 10, "tucuman": 4
+      };
+      function normTxt(t) { return String(t || "").toLowerCase().normalize ? String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") : String(t || "").toLowerCase(); }
+      var prov = $("f_id_provincia");
+      if (prov) {
+        prov.onchange = function() {
+          var opt = this.options[this.selectedIndex];
+          var idReg = REGION_POR_PROVINCIA[normTxt(opt ? opt.text : "")];
+          if (idReg) { $("f_id_region").value = String(idReg); }
+        };
+      }
+      if (id) {
+        Promise.all([pReg, respApi("cabeceras", id)]).then(function(rr) {
+          var d = rr[1] || {};
+          if (d.id_region) $("f_id_region").value = String(d.id_region);
+          if (d.id_provincia) $("f_id_provincia").value = String(d.id_provincia);
+        }).catch(function() {});
+      }
+    })();
   }
   if (type === "personas") {
     loadSelect("f_id_filial", "/filiales", "id_filial", "nombre", 0);
@@ -1204,8 +1233,15 @@ function saveModal() {
   var url = "/" + base + (mId ? "/" + mId : "");
   var method = mId ? "PUT" : "POST";
   document.querySelectorAll("#mBody .fi, #mBody .fs").forEach(function(el) {
-    if (el.value.trim()) data[el.id.substring(2)] = el.value.trim();
+    if (!el.value.trim()) return;
+    var k = el.id.substring(2), v = el.value.trim();
+    if (/^id_/.test(k)) { var numV = Number(v); data[k] = isFinite(numV) ? numV : v; }
+    else { data[k] = v; }
   });
+  if (mType === "cabeceras") {
+    if (!data.nombre) { toast("Ingresá el nombre de la cabecera", false); return; }
+    if (!data.id_region) { toast("Elegí la Región", false); return; }
+  }
   if (mType === "filiales" && data.telefono) { data.telefono1 = data.telefono; }
   api(url, { method: method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
   .then(function(r) { closeModal(); toast("Guardado", true); goPage(mType); })
