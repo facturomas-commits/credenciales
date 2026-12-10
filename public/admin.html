@@ -368,7 +368,8 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 </div>
 <div class="page" id="pg-editor">
 <div class="card" style="max-width:1000px;margin:0 auto">
-<div class="tbl-h" style="padding:0 0 10px"><h3 id="mTitle"></h3></div>
+<div class="tbl-h" style="padding:0 0 10px"><h3 id="mTitle"></h3><button class="btn btn-o btn-sm" onclick="editorVolver()"><i class="bi bi-arrow-left"></i> Volver</button></div>
+<div class="ficha-guard" id="editorGuard" style="display:none;margin-bottom:12px"><span class="txt"><i class="bi bi-exclamation-triangle"></i> Cambios sin guardar</span><button class="btn btn-p btn-sm" onclick="editorGuardGuardar()"><i class="bi bi-save"></i> Guardar</button><button class="btn btn-o btn-sm" onclick="editorGuardDescartar()">Descartar</button><button class="btn btn-o btn-sm" onclick="editorGuardCancelar()">Cancelar</button><div class="err" id="editorGuardError"></div></div>
 <div id="mBody"></div>
 <div class="md-btns" id="mFooter">
 <button class="btn btn-o" onclick="closeModal()">Cancelar</button>
@@ -530,10 +531,54 @@ function mostrarEditor() {
   $("bread").textContent = "Edición";
   if (window.innerWidth < 768) closeSB();
   window.scrollTo(0, 0);
+  editorDirty = false;
+  editorPendingPg = null;
+  editorOcultarGuard();
+  if (!window._editorListeners) {
+    window._editorListeners = true;
+    var mb = $("mBody");
+    if (mb) {
+      mb.addEventListener("input", editorMarcarDirty);
+      mb.addEventListener("change", editorMarcarDirty);
+    }
+    window.addEventListener("beforeunload", function(e) { if (editorDirty) { e.preventDefault(); e.returnValue = ""; } });
+  }
+}
+
+var editorDirty = false, editorPendingPg = null;
+function editorMarcarDirty() { editorDirty = true; }
+function editorOcultarGuard() {
+  var b = $("editorGuard");
+  if (b) { b.classList.remove("open"); b.style.display = "none"; }
+  var e = $("editorGuardError");
+  if (e) e.textContent = "";
+}
+function editorMostrarGuard(pg) {
+  editorPendingPg = pg || "dashboard";
+  var b = $("editorGuard");
+  if (!b) return;
+  b.style.display = "flex";
+  b.classList.add("open");
+}
+function editorGuardGuardar() { editorPendingPg = null; editorOcultarGuard(); saveModalAction(); }
+function editorGuardDescartar() {
+  var pg = editorPendingPg || "dashboard";
+  editorPendingPg = null; editorDirty = false; editorOcultarGuard();
+  goPage(pg);
+}
+function editorGuardCancelar() { editorPendingPg = null; editorOcultarGuard(); }
+function editorVolver() {
+  var pg = window._ultimaLista || "dashboard";
+  if (editorDirty) { editorMostrarGuard(pg); return; }
+  closeModal();
 }
 
 function goPage(pg) {
   if (!pg) pg = window._ultimaLista || "dashboard";
+  if (pg && paginaActiva() === "editor" && editorDirty) {
+    editorMostrarGuard(pg);
+    return;
+  }
   if (pg !== "persona" && typeof fichaActiva === "function" && fichaActiva() && fichaDirty()) {
     fichaPedirGuardado(function() { goPageForzado(pg); });
     return;
@@ -993,9 +1038,10 @@ function nuevoItem(type) {
   openForm(type);
 }
 
-function openForm(type, id) {
+function openForm(type, id, preset) {
   // Ficha v1: editar persona NUNCA abre el modal; se redirige a la ficha.
   if (type === "personas") { openFicha(id); return; }
+  var pre = preset || {};
   var origenForm = paginaActiva();
   window._ultimaLista = origenForm === "editor" ? (window._ultimaLista || "dashboard") : origenForm;
   mType = type; mId = id || null;
@@ -1069,7 +1115,7 @@ function openForm(type, id) {
   $("mBody").innerHTML = b;
 
   // Load select options
-  if (type === "personas" || type === "cabeceras" || type === "filiales") {
+  if (type === "personas" || type === "cabeceras") {
     loadSelect("f_id_provincia", "/provincias", "id_provincia", "nombre", 0);
   }
   if (type === "cabeceras") {
@@ -1119,7 +1165,8 @@ function openForm(type, id) {
     formEl("f_ciudad").onchange = function() { formEl("f_localidad").value = this.value; };
   }
   if (type === "filiales") {
-    loadSelect("f_id_cabecera", "/cabeceras", "id_cabecera", "nombre", 0);
+    var pCabFil = loadSelect("f_id_cabecera", "/cabeceras", "id_cabecera", "nombre", 0);
+    var pProvFil = loadSelect("f_id_provincia", "/provincias", "id_provincia", "nombre", 0);
     var provFil = formEl("f_id_provincia");
     if (provFil) {
       provFil.onchange = function() {
@@ -1134,17 +1181,25 @@ function openForm(type, id) {
         }).catch(function() {});
       };
     }
+    if (id) {
+      Promise.all([pCabFil, pProvFil, respApi("filiales", id)]).then(function(rr) {
+        var d = rr[2] || {};
+        if (d.id_cabecera) formEl("f_id_cabecera").value = String(d.id_cabecera);
+        if (d.id_provincia) formEl("f_id_provincia").value = String(d.id_provincia);
+        if (d.localidad != null) formEl("f_localidad").value = d.localidad;
+      }).catch(function() {});
+    }
   }
   if (type === "anexos" || type === "miembros") {
     loadSelect("f_id_filial", "/filiales", "id_filial", "nombre", 0);
   }
   if (type === "resp-filial") {
-    loadSelect("f_id_filial", "/filiales", "id_filial", "nombre", 0);
+    loadSelect("f_id_filial", "/filiales", "id_filial", "nombre", pre.id_filial || 0);
     RESP_PERSONAS = { resultados: [], seleccion: null };
     respPersonaSet(null);
   }
   if (type === "resp-anexo") {
-    loadSelect("f_id_anexo", "/anexos", "id_anexo", "nombre", 0);
+    loadSelect("f_id_anexo", "/anexos", "id_anexo", "nombre", pre.id_anexo || 0);
     RESP_PERSONAS = { resultados: [], seleccion: null };
     respPersonaSet(null);
   }
@@ -1351,6 +1406,9 @@ function saveMiembroModal() {
 }
 
 function closeModal() {
+  editorDirty = false;
+  editorPendingPg = null;
+  editorOcultarGuard();
   $("mFooter").style.display = "";
   var dest = (window._ultimaLista && window._ultimaLista !== "editor")
     ? window._ultimaLista
@@ -4540,7 +4598,7 @@ function filialAnexosHTML(d) {
 /* ---------- Pestana Responsables (historial + buscador local + editar/finalizar) ---------- */
 function filialResponsablesHTML(d) {
   var list = Array.isArray(d && d.responsables) ? d.responsables : [];
-  return "<div class='ficha-sec'><div class='filial-sec-top'><h3>Responsables de filial (" + list.length + ")</h3></div>" +
+  return "<div class='ficha-sec'><div class='filial-sec-top'><h3>Responsables de filial (" + list.length + ")</h3><button class='btn btn-p btn-sm' onclick='filialAgregarResponsable()'><i class='bi bi-plus-lg'></i> Agregar responsable</button></div>" +
     "<div class='filial-filtros'>" +
     "<div class='fg'><label class='fl' for='filialRespBuscar'>Buscar por nombre o DNI</label>" +
     "<input class='fi' id='filialRespBuscar' type='text' placeholder='Apellido, nombre o DNI' value='" + esc(FILIAL.filtro.q) + "' oninput='filialAplicarFiltroResp()'></div>" +
@@ -4598,6 +4656,10 @@ function filialEditarAnexo(idAnexo) {
 function filialEditarResponsable(idResp) {
   window._volverFilial = FILIAL.id;
   openForm("resp-filial", filialEntero(idResp));
+}
+function filialAgregarResponsable() {
+  window._volverFilial = FILIAL.id;
+  openForm("resp-filial", null, { id_filial: FILIAL.id });
 }
 function filialFinalizarResponsable(idResp) {
   var list = (FILIAL.datos && Array.isArray(FILIAL.datos.responsables)) ? FILIAL.datos.responsables : [];

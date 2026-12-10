@@ -50,3 +50,18 @@ test("filiales: la edicion incluye Localidad/Ciudad con sugerencias de la provin
   assert.match(admin, /ciudadesFilial/);
   assert.match(admin, /api\("\/provincias\/" \+ pid \+ "\/ciudades"\)/);
 });
+
+test("editor: guard de cambios inline y volver a la lista/ficha", () => {
+  assert.match(admin, /id="editorGuard"/);
+  assert.match(admin, /function editorMostrarGuard\(/);
+  assert.match(admin, /function editorGuardDescartar\(/);
+  assert.match(admin, /if \(pg && paginaActiva\(\) === "editor" && editorDirty\)/);
+  assert.match(admin, /window\._volverFilial/);
+});
+
+test("filial: Editar precarga cabecera/provincia/localidad y Agregar responsable", () => {
+  assert.match(admin, /Promise\.all\(\[pCabFil, pProvFil, respApi\("filiales", id\)\]\)/);
+  assert.match(admin, /function filialAgregarResponsable\(\)/);
+  assert.match(admin, /openForm\("resp-filial", null, \{ id_filial: FILIAL\.id \}\)/);
+  assert.match(admin, /Agregar responsable/);
+});
