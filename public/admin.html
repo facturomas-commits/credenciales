@@ -643,6 +643,9 @@ function goPageForzado(pg) {
   document.querySelectorAll(".page").forEach(function(el) { el.classList.remove("active"); });
   var p = $("pg-" + pg);
   if (p) p.classList.add("active");
+  // Al cambiar de pantalla, volver arriba: si veniamos con scroll de la lista,
+  // la cabecera de la ficha quedaba escondida arriba.
+  try { window.scrollTo(0, 0); } catch (e) {}
   if (pg === "editor") {
     $("bread").textContent = "Edición";
     if (window.innerWidth < 768) closeSB();

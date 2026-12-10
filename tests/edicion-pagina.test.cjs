@@ -76,3 +76,7 @@ test("sesion persistente: restaura al recargar, expira y limpia al salir", () =>
   assert.match(admin, /guardarSesion\(\);\r?\n      \$\("lp"\)/);
   assert.match(admin, /function doLogout\(\) \{\r?\n  limpiarSesion\(\);/);
 });
+
+test("navegacion: cada pantalla abre arriba (sin cabecera escondida)", () => {
+  assert.match(admin, /try \{ window\.scrollTo\(0, 0\); \} catch \(e\) \{\}/);
+});
