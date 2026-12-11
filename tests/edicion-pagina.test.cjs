@@ -73,7 +73,7 @@ test("sesion persistente: restaura al recargar, expira y limpia al salir", () =>
   assert.match(admin, /function restaurarSesion\(\)/);
   assert.match(admin, /function limpiarSesion\(\)/);
   assert.match(admin, /try \{ restaurarSesion\(\); \}/);
-  assert.match(admin, /guardarSesion\(\);\r?\n      \$\("lp"\)/);
+  assert.match(admin, /guardarSesion\(\);\r?\n      (entrarApp\(\)|\$\("lp"\))/);
   assert.match(admin, /function doLogout\(\) \{\r?\n  limpiarSesion\(\);/);
 });
 

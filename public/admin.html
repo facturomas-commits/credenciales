@@ -296,9 +296,15 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 <div class="login-card">
 <h1>TEADEM</h1><div class="sub">Panel de Gestion</div>
 <input type="email" id="lemail" placeholder="Email" value="admin@teadem.com">
-<input type="password" id="lpass" placeholder="Password">
-<button onclick="doLogin()">Ingresar</button>
+<div style="display:flex;gap:6px;align-items:center"><input type="password" id="lpass" placeholder="Password" style="flex:1"><button type="button" onclick="togglePassInput('lpass',this)" style="width:auto;flex:0 0 auto;padding:0 12px;margin:0" title="Ver/ocultar"><i class="bi bi-eye"></i></button></div>
+<button id="lbtnLogin" onclick="doLogin()">Ingresar</button>
 <div class="err" id="lerr"></div>
+<div id="lchange" style="display:none;margin-top:12px;text-align:left">
+<div style="font-size:12px;color:#555;margin-bottom:6px">Debés cambiar la contraseña antes de continuar.</div>
+<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input type="password" id="lcnew" placeholder="Nueva contraseña" style="flex:1"><button type="button" onclick="togglePassInput('lcnew',this)" style="width:auto;flex:0 0 auto;padding:0 12px;margin:0"><i class="bi bi-eye"></i></button></div>
+<input type="password" id="lcconf" placeholder="Repetir contraseña" style="width:100%;margin-bottom:6px">
+<button type="button" onclick="cambiarObligatorio()">Cambiar y entrar</button>
+</div>
 </div></div>
 
 <div class="app" id="app">
@@ -576,6 +582,40 @@ function toast(msg, ok) {
   setTimeout(function() { el.className = "toast"; }, 2500);
 }
 
+var _loginPend = null, _loginPass = "", _loginToken = "", _loginNivel = 0;
+
+function togglePassInput(id, btn) {
+  var el = $(id); if (!el) return;
+  var ver = el.type === "password";
+  el.type = ver ? "text" : "password";
+  var i = btn.querySelector("i"); if (i) i.className = "bi " + (ver ? "bi-eye-slash" : "bi-eye");
+}
+
+function entrarApp() {
+  $("lp").style.display = "none";
+  $("app").style.display = "block";
+  if (FILIAL_URL) {
+    openFilial(num(FILIAL_URL), { sinHistorial: true, origen: "filiales" });
+  } else if (PERSONA_URL) {
+    openFicha(PERSONA_URL === "nuevo" ? 0 : num(PERSONA_URL), { sinHistorial: true, origen: "personas" });
+  } else {
+    goPage(PAGINA_INICIAL);
+  }
+  enviarSesionAIframes();
+}
+
+function cambiarObligatorio() {
+  var n1 = ($("lcnew") || {}).value || "";
+  var n2 = ($("lcconf") || {}).value || "";
+  if (n1.length < 6) { $("lerr").textContent = "La contraseña debe tener al menos 6 caracteres"; return; }
+  if (n1 !== n2) { $("lerr").textContent = "Las contraseñas no coinciden"; return; }
+  $("lerr").textContent = "Cambiando contraseña...";
+  fetch(A + "/usuarios/password", { method: "PUT", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + _loginToken }, body: JSON.stringify({ password_actual: _loginPass, password_nueva: n1 }) })
+    .then(function(r){ return r.text().then(function(t){ return {ok:r.ok,t:t}; }); })
+    .then(function(x){ if (!x.ok) throw new Error(x.t); TOKEN = _loginToken; NIVEL = _loginNivel; guardarSesion(); entrarApp(); })
+    .catch(function(e){ $("lerr").textContent = "Error: " + (e && e.message); });
+}
+
 function doLogin() {
   var e = $("lemail").value.trim();
   var p = $("lpass").value.trim();
@@ -588,22 +628,16 @@ function doLogin() {
   .then(function(r) { return r.json(); })
   .then(function(d) {
     if (d.token) {
+      if (d.requiere_cambio_password) {
+        _loginToken = d.token; _loginNivel = num(d.nivel_maximo); _loginPass = p; _loginPend = d;
+        $("lchange").style.display = "block"; $("lbtnLogin").style.display = "none";
+        $("lerr").textContent = "Cambiá tu contraseña para continuar";
+        return;
+      }
       TOKEN = d.token;
       NIVEL = num(d.nivel_maximo);
       guardarSesion();
-      $("lp").style.display = "none";
-      $("app").style.display = "block";
-      if (FILIAL_URL) {
-        // Deep-link: la URL ya trae ?filial=<id>, no hace falta otro pushState.
-        openFilial(num(FILIAL_URL), { sinHistorial: true, origen: "filiales" });
-      } else if (PERSONA_URL) {
-        // Deep-link: la URL ya trae ?persona=..., no hace falta otro pushState.
-        openFicha(PERSONA_URL === "nuevo" ? 0 : num(PERSONA_URL), { sinHistorial: true, origen: "personas" });
-      } else {
-        goPage(PAGINA_INICIAL);
-      }
-      // Sesion unica: los modulos embebidos no vuelven a pedir login.
-      enviarSesionAIframes();
+      entrarApp();
     } else {
       $("lerr").textContent = d.error || "Error de autenticacion";
     }
@@ -1198,9 +1232,12 @@ function accRender() {
   $("accBadge").textContent = d.es_superadmin ? "Superusuario" : "Configurable";
   var h = '<div style="margin-bottom:14px"><b>' + accHtml(d.nombre_completo || d.nombre_usuario || "") + '</b>' +
           '<div style="color:var(--text3);font-size:12px">' + accHtml(d.email || "") + ' · DNI ' + accHtml(d.dni || "-") + '</div></div>';
+  h += accPersonaHTML(d);
+  h += accSeguridadHTML(d);
   if (d.es_superadmin) {
     h += '<div class="card" style="padding:14px;background:rgba(40,167,69,.08)"><b>Superusuario:</b> tiene acceso total y sin restricciones. No requiere configuración de módulos ni alcance.</div>';
     $("accContenido").innerHTML = h;
+    accCargarHistorial();
     return;
   }
   h += '<div class="card" style="padding:12px;margin-bottom:14px"><div class="tbl-h" style="padding:0 0 8px"><h3 style="font-size:14px">Alcance</h3><button class="btn btn-o btn-sm" onclick="accAgregarAlcance()"><i class="bi bi-plus-lg"></i> Agregar</button></div>' +
@@ -1217,8 +1254,79 @@ function accRender() {
     h += '</tr>';
   });
   h += '</tbody></table></div><div style="margin-top:14px"><button class="btn btn-p" onclick="accGuardar()"><i class="bi bi-save"></i> Guardar accesos</button></div></div>';
+  h += '<div class="card" style="padding:12px;margin-top:14px"><div class="tbl-h" style="padding:0 0 8px"><h3 style="font-size:14px">Historial de roles</h3></div><div id="accHistorial"><div class="ld">Cargando historial...</div></div></div>';
   $("accContenido").innerHTML = h;
   accRenderAlcances();
+  accCargarHistorial();
+}
+
+
+function accPersonaHTML(d) {
+  var h = '<div class="card" style="padding:12px;margin-bottom:14px"><div class="tbl-h" style="padding:0 0 8px"><h3 style="font-size:14px">Persona vinculada</h3></div>';
+  h += '<div style="font-size:13px;line-height:1.7">' +
+       '<b>' + accHtml(d.nombre_completo || "Sin persona") + '</b> · DNI ' + accHtml(d.dni || "-") +
+       '<br>Ministerio: <b>' + accHtml(d.ministerio || "-") + '</b>' +
+       ' · Filial: <b>' + accHtml(d.filial_persona || "-") + '</b>' +
+       ' · Cabecera: <b>' + accHtml(d.cabecera_persona || "-") + '</b></div>';
+  h += '<div style="display:flex;gap:8px;align-items:end;margin-top:10px;flex-wrap:wrap"><div class="fg" style="min-width:220px"><label class="fl">Asignar persona por DNI</label><input class="fi" id="accDni" placeholder="Ej. 18351296" inputmode="numeric"></div>' +
+       '<button class="btn btn-o btn-sm" onclick="accBuscarDni()"><i class="bi bi-search"></i> Buscar</button></div><div id="accDniResultados" style="margin-top:8px"></div></div>';
+  return h;
+}
+function accSeguridadHTML(d) {
+  var h = '<div class="card" style="padding:12px;margin-bottom:14px"><div class="tbl-h" style="padding:0 0 8px"><h3 style="font-size:14px">Contraseña</h3></div>';
+  h += '<div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">' +
+       '<div class="fg" style="min-width:220px"><label class="fl">Nueva contraseña</label><div style="display:flex;gap:6px"><input class="fi" type="password" id="accPassNueva" autocomplete="new-password" style="flex:1"><button type="button" class="btn btn-o btn-sm" onclick="accTogglePass(\'accPassNueva\',this)" title="Ver/ocultar"><i class="bi bi-eye"></i></button></div></div>' +
+       '<label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="accRequiereCambio"' + (d.requiere_cambio_password ? ' checked' : '') + '> Debe cambiarla al iniciar</label>' +
+       '<button class="btn btn-p btn-sm" onclick="accGuardarPassword()"><i class="bi bi-key"></i> Guardar contraseña</button></div>' +
+       '<div id="accPassMsg" style="font-size:12px;color:var(--text3);margin-top:6px">Mínimo 6 caracteres. Si marcás “Debe cambiarla al iniciar”, el usuario deberá cambiarla al ingresar.</div></div>';
+  return h;
+}
+function accTogglePass(id, btn) {
+  var el = $(id); if (!el) return;
+  var ver = el.type === "password";
+  el.type = ver ? "text" : "password";
+  var i = btn.querySelector("i"); if (i) i.className = "bi " + (ver ? "bi-eye-slash" : "bi-eye");
+}
+function accGuardarPassword() {
+  var pass = ($("accPassNueva") || {}).value || "";
+  var req = !!($("accRequiereCambio") && $("accRequiereCambio").checked);
+  if (pass.length < 6) { toast("La contraseña debe tener al menos 6 caracteres", false); return; }
+  api("/usuarios/" + ACC.usuario + "/password-admin", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({password:pass, requiere_cambio:req})})
+    .then(function(){ toast("Contraseña actualizada", true); accSeleccionar(ACC.usuario); })
+    .catch(function(e){ toast(errMsg(e), false); });
+}
+function accBuscarDni() {
+  var q = (($("accDni") || {}).value || "").trim();
+  if (!q) { toast("Ingresá un DNI", false); return; }
+  $("accDniResultados").innerHTML = '<div class="ld">Buscando...</div>';
+  api("/personas/buscar?q=" + encodeURIComponent(q)).then(function(list){
+    list = list || [];
+    if (!list.length) { $("accDniResultados").innerHTML = '<div style="color:var(--text3);font-size:12px">Sin resultados.</div>'; return; }
+    var h = '<table class="tbl"><thead><tr><th>Persona</th><th>DNI</th><th>Ministerio</th><th>Filial</th><th></th></tr></thead><tbody>';
+    list.forEach(function(x){
+      var nom = ((x.apellido || "") + ", " + (x.nombre || "")).replace(/^, /, "").trim() || ("Persona #" + x.id_persona);
+      h += '<tr><td>' + accHtml(nom) + '</td><td>' + accHtml(x.dni || "") + '</td><td>' + accHtml(x.ministerio || "-") + '</td><td>' + accHtml(x.filial_nombre || "-") + '</td><td><button class="btn btn-p btn-sm" onclick="accAsignarPersona(' + num(x.id_persona) + ')">Asignar</button></td></tr>';
+    });
+    $("accDniResultados").innerHTML = h + '</tbody></table>';
+  }).catch(function(e){ $("accDniResultados").innerHTML = '<div class="err">' + accHtml(errMsg(e)) + '</div>'; });
+}
+function accAsignarPersona(idPersona) {
+  if (!idPersona) return;
+  api("/usuarios/" + ACC.usuario + "/persona", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id_persona:idPersona})})
+    .then(function(){ toast("Persona asignada", true); accSeleccionar(ACC.usuario); })
+    .catch(function(e){ toast(errMsg(e), false); });
+}
+function accCargarHistorial() {
+  var cont = $("accHistorial"); if (!cont) return;
+  api("/usuarios/" + ACC.usuario + "/roles/historial").then(function(list){
+    list = list || [];
+    if (!list.length) { cont.innerHTML = '<div style="color:var(--text3);font-size:12px">Sin historial de roles.</div>'; return; }
+    var h = '<table class="tbl"><thead><tr><th>Rol</th><th>Nivel</th><th>Ámbito</th><th>Asignado</th><th>Vence</th><th>Estado</th></tr></thead><tbody>';
+    list.forEach(function(r){
+      h += '<tr><td>' + accHtml(r.nombre_rol) + '</td><td>' + num(r.nivel_jerarquico) + '</td><td>' + accHtml(r.ambito + (r.filial ? " · " + r.filial : "") + (r.anexo ? " · " + r.anexo : "")) + '</td><td>' + accHtml(r.fecha_asignacion || "-") + '</td><td>' + accHtml(r.fecha_vencimiento || "-") + '</td><td>' + (r.activo ? '<span class="badge bg-g">Activo</span>' : '<span class="badge bg-b">Histórico</span>') + '</td></tr>';
+    });
+    cont.innerHTML = h + '</tbody></table>';
+  }).catch(function(e){ cont.innerHTML = '<div class="err">' + accHtml(errMsg(e)) + '</div>'; });
 }
 
 function accOpciones(lista, valor, idKey) {
@@ -1538,7 +1646,7 @@ function openForm(type, id, preset) {
           "<small style='color:var(--text3)'>Ctrl+clic para varios. Si no seleccionás ninguno se conservan los roles actuales.</small></div>";
     } else {
       // Alta real: POST /usuarios/registro (no existe POST /usuarios).
-      b = "<div class='fr'>" + inp("f_email","Email") + inp("f_password","Contraseña") + "</div>" +
+      b = "<div class='fr'>" + inp("f_email","Email") + "<div class='fg'><label class='fl'>Contraseña</label><div style='display:flex;gap:6px'><input class='fi' type='password' id='f_password' style='flex:1'><button type='button' class='btn btn-o btn-sm' onclick=\"togglePassInput(\'f_password\',this)\"><i class='bi bi-eye'></i></button></div></div>" + "</div>" +
           "<div class='fr'>" + inp("f_nombre","Nombre") + inp("f_apellido","Apellido") + "</div>" +
           "<div class='fr'>" + inp("f_dni","DNI") + inp("f_telefono","Teléfono") + "</div>" +
           sel("f_rol_id","Rol");

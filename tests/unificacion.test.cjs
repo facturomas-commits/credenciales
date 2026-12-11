@@ -56,7 +56,8 @@ test('shell: sin doble scroll (la pagina no scrollea cuando hay embed)',()=>{
 test('shell: un solo login y token por postMessage con nivel',()=>{
   const login=between(admin,'function doLogin()','function doLogout()');
   assert.ok(login.includes('NIVEL = num(d.nivel_maximo)'),'el shell guarda el nivel del login');
-  assert.ok(login.includes('enviarSesionAIframes()'),'el login propaga la sesion a los iframes');
+  assert.ok(login.includes('entrarApp()') || login.includes('enviarSesionAIframes()'),'el login propaga la sesion a los iframes');
+  assert.match(admin, /function entrarApp\(\)[\s\S]*?enviarSesionAIframes\(\)/,'entrarApp propaga la sesion');
   assert.match(admin,/postToFrame\("ifCredenciales", \{ type: "teadem:token", token: TOKEN, nivel: NIVEL \}\)/);
   assert.match(admin,/postToFrame\("ifCaja", \{ type: "teadem:token", token: TOKEN, nivel: NIVEL \}\)/);
   assert.match(admin,/postMessage\(msg, location\.origin\)/,'nunca targetOrigin "*"');
