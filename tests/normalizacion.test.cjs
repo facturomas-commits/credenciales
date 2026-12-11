@@ -124,8 +124,10 @@ test('credenciales.html: cargarCatalogosPersona pide ministerios (todas) y filia
 
 /* ============ Admin: listados con inactivos ============ */
 
-test('admin.html: listados de Filiales/Anexos/Cabeceras/Miembros/Obreros permiten incluir inactivos',()=>{
-  assert.ok(admin.includes('var inactivosState = { cabeceras: false, filiales: false, anexos: false, miembros: false, obreros: false }'),'estado por listado');
+test('admin.html: listados permiten incluir inactivos (entidades, personas, usuarios, catalogos y roles)',()=>{
+  for(const t of ['cabeceras','filiales','anexos','miembros','obreros','personas','usuarios','ministerios','ciudades','roles']){
+    assert.match(admin,new RegExp(t + ': false'),'estado por listado: '+t);
+  }
   const head=between(admin,'function tblHead(','function tblFoot(');
   assert.ok(head.includes('Incluir inactivos'),'checkbox en la cabecera de la tabla');
   assert.ok(head.includes('toggleInactivos('),'el checkbox recarga el listado');
@@ -136,7 +138,7 @@ test('admin.html: listados de Filiales/Anexos/Cabeceras/Miembros/Obreros permite
   const listM=between(admin,'function loadListM(','var mType');
   assert.ok(listM.includes('api(urlLista(type))'),'Miembros usa la URL con parametro');
   const toggle=between(admin,'function toggleInactivos(','/* LISTAS_INACTIVOS_END */');
-  for(const t of ['cabeceras','filiales','anexos','miembros','obreros']){
+  for(const t of ['cabeceras','filiales','anexos','miembros','obreros','personas','usuarios','ministerios','ciudades','roles']){
     assert.ok(new RegExp('load'+t.charAt(0).toUpperCase()+t.slice(1)+'\\(\\)').test(toggle),'toggle recarga '+t);
   }
 });
@@ -159,7 +161,10 @@ test('admin.html: helpers de inactivos (URL y badge) funcionan aislados',()=>{
   ctx.inactivosState.filiales=true;
   assert.equal(ctx.urlLista('filiales'),'/filiales?incluir_inactivos=1','con checkbox manda parametro');
   assert.equal(ctx.tipoConInactivos('filiales'),true);
-  assert.equal(ctx.tipoConInactivos('personas'),false,'personas no tiene checkbox');
+  assert.equal(ctx.tipoConInactivos('personas'),true,'personas tiene checkbox');
+  assert.equal(ctx.tipoConInactivos('usuarios'),true,'usuarios tiene checkbox');
+  assert.equal(ctx.tipoConInactivos('ministerios'),true,'ministerios tiene checkbox');
+  assert.equal(ctx.tipoConInactivos('ciudades'),true,'ciudades tiene checkbox');
   assert.match(ctx.estadoBadge({activo:'S'}),/bg-g'>Activo</);
   assert.match(ctx.estadoBadge({activo:'N'}),/bg-r'>Inactivo</);
   assert.match(ctx.estadoBadge({}),/Activo/,'backend viejo sin campo activo se muestra Activo');

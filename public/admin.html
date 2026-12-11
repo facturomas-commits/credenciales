@@ -1122,7 +1122,7 @@ function badge(t, c) { return "<span class='badge bg-" + c + "'>" + t + "</span>
 // Normalizacion v1: los listados de catalogos permiten incluir inactivos.
 // El estado se conserva entre recargas porque cada loader re-renderiza el
 // tbl-h completo; los selects de los formularios siguen pidiendo solo activos.
-var inactivosState = { cabeceras: false, filiales: false, anexos: false, miembros: false, obreros: false };
+var inactivosState = { cabeceras: false, filiales: false, anexos: false, miembros: false, obreros: false, personas: false, usuarios: false, ministerios: false, ciudades: false, roles: false };
 function tipoConInactivos(type) {
   return Object.prototype.hasOwnProperty.call(inactivosState, type);
 }
@@ -1146,6 +1146,11 @@ function toggleInactivos(type, on) {
   else if (type === "anexos") loadAnexos();
   else if (type === "miembros") loadMiembros();
   else if (type === "obreros") loadObreros();
+  else if (type === "personas") loadPersonas();
+  else if (type === "usuarios") loadUsuarios();
+  else if (type === "ministerios") loadMinisterios();
+  else if (type === "ciudades") loadCiudades();
+  else if (type === "roles") loadRoles();
 }
 /* LISTAS_INACTIVOS_END */
 
@@ -1341,7 +1346,7 @@ function aplicarFiltrosCiudades() {
 }
 function loadCiudades() {
   var el = $("ld-ciudades");
-  Promise.all([api("/ciudades"), api("/provincias")]).then(function(rr) {
+  Promise.all([api(urlLista("ciudades")), api("/provincias")]).then(function(rr) {
     var rows = rr[0] || [], provs = rr[1] || [];
     if (!rows.length) { el.innerHTML = "<div class='ld'>Sin localidades cargadas</div>"; return; }
     var provsOrd = provs.slice().sort(function(a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"); });
@@ -1620,7 +1625,7 @@ function paginasPagerHTML(tipo, page, paginas) {
 
 function loadPersonas() {
   var el = $("ld-personas");
-  Promise.all([api("/personas"), api("/filiales?incluir_inactivos=1"), api("/ciudades"), api("/ministerios")]).then(function(rr) {
+  Promise.all([api(urlLista("personas")), api("/filiales?incluir_inactivos=1"), api("/ciudades"), api("/ministerios")]).then(function(rr) {
     var r = rr[0] || [], fils = rr[1] || [], ciudades = rr[2] || [], minis = rr[3] || [];
     window._personasCache = r;
     window._personasFiliales = fils;
@@ -1901,8 +1906,8 @@ function accGuardar() {
 }
 
 
-function loadUsuarios() { loadList("usuarios", "Usuarios", ["email","nombre_usuario"], ["Email","Usuario"], "id_usuario", false); }
-function loadRoles() { loadList("roles", "Roles", ["nombre_rol","nivel_jerarquico"], ["Rol","Nivel"], "id_rol", false); }
+function loadUsuarios() { loadList("usuarios", "Usuarios", ["email","nombre_usuario"], ["Email","Usuario"], "id_usuario", true); }
+function loadRoles() { loadList("roles", "Roles", ["nombre_rol","nivel_jerarquico"], ["Rol","Nivel"], "id_rol", true); }
 
 function loadCentro() {
   var el = $("ld-centro");
