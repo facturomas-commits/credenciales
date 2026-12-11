@@ -960,7 +960,7 @@ function tblHead(title, count, type, extra) {
   }
   var buscar = type === "filiales" ? "aplicarFiltrosFiliales()" : ((type === "personas" || type === "miembros" || type === "obreros") ? ("aplicarFiltrosLista('" + type + "')") : (type === "ciudades" ? "aplicarFiltrosCiudades()" : (type === "anexos" ? "aplicarFiltrosAnexos()" : "filterTbl(this)")));
   return "<div class='tbl'><div class='tbl-h'><h3>" + esc(title) + " (" + num(count) + ")</h3>" +
-    "<input type='text' placeholder='Buscar...' oninput='" + buscar + "'>" + chk +
+    "<input type='text' placeholder='Buscar...' oninput=\"" + buscar + "\">" + chk +
     "<button class='btn btn-p btn-sm' onclick='nuevoItem(\"" + esc(type) + "\")'><i class='bi bi-plus-lg'></i> Nuevo</button></div>" +
     (extra ? "<div style='padding:0 16px'>" + extra + "</div>" : "") +
     "<div style='overflow-x:auto'><table>";
@@ -1184,7 +1184,7 @@ function paginarTabla(tipo, page, aplicarFiltro) {
     "</span>";
   cont.appendChild(div);
 }
-document.addEventListener("change", function (ev) {
+function repaginarListaDesde(ev) {
   var el = ev.target;
   if (!el || !el.closest) return;
   var box = el.closest("[id^='ld-']");
@@ -1192,6 +1192,13 @@ document.addEventListener("change", function (ev) {
   var tipo = box.id.replace("ld-", "");
   if (!Object.prototype.hasOwnProperty.call(PAGINAS, tipo)) return;
   setTimeout(function(){ paginarTabla(tipo, 1, false); }, 0);
+}
+document.addEventListener("change", repaginarListaDesde);
+document.addEventListener("input", function(ev){
+  var el = ev.target;
+  if (!el || el.tagName !== "INPUT") return;
+  if (el.type !== "text" && el.type !== "search") return;
+  repaginarListaDesde(ev);
 });
 
 function loadFiliales() {
