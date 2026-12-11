@@ -328,6 +328,7 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 <div class="nav-item" data-p="recibos"><i class="bi bi-receipt"></i>Recibos</div>
 <div class="nav-sec">Sistema</div>
 <div class="nav-item" data-p="usuarios"><i class="bi bi-person-badge"></i>Usuarios</div>
+<div class="nav-item" data-p="accesos"><i class="bi bi-shield-lock"></i>Accesos</div>
 <div class="nav-item" data-p="roles"><i class="bi bi-key"></i>Roles</div>
 </nav></aside>
 
@@ -372,6 +373,16 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 </div>
 <div class="page" id="pg-usuarios"><div class="ld" id="ld-usuarios"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-roles"><div class="ld" id="ld-roles"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
+
+<div class="page" id="pg-accesos">
+<div class="card">
+<div class="tbl-h"><h3>Accesos por usuario</h3><span class="badge bg-b" id="accBadge">—</span></div>
+<div style="padding:16px">
+<div class="fg" style="max-width:420px"><label class="fl">Usuario</label><select class="fs" id="accUsuario" onchange="accSeleccionar(this.value)"><option value="">Seleccioná un usuario...</option></select></div>
+<div id="accContenido" style="margin-top:16px"><div class="ld"><i class="bi bi-arrow-repeat"></i> Elegí un usuario para configurar sus accesos.</div></div>
+</div>
+</div>
+</div>
 
 <!-- Ficha de Filial v1: PAGINA COMPLETA (no modal). Ruta ?filial=<id> (deep-link tras el
      login) y acceso desde el listado de Filiales (nombre clickeable + boton Ver). -->
@@ -739,7 +750,7 @@ function goPageForzado(pg) {
     anexos: loadAnexos, personas: loadPersonas, miembros: loadMiembros,
     obreros: loadObreros, ministerios: loadMinisterios,
     "resp-filial": loadRespFilial, "resp-anexo": loadRespAnexo, reportes: loadReportes, "listado-cred": loadListadoCred, ciudades: loadCiudades,
-    usuarios: loadUsuarios, roles: loadRoles, recibos: cargarSeccionRecibos
+    usuarios: loadUsuarios, roles: loadRoles, accesos: loadAccesos, recibos: cargarSeccionRecibos
   };
   if (L[pg]) L[pg]();
 }
@@ -1129,6 +1140,139 @@ function loadObreros() {
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 function loadMinisterios() { loadList("ministerios", "Ministerios", ["nombre"], ["Nombre"], "id", false); }
+
+/* =====================================================
+   ACCESOS POR USUARIO (Fase 1)
+   Módulos con permisos separados Ver/Crear/Editar/Eliminar y
+   alcances jerárquicos: GLOBAL, CABECERA, FILIAL, ANEXO.
+   ===================================================== */
+var ACC_MODULOS = [
+  ["CABECERAS","Cabeceras"], ["FILIALES","Filiales"], ["ANEXOS","Anexos"],
+  ["PERSONAS","Personas"], ["MIEMBROS","Miembros"], ["OBREROS","Obreros"],
+  ["MINISTERIOS","Ministerios"], ["RESPONSABLES_FILIAL","Responsables de Filial"],
+  ["RESPONSABLES_ANEXO","Responsables de Anexo"], ["CAJA","Caja"],
+  ["RECIBOS","Recibos"], ["CREDENCIALES","Credenciales"]
+];
+var ACC = { usuarios: [], usuario: 0, data: null, cabeceras: [], filiales: [], anexos: [], alcances: [] };
+
+function accHtml(v){ return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+function loadAccesos() {
+  Promise.all([api("/usuarios"), api("/cabeceras"), api("/filiales?incluir_inactivos=1"), api("/anexos?incluir_inactivos=1")])
+    .then(function(r){
+      ACC.usuarios = r[0] || [];
+      ACC.cabeceras = r[1] || [];
+      ACC.filiales = r[2] || [];
+      ACC.anexos = r[3] || [];
+      var sel = $("accUsuario");
+      if (!sel) return;
+      var h = '<option value="">Seleccioná un usuario...</option>';
+      ACC.usuarios.forEach(function(u){
+        var nom = (u.nombre_completo || "").trim();
+        if (!nom) nom = u.nombre_usuario || ("Usuario " + u.id_usuario);
+        h += '<option value="' + num(u.id_usuario) + '">' + accHtml(nom) + ' — ' + accHtml(u.email || "") + '</option>';
+      });
+      sel.innerHTML = h;
+      if (ACC.usuario) { sel.value = String(ACC.usuario); accSeleccionar(ACC.usuario); }
+      else $("accContenido").innerHTML = '<div class="ld"><i class="bi bi-arrow-repeat"></i> Elegí un usuario para configurar sus accesos.</div>';
+    })
+    .catch(function(e){ $("accContenido").innerHTML = '<div class="err">' + accHtml(errMsg(e)) + '</div>'; });
+}
+
+function accSeleccionar(id) {
+  id = num(id);
+  ACC.usuario = id;
+  if (!id) { $("accContenido").innerHTML = '<div class="ld">Elegí un usuario.</div>'; $("accBadge").textContent = "—"; return; }
+  $("accContenido").innerHTML = '<div class="ld"><i class="bi bi-arrow-repeat"></i> Cargando accesos...</div>';
+  api("/usuarios/" + id + "/accesos").then(function(d){
+    ACC.data = d || {};
+    ACC.alcances = (d && d.alcances) ? d.alcances.map(function(a){ return {tipo:a.tipo||"GLOBAL", id_cabecera:num(a.id_cabecera), id_filial:num(a.id_filial), id_anexo:num(a.id_anexo)}; }) : [];
+    accRender();
+  }).catch(function(e){
+    $("accContenido").innerHTML = '<div class="err">' + accHtml(errMsg(e)) + '</div>';
+  });
+}
+
+function accRender() {
+  var d = ACC.data || {};
+  $("accBadge").textContent = d.es_superadmin ? "Superusuario" : "Configurable";
+  var h = '<div style="margin-bottom:14px"><b>' + accHtml(d.nombre_completo || d.nombre_usuario || "") + '</b>' +
+          '<div style="color:var(--text3);font-size:12px">' + accHtml(d.email || "") + ' · DNI ' + accHtml(d.dni || "-") + '</div></div>';
+  if (d.es_superadmin) {
+    h += '<div class="card" style="padding:14px;background:rgba(40,167,69,.08)"><b>Superusuario:</b> tiene acceso total y sin restricciones. No requiere configuración de módulos ni alcance.</div>';
+    $("accContenido").innerHTML = h;
+    return;
+  }
+  h += '<div class="card" style="padding:12px;margin-bottom:14px"><div class="tbl-h" style="padding:0 0 8px"><h3 style="font-size:14px">Alcance</h3><button class="btn btn-o btn-sm" onclick="accAgregarAlcance()"><i class="bi bi-plus-lg"></i> Agregar</button></div>' +
+       '<div style="color:var(--text3);font-size:12px;margin-bottom:8px">Puede tener varios alcances (ej. dos filiales). Cabecera incluye sus filiales y anexos; filial incluye sus anexos.</div>' +
+       '<div id="accAlcances"></div></div>';
+  h += '<div class="card" style="padding:12px"><div class="tbl-h" style="padding:0 0 8px"><h3 style="font-size:14px">Módulos</h3></div>' +
+       '<div style="overflow:auto"><table class="tbl"><thead><tr><th>Módulo</th><th>Ver</th><th>Crear</th><th>Editar</th><th>Eliminar</th></tr></thead><tbody>';
+  ACC_MODULOS.forEach(function(m){
+    var actual = (d.modulos || []).filter(function(x){ return (x.modulo||"") === m[0]; })[0] || {};
+    h += '<tr><td>' + m[1] + '</td>';
+    ["ver","crear","editar","eliminar"].forEach(function(f){
+      h += '<td><input type="checkbox" id="accM_' + m[0] + '_' + f + '"' + (actual[f] ? ' checked' : '') + '></td>';
+    });
+    h += '</tr>';
+  });
+  h += '</tbody></table></div><div style="margin-top:14px"><button class="btn btn-p" onclick="accGuardar()"><i class="bi bi-save"></i> Guardar accesos</button></div></div>';
+  $("accContenido").innerHTML = h;
+  accRenderAlcances();
+}
+
+function accOpciones(lista, valor, etiqueta) {
+  var h = '<option value="0">—</option>';
+  (lista || []).forEach(function(x){
+    var id = num(x.id_cabecera || x.id_filial || x.id_anexo || x.id);
+    var nom = x.nombre || x.NOMBRE || x.nombre_cabecera || x.nombre_filial || x.nombre_anexo || ("ID " + id);
+    h += '<option value="' + id + '"' + (num(valor) === id ? ' selected' : '') + '>' + accHtml(nom) + '</option>';
+  });
+  return h;
+}
+
+function accRenderAlcances() {
+  var cont = $("accAlcances");
+  if (!cont) return;
+  if (!ACC.alcances.length) { cont.innerHTML = '<div style="color:var(--text3);font-size:12px">Sin alcance: el usuario no verá datos hasta asignarle uno.</div>'; return; }
+  var h = '';
+  ACC.alcances.forEach(function(a, i){
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;padding:8px 0;border-bottom:1px solid var(--border)">';
+    h += '<div class="fg" style="min-width:130px"><label class="fl">Tipo</label><select class="fs" onchange="accTipoCambio(' + i + ',this.value)">' +
+      ["GLOBAL","CABECERA","FILIAL","ANEXO"].map(function(t){ return '<option value="' + t + '"' + (a.tipo === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>';
+    h += '<div class="fg" style="min-width:180px"><label class="fl">Cabecera</label><select class="fs" id="accCab_' + i + '" onchange="accCabCambio(' + i + ',this.value)"' + (a.tipo === "CABECERA" ? '' : ' disabled') + '>' + accOpciones(ACC.cabeceras, a.id_cabecera) + '</select></div>';
+    var filiales = ACC.filiales.filter(function(f){ return !a.id_cabecera || num(f.id_cabecera) === num(a.id_cabecera); });
+    h += '<div class="fg" style="min-width:180px"><label class="fl">Filial</label><select class="fs" id="accFil_' + i + '" onchange="accFilCambio(' + i + ',this.value)"' + (a.tipo === "FILIAL" ? '' : ' disabled') + '>' + accOpciones(filiales, a.id_filial) + '</select></div>';
+    var anexos = ACC.anexos.filter(function(x){ return !a.id_filial || num(x.id_filial) === num(a.id_filial); });
+    h += '<div class="fg" style="min-width:180px"><label class="fl">Anexo</label><select class="fs" id="accAne_' + i + '" onchange="accAneCambio(' + i + ',this.value)"' + (a.tipo === "ANEXO" ? '' : ' disabled') + '>' + accOpciones(anexos, a.id_anexo) + '</select></div>';
+    h += '<button class="btn btn-o btn-sm" onclick="accQuitarAlcance(' + i + ')" title="Quitar"><i class="bi bi-trash"></i></button>';
+    h += '</div>';
+  });
+  cont.innerHTML = h;
+}
+
+function accAgregarAlcance() { ACC.alcances.push({tipo:"FILIAL", id_cabecera:0, id_filial:0, id_anexo:0}); accRenderAlcances(); }
+function accQuitarAlcance(i) { ACC.alcances.splice(i,1); accRenderAlcances(); }
+function accTipoCambio(i,v) { var a=ACC.alcances[i]; a.tipo=v; if(v!=="CABECERA")a.id_cabecera=0; if(v!=="FILIAL")a.id_filial=0; if(v!=="ANEXO")a.id_anexo=0; accRenderAlcances(); }
+function accCabCambio(i,v) { var a=ACC.alcances[i]; a.id_cabecera=num(v); a.id_filial=0; if(a.tipo!=="ANEXO")a.id_anexo=0; accRenderAlcances(); }
+function accFilCambio(i,v) { var a=ACC.alcances[i]; a.id_filial=num(v); a.id_anexo=0; accRenderAlcances(); }
+function accAneCambio(i,v) { ACC.alcances[i].id_anexo=num(v); }
+
+function accGuardar() {
+  if (!ACC.usuario) return;
+  var alcances = ACC.alcances.map(function(a){
+    return {tipo:a.tipo, id_cabecera:num(a.id_cabecera)||0, id_filial:num(a.id_filial)||0, id_anexo:num(a.id_anexo)||0};
+  });
+  var modulos = ACC_MODULOS.map(function(m){
+    function chk(f){ var el=$("accM_"+m[0]+"_"+f); return !!(el && el.checked); }
+    return {modulo:m[0], ver:chk("ver"), crear:chk("crear"), editar:chk("editar"), eliminar:chk("eliminar")};
+  });
+  api("/usuarios/" + ACC.usuario + "/accesos", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({alcances:alcances, modulos:modulos})})
+    .then(function(){ toast("Accesos guardados", true); accSeleccionar(ACC.usuario); })
+    .catch(function(e){ toast(errMsg(e), false); });
+}
+
+
 function loadUsuarios() { loadList("usuarios", "Usuarios", ["email","nombre_usuario"], ["Email","Usuario"], "id_usuario", false); }
 function loadRoles() { loadList("roles", "Roles", ["nombre_rol","nivel_jerarquico"], ["Rol","Nivel"], "id_rol", false); }
 
