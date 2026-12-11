@@ -274,6 +274,26 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 }
 
 
+
+.personas-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(380px,.85fr);gap:14px;align-items:start}
+.personas-list{min-width:0}
+.persona-preview{position:sticky;top:calc(var(--navbar-h) + 14px);background:linear-gradient(150deg,#17171f,#101016);border:1px solid rgba(255,255,255,.08);border-radius:16px;box-shadow:0 14px 30px rgba(0,0,0,.2);overflow:hidden;min-height:220px}
+.preview-empty{padding:34px 20px;text-align:center;color:var(--text3);font-size:12px}
+.preview-empty i{display:block;font-size:32px;color:var(--brand);margin-bottom:10px;opacity:.8}
+.preview-head{display:flex;gap:12px;align-items:center;padding:16px;border-bottom:1px solid rgba(255,255,255,.06)}
+.preview-avatar{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#7c8cff,#a855f7);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px;flex:0 0 auto;overflow:hidden}
+.preview-avatar img{width:100%;height:100%;object-fit:cover}
+.preview-name{font-size:17px;font-weight:800;line-height:1.2}
+.preview-meta{font-size:11px;color:var(--text2);margin-top:3px;line-height:1.5}
+.preview-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px}
+.preview-item{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.055);border-radius:10px;padding:8px 10px;min-width:0}
+.preview-item label{display:block;font-size:9px;letter-spacing:.6px;text-transform:uppercase;color:var(--text3);margin-bottom:2px}
+.preview-item b{font-size:12px;font-weight:600;word-break:break-word}
+.preview-actions{display:flex;gap:8px;padding:12px 16px 16px;flex-wrap:wrap}
+.preview-actions .btn{flex:1 1 auto;justify-content:center}
+.fila-persona{cursor:pointer}.fila-persona.fila-sel td{background:rgba(99,102,241,.12)!important}
+@media(min-width:1101px){.personas-list .tbl table{min-width:0}.personas-list .tbl th:nth-child(4),.personas-list .tbl td:nth-child(4),.personas-list .tbl th:nth-child(5),.personas-list .tbl td:nth-child(5),.personas-list .tbl th:nth-child(6),.personas-list .tbl td:nth-child(6),.personas-list .tbl th:nth-child(7),.personas-list .tbl td:nth-child(7){display:none}.personas-list .tbl td:last-child{white-space:nowrap}.personas-list .tbl td:last-child .btn{padding:4px 6px;font-size:10px}.personas-list .tbl td:last-child .btn i{margin-right:2px}}
+@media(max-width:1100px){.personas-layout{grid-template-columns:1fr}.persona-preview{display:none}}
 /* ==================== UI moderna v2 ==================== */
 :root{--radius:16px;--radius-sm:10px;--shadow:0 10px 30px rgba(0,0,0,.22)}
 body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),transparent 55%),radial-gradient(900px 500px at 90% 0%,rgba(168,85,247,.10),transparent 50%),var(--bg)}
@@ -505,7 +525,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 <div class="page" id="pg-filiales"><div class="ld" id="ld-filiales"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-anexos"><div class="ld" id="ld-anexos"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-ciudades"><div class="ld" id="ld-ciudades"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
-<div class="page" id="pg-personas"><div id="personasHead" class="page-head"></div><div class="stats compact" id="personasStats" style="display:none"></div><div class="ld" id="ld-personas"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
+<div class="page" id="pg-personas"><div id="personasHead" class="page-head"></div><div class="stats compact" id="personasStats" style="display:none"></div><div class="personas-layout"><div class="personas-list"><div class="ld" id="ld-personas"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div><div class="persona-preview" id="personaPreview"><div class="preview-empty"><i class="bi bi-person-bounding-box"></i>Seleccioná una persona del listado para ver su resumen.</div></div></div></div>
 <div class="page" id="pg-miembros"><div class="ld" id="ld-miembros"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-obreros"><div class="ld" id="ld-obreros"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-ministerios"><div class="ld" id="ld-ministerios"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
@@ -1470,6 +1490,41 @@ function loadAnexos() {
     paginarTabla("anexos", 1, false);
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
+function seleccionarPersonaPreview(ev, id) {
+  if (ev && ev.target && ev.target.closest && ev.target.closest("button,a,input,select")) return;
+  if (window.innerWidth < 1100) { openFicha(id); return; }
+  document.querySelectorAll("#ld-personas tr.fila-persona").forEach(function(tr){ tr.classList.remove("fila-sel"); });
+  if (ev && ev.currentTarget) ev.currentTarget.classList.add("fila-sel");
+  var box = $("personaPreview");
+  if (!box) return;
+  box.innerHTML = "<div class='preview-empty'><i class='bi bi-arrow-repeat'></i>Cargando persona...</div>";
+  api("/personas/" + num(id) + "/ficha").then(function(d){
+    var p = (d && d.persona) || {};
+    var nombre = ((p.apellido || "") + ", " + (p.nombre || "")).replace(/^, /, "").trim() || ("Persona #" + id);
+    var iniciales = (String(p.nombre || "")[0] || "") + (String(p.apellido || "")[0] || "");
+    iniciales = iniciales.toUpperCase() || "P";
+    var foto = p.foto_base64 ? "<img src='data:image/jpeg;base64," + p.foto_base64 + "' alt=''>" : iniciales;
+    var campos = [
+      ["DNI", p.dni], ["Sexo", p.sexo === "M" ? "Masculino" : (p.sexo === "F" ? "Femenino" : "-")],
+      ["Estado civil", p.estado_civil_nombre], ["Ministerio", p.ministerio],
+      ["Filial", p.filial_nombre], ["Anexo", p.anexo_nombre],
+      ["Provincia", p.provincia_nombre], ["Ciudad", p.localidad],
+      ["Dirección", p.direccion], ["Código postal", p.codigo_postal]
+    ];
+    var h = "<div class='preview-head'><div class='preview-avatar'>" + foto + "</div><div><div class='preview-name'>" + esc(nombre) + "</div>" +
+      "<div class='preview-meta'>DNI " + esc(p.dni || "-") + " · " + esc(p.filial_nombre || "Sin filial") + "<br>" + esc(p.localidad || "") + (p.ministerio ? " · " + esc(p.ministerio) : "") + "</div></div>" +
+      "<span class='badge " + (p.activo === "S" ? "bg-g" : "bg-r") + "' style='margin-left:auto'>" + (p.activo === "S" ? "Activo" : "Inactivo") + "</span></div>";
+    h += "<div class='preview-grid'>";
+    campos.forEach(function(c){ if (c[1]) h += "<div class='preview-item'><label>" + c[0] + "</label><b>" + esc(c[1]) + "</b></div>"; });
+    h += "</div><div class='preview-actions'><button class='btn btn-p btn-sm' onclick='openFicha(" + num(id) + ")'><i class='bi bi-pencil'></i> Abrir ficha completa</button>" +
+      "<button class='btn btn-o btn-sm' onclick='openMiembroForm(" + num(id) + ")'><i class='bi bi-person-check'></i> Miembro</button>" +
+      "<button class='btn btn-o btn-sm' onclick='openFoto(\"personas\"," + num(id) + ")'><i class='bi bi-image'></i> Foto</button></div>";
+    box.innerHTML = h;
+  }).catch(function(e){
+    box.innerHTML = "<div class='preview-empty'><i class='bi bi-exclamation-triangle'></i>No se pudo cargar la persona.<br>" + esc(errMsg(e)) + "</div>";
+  });
+}
+
 function exportarPersonasCSV() {
   var data = window._personasCache || [];
   var fils = window._personasFiliales || [];
@@ -1542,7 +1597,7 @@ function loadPersonas() {
       var btnM = "<button class='btn btn-o btn-sm' onclick='openMiembroForm(" + idPersona + ")'><i class='bi bi-person-check'></i> Miembro</button>";
       var btnF = "<button class='btn btn-o btn-sm' onclick='openFoto(\"personas\"," + idPersona + ")'><i class='bi bi-image'></i> Foto</button>";
       var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"personas\"," + idPersona + ")'>Eliminar</button>";
-      h += "<tr data-fila='1' data-prov='" + esc(f.provincia_nombre || "") + "' data-cab='" + esc(f.id_cabecera ? String(f.id_cabecera) : "") + "' data-fil='" + esc(d.id_filial ? String(d.id_filial) : "") + "' data-cargo='" + esc(d.ministerio || "") + "' data-resp='" + esc(resp.id) + "'>" +
+      h += "<tr class='fila-persona' data-fila='1' data-prov='" + esc(f.provincia_nombre || "") + "' data-cab='" + esc(f.id_cabecera ? String(f.id_cabecera) : "") + "' data-fil='" + esc(d.id_filial ? String(d.id_filial) : "") + "' data-cargo='" + esc(d.ministerio || "") + "' data-resp='" + esc(resp.id) + "' onclick='seleccionarPersonaPreview(event," + idPersona + ")'>" +
         "<td><strong>" + esc(d.nombre || "-") + "</strong></td><td>" + esc(d.apellido || "-") + "</td><td>" + esc(d.dni || "-") + "</td>" +
         "<td>" + esc(d.localidad || "-") + "</td><td>" + esc(d.filial_nombre || "-") + "</td><td>" + esc(f.provincia_nombre || "-") + "</td>" +
         "<td>" + esc(d.ministerio || "-") + "</td><td>" + estadoBadge(d) + "</td><td>" + btnE + " " + btnM + " " + btnF + " " + btnD + "</td></tr>";
