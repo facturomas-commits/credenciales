@@ -1221,10 +1221,10 @@ function accRender() {
   accRenderAlcances();
 }
 
-function accOpciones(lista, valor, etiqueta) {
+function accOpciones(lista, valor, idKey) {
   var h = '<option value="0">—</option>';
   (lista || []).forEach(function(x){
-    var id = num(x.id_cabecera || x.id_filial || x.id_anexo || x.id);
+    var id = num(x[idKey] || x.id);
     var nom = x.nombre || x.NOMBRE || x.nombre_cabecera || x.nombre_filial || x.nombre_anexo || ("ID " + id);
     h += '<option value="' + id + '"' + (num(valor) === id ? ' selected' : '') + '>' + accHtml(nom) + '</option>';
   });
@@ -1240,11 +1240,11 @@ function accRenderAlcances() {
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;padding:8px 0;border-bottom:1px solid var(--border)">';
     h += '<div class="fg" style="min-width:130px"><label class="fl">Tipo</label><select class="fs" onchange="accTipoCambio(' + i + ',this.value)">' +
       ["GLOBAL","CABECERA","FILIAL","ANEXO"].map(function(t){ return '<option value="' + t + '"' + (a.tipo === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>';
-    h += '<div class="fg" style="min-width:180px"><label class="fl">Cabecera</label><select class="fs" id="accCab_' + i + '" onchange="accCabCambio(' + i + ',this.value)"' + (a.tipo === "CABECERA" ? '' : ' disabled') + '>' + accOpciones(ACC.cabeceras, a.id_cabecera) + '</select></div>';
+    h += '<div class="fg" style="min-width:180px"><label class="fl">Cabecera</label><select class="fs" id="accCab_' + i + '" onchange="accCabCambio(' + i + ',this.value)"' + (a.tipo === "CABECERA" ? '' : ' disabled') + '>' + accOpciones(ACC.cabeceras, a.id_cabecera, 'id_cabecera') + '</select></div>';
     var filiales = ACC.filiales.filter(function(f){ return !a.id_cabecera || num(f.id_cabecera) === num(a.id_cabecera); });
-    h += '<div class="fg" style="min-width:180px"><label class="fl">Filial</label><select class="fs" id="accFil_' + i + '" onchange="accFilCambio(' + i + ',this.value)"' + (a.tipo === "FILIAL" ? '' : ' disabled') + '>' + accOpciones(filiales, a.id_filial) + '</select></div>';
+    h += '<div class="fg" style="min-width:180px"><label class="fl">Filial</label><select class="fs" id="accFil_' + i + '" onchange="accFilCambio(' + i + ',this.value)"' + (a.tipo === "FILIAL" ? '' : ' disabled') + '>' + accOpciones(filiales, a.id_filial, 'id_filial') + '</select></div>';
     var anexos = ACC.anexos.filter(function(x){ return !a.id_filial || num(x.id_filial) === num(a.id_filial); });
-    h += '<div class="fg" style="min-width:180px"><label class="fl">Anexo</label><select class="fs" id="accAne_' + i + '" onchange="accAneCambio(' + i + ',this.value)"' + (a.tipo === "ANEXO" ? '' : ' disabled') + '>' + accOpciones(anexos, a.id_anexo) + '</select></div>';
+    h += '<div class="fg" style="min-width:180px"><label class="fl">Anexo</label><select class="fs" id="accAne_' + i + '" onchange="accAneCambio(' + i + ',this.value)"' + (a.tipo === "ANEXO" ? '' : ' disabled') + '>' + accOpciones(anexos, a.id_anexo, 'id_anexo') + '</select></div>';
     h += '<button class="btn btn-o btn-sm" onclick="accQuitarAlcance(' + i + ')" title="Quitar"><i class="bi bi-trash"></i></button>';
     h += '</div>';
   });

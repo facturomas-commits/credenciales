@@ -27,3 +27,9 @@ test('Accesos: alcances jerárquicos', () => {
   assert.ok(admin.includes('FILIAL'));
   assert.ok(admin.includes('ANEXO'));
 });
+
+test('Accesos: selects usan el ID correcto de cada nivel', () => {
+  assert.ok(admin.includes("accOpciones(ACC.cabeceras, a.id_cabecera, 'id_cabecera')"));
+  assert.ok(admin.includes("accOpciones(filiales, a.id_filial, 'id_filial')"));
+  assert.ok(admin.includes("accOpciones(anexos, a.id_anexo, 'id_anexo')"));
+});
