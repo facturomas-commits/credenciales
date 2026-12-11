@@ -1594,7 +1594,7 @@ function exportarPersonasCSV() {
   var rows = [cols.map(cel).join(";")];
   data.forEach(function(d){
     var f = fmap[String(d.id_filial)] || {};
-    rows.push([d.nombre, d.apellido, d.dni, d.localidad, d.filial_nombre, f.provincia_nombre, d.ministerio, d.activo === 'S' ? 'Activo' : 'Inactivo'].map(cel).join(";"));
+    rows.push([d.nombre, d.apellido, d.dni, d.localidad, d.filial_nombre, d.provincia_nombre || f.provincia_nombre, d.ministerio, d.activo === 'S' ? 'Activo' : 'Inactivo'].map(cel).join(";"));
   });
   var blob = new Blob(["\ufeff" + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
   var a = document.createElement("a");
@@ -1625,8 +1625,8 @@ function paginasPagerHTML(tipo, page, paginas) {
 
 function loadPersonas() {
   var el = $("ld-personas");
-  Promise.all([api(urlLista("personas")), api("/filiales?incluir_inactivos=1"), api("/ciudades"), api("/ministerios")]).then(function(rr) {
-    var r = rr[0] || [], fils = rr[1] || [], ciudades = rr[2] || [], minis = rr[3] || [];
+  Promise.all([api(urlLista("personas")), api("/filiales?incluir_inactivos=1"), api("/ciudades"), api("/ministerios"), api("/provincias")]).then(function(rr) {
+    var r = rr[0] || [], fils = rr[1] || [], ciudades = rr[2] || [], minis = rr[3] || [], provs = rr[4] || [];
     window._personasCache = r;
     window._personasFiliales = fils;
 
@@ -1645,6 +1645,7 @@ function loadPersonas() {
     if (!r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
     var fmap = filialesMapa(fils);
     var defs = defsFiltrosFilial("personas", fils);
+    defs[0] = { k: "prov", label: "Provincia", opts: opcionesUnicas(provs, function(pr) { return pr.nombre ? { v: pr.nombre, t: pr.nombre } : null; }) };
     defs.push({ k: "cargo", label: "Cargo / Ministerio", opts: opcionesUnicas(r, function(d) { return d.ministerio ? { v: d.ministerio, t: d.ministerio } : null; }) });
     defs.push({ k: "resp", label: "Responsable", opts: opcionesUnicas(fils, function(f) { var x = respDeFilial(f); return x.id ? { v: x.id, t: x.nombre } : null; }) });
     var h = tblHead("Personas", r.length, "personas", listaFiltrosBarra("personas", defs));
@@ -1657,9 +1658,9 @@ function loadPersonas() {
       var btnM = "<button class='btn btn-o btn-sm' onclick='openMiembroForm(" + idPersona + ")'><i class='bi bi-person-check'></i> Miembro</button>";
       var btnF = "<button class='btn btn-o btn-sm' onclick='openFoto(\"personas\"," + idPersona + ")'><i class='bi bi-image'></i> Foto</button>";
       var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"personas\"," + idPersona + ")'>Eliminar</button>";
-      h += "<tr class='fila-persona' data-fila='1' data-prov='" + esc(f.provincia_nombre || "") + "' data-cab='" + esc(f.id_cabecera ? String(f.id_cabecera) : "") + "' data-fil='" + esc(d.id_filial ? String(d.id_filial) : "") + "' data-cargo='" + esc(d.ministerio || "") + "' data-resp='" + esc(resp.id) + "' onclick='seleccionarPersonaPreview(event," + idPersona + ")'>" +
+      h += "<tr class='fila-persona' data-fila='1' data-prov='" + esc(d.provincia_nombre || f.provincia_nombre || "") + "' data-cab='" + esc(f.id_cabecera ? String(f.id_cabecera) : "") + "' data-fil='" + esc(d.id_filial ? String(d.id_filial) : "") + "' data-cargo='" + esc(d.ministerio || "") + "' data-resp='" + esc(resp.id) + "' onclick='seleccionarPersonaPreview(event," + idPersona + ")'>" +
         "<td><strong>" + esc(d.nombre || "-") + "</strong></td><td>" + esc(d.apellido || "-") + "</td><td>" + esc(d.dni || "-") + "</td>" +
-        "<td>" + esc(d.localidad || "-") + "</td><td>" + esc(d.filial_nombre || "-") + "</td><td>" + esc(f.provincia_nombre || "-") + "</td>" +
+        "<td>" + esc(d.localidad || "-") + "</td><td>" + esc(d.filial_nombre || "-") + "</td><td>" + esc(d.provincia_nombre || f.provincia_nombre || "-") + "</td>" +
         "<td>" + esc(d.ministerio || "-") + "</td><td>" + estadoBadge(d) + "</td><td>" + btnE + " " + btnM + " " + btnF + " " + btnD + "</td></tr>";
     });
     el.innerHTML = h + tblFoot();
