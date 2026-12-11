@@ -272,6 +272,77 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
  .miem-radio{flex:1 1 100%}
  .miem-form{padding:12px}
 }
+
+/* ==================== Responsive móvil (TEADEM shell) ==================== */
+@media (max-width: 768px) {
+  .main { padding: 14px 12px 24px; }
+  .navbar { padding: 0 12px; gap: 8px; }
+  .navbar .bread { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .navbar-actions { gap: 6px; }
+  .navbar-actions #navUsuario { max-width: 42vw; }
+  #navUsuarioNombre { max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card { padding: 14px; margin-bottom: 12px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .stat { padding: 12px; gap: 8px; }
+  .stat i.si { width: 36px; height: 36px; font-size: 18px; }
+  .stat .v { font-size: 18px; }
+  .stat .l { font-size: 9.5px; }
+  .tbl { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tbl table { min-width: 760px; }
+  .tbl > div[style*="overflow-x:auto"] { -webkit-overflow-scrolling: touch; }
+  .tbl-h { padding: 10px 12px; gap: 8px; }
+  .tbl-h h3 { flex: 1 1 100%; }
+  .tbl-h input, .tbl-h select { flex: 1 1 150px; max-width: 100%; min-width: 0; }
+  .tbl-h .btn { flex: 0 0 auto; }
+  .ficha-tabla-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .ficha-tabla-wrap > table { min-width: 620px; }
+  .ficha-sec { padding: 12px; }
+  .ficha-head { padding: 12px; gap: 10px; }
+  .ficha-head-actions { width: 100%; }
+  .ficha-head-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .ficha-acciones .btn { flex: 1 1 auto; justify-content: center; }
+  .ficha-tot .box { min-width: 105px; flex: 1 1 105px; padding: 9px 10px; }
+  .ficha-tabs { padding-bottom: 2px; }
+  .ftab { padding: 9px 10px; font-size: 11.5px; }
+  .md { padding: 16px; max-height: 92vh; }
+  .md-btns { flex-direction: column-reverse; }
+  .md-btns .btn { width: 100%; justify-content: center; }
+  .login-card { padding: 24px 20px; margin: 14px; border-radius: 12px; }
+  .login-card h1 { font-size: 23px; }
+  .toast { left: 12px; right: 12px; bottom: 12px; text-align: center; }
+  .filial-filtros { gap: 8px; }
+  .paginador-lista { flex-direction: column; align-items: stretch !important; }
+  .paginador-lista > span:last-child { justify-content: space-between; }
+  .orgnode.lv3, .orgnode.lv4 { margin-left: 18px; }
+}
+@media (max-width: 480px) {
+  .navbar .bread { display: none; }
+  .navbar-actions #navUsuario { max-width: none; }
+  #navUsuarioNombre { max-width: 42vw; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { padding: 10px; }
+  .stat i.si { width: 30px; height: 30px; font-size: 15px; }
+  .stat .v { font-size: 17px; }
+  .ficha-id h2 { font-size: 16px; }
+  .ficha-tabs { margin-left: -8px; margin-right: -8px; padding-left: 8px; }
+  .filial-meta { font-size: 11px; }
+  .orgnode { margin-left: 0 !important; }
+}
+
+
+@media (max-width: 600px) {
+  .tbl > div[style*="overflow-x:auto"] { overflow: visible !important; }
+  .tbl table { min-width: 0 !important; width: 100%; display: block; }
+  .tbl thead { display: none; }
+  .tbl tbody { display: block; }
+  .tbl tbody tr { display: block; border: 1px solid var(--border); border-radius: 10px; margin: 10px 12px; padding: 6px 10px; background: var(--surface); }
+  .tbl tbody td { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; border: 0; padding: 5px 0; font-size: 12px; text-align: right; }
+  .tbl tbody td::before { content: attr(data-label); color: var(--text3); font-size: 10px; letter-spacing: .3px; text-transform: uppercase; font-weight: 600; flex: 0 0 38%; text-align: left; }
+  .tbl tbody td:last-child { justify-content: flex-end; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
+  .tbl tbody td:last-child::before { display: none; }
+  .tbl tbody td .btn { margin: 2px 0; }
+  .paginador-lista { padding: 8px 12px !important; }
+}
 @media print {
   @page { size: A4 landscape; margin: 8mm; }
   body { background: #fff !important; }
@@ -1067,6 +1138,17 @@ function loadCiudades() {
 var PAGINA_SIZE = 15;
 var PAGINAS = { personas: 1, miembros: 1, obreros: 1, filiales: 1, anexos: 1 };
 
+
+function etiquetarTablaLista(cont) {
+  if (!cont) return;
+  var ths = Array.prototype.map.call(cont.querySelectorAll("thead th"), function(th){ return (th.textContent || "").trim(); });
+  if (!ths.length) return;
+  Array.prototype.forEach.call(cont.querySelectorAll("tbody tr"), function(tr){
+    Array.prototype.forEach.call(tr.children, function(td, i){
+      if (td && ths[i] && !td.getAttribute("data-label")) td.setAttribute("data-label", ths[i]);
+    });
+  });
+}
 function paginarTabla(tipo, page, aplicarFiltro) {
   if (!Object.prototype.hasOwnProperty.call(PAGINAS, tipo)) return;
   if (aplicarFiltro) {
@@ -1078,6 +1160,7 @@ function paginarTabla(tipo, page, aplicarFiltro) {
   }
   var cont = $("ld-" + tipo);
   if (!cont) return;
+  etiquetarTablaLista(cont);
   var rows = Array.prototype.slice.call(cont.querySelectorAll("tbody tr"));
   var visibles = rows.filter(function(r){ return r.style.display !== "none"; });
   var total = visibles.length;
