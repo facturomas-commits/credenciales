@@ -337,3 +337,13 @@ test("responsables: el formulario lista todas las filiales (incluye inactivas) a
   assert.ok(anexos.includes("optgroup"));
   assert.ok(anexos.includes("filial_nombre"));
 });
+
+test("ficha filial: miembros con filtro por anexo y opcion Ver inactivos", () => {
+  assert.ok(admin.includes("filialMiembroAplicarFiltros"));
+  assert.ok(admin.includes("filialMiembrosFiltrados"));
+  assert.ok(admin.includes("filtroAnexo"));
+  assert.ok(admin.includes("verInactivos"));
+  assert.ok(admin.includes("Ver inactivos"));
+  assert.ok(admin.includes("filialMiembroVerInactivos"));
+  assert.ok(admin.includes("Sin anexo"));
+});

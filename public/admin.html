@@ -5351,7 +5351,7 @@ function filialMiembroMsg(texto, tipo) {
   var el = $("filialMiembroMsg");
   if (el) { el.className = "ficha-msg " + (tipo || ""); el.textContent = texto || ""; }
 }
-var MIEMBROS_FILIAL = { alta: { abierto: false, persona: null, resultados: [] }, editId: 0, transId: 0, quitarId: 0, msg: "", msgTipo: "" };
+var MIEMBROS_FILIAL = { alta: { abierto: false, persona: null, resultados: [] }, editId: 0, transId: 0, quitarId: 0, msg: "", msgTipo: "", filtroAnexo: "", verInactivos: false };
 function filialMiembroRenderPanel() {
   var p = $("filialPanelMiembros");
   if (!p) return;
@@ -5624,15 +5624,52 @@ function filialMiembroQuitarHTML(m) {
     "<div class='ficha-acciones'><button class='btn btn-d' id='filialMiembroQuitarBtn' onclick='filialMiembroConfirmarQuitar()'><i class='bi bi-person-dash'></i> Confirmar quitar</button>" +
     "<button class='btn btn-o' onclick='filialMiembroCerrarPaneles()'>Cancelar</button></div></div>";
 }
+function filialMiembroAplicarFiltros() {
+  var sel = $("filialMiembroAnexo");
+  var chk = $("filialMiembroVerInactivos");
+  MIEMBROS_FILIAL.filtroAnexo = sel ? sel.value : "";
+  MIEMBROS_FILIAL.verInactivos = !!(chk && chk.checked);
+  filialMiembroRenderPanel();
+}
+function filialMiembrosFiltrados(d) {
+  var lista = Array.isArray(d && d.miembros) ? d.miembros : [];
+  var st = MIEMBROS_FILIAL;
+  return lista.filter(function(m) {
+    if (!st.verInactivos && !filialActivo(m.activo)) return false;
+    if (st.filtroAnexo !== "") {
+      var a = filialEntero(m.id_anexo);
+      if (st.filtroAnexo === "0") { if (a !== 0) return false; }
+      else if (String(a) !== String(st.filtroAnexo)) return false;
+    }
+    return true;
+  });
+}
 function filialMiembrosHTML(d) {
   var list = Array.isArray(d && d.miembros) ? d.miembros : [];
   var st = MIEMBROS_FILIAL;
-  var h = "<div class='ficha-sec'><div class='miem-sec-top'><h3>Miembros (" + list.length + ")</h3>" +
+  var filtrados = filialMiembrosFiltrados(d);
+  var anexosFil = Array.isArray(d && d.anexos) ? d.anexos : [];
+  var opAnexo = "<option value=''>Todos</option><option value='0'" + (st.filtroAnexo === "0" ? " selected" : "") + ">Sin anexo</option>";
+  var vistosAnexo = {};
+  anexosFil.forEach(function(a) {
+    var id = filialEntero(a.id_anexo);
+    if (!id) return;
+    vistosAnexo[String(id)] = 1;
+    opAnexo += "<option value='" + id + "'" + (String(st.filtroAnexo) === String(id) ? " selected" : "") + ">" + esc(a.nombre || ("Anexo #" + id)) + "</option>";
+  });
+  list.forEach(function(m) {
+    var id = filialEntero(m.id_anexo);
+    if (id && !vistosAnexo[String(id)]) {
+      vistosAnexo[String(id)] = 1;
+      opAnexo += "<option value='" + id + "'" + (String(st.filtroAnexo) === String(id) ? " selected" : "") + ">" + esc(m.anexo_nombre || ("Anexo #" + id)) + "</option>";
+    }
+  });
+  var h = "<div class='ficha-sec'><div class='miem-sec-top'><h3>Miembros (" + filtrados.length + " de " + list.length + ")</h3>" +
     "<div class='ficha-acciones' style='margin:0'><button class='btn btn-p btn-sm' id='filialMiembroBtnAlta' onclick='filialMiembroAbrirAlta()'><i class='bi bi-person-plus'></i> Agregar miembro</button></div></div>" +
     "<div class='ficha-subtit' style='margin:0 0 10px'>Click en la persona abre su ficha · Editar pertenencia, Transferir y Quitar sin salir de la filial.</div>" +
     "<div class='ficha-msg " + esc(st.msgTipo) + "' id='filialMiembroMsg'>" + esc(st.msg) + "</div>";
   if (st.alta.abierto) h += filialMiembroAltaHTML();
-  var rows = list.map(function (m) {
+  var rows = filtrados.map(function (m) {
     var idMiembro = filialEntero(m.id_miembro || m.id);
     var idPersona = filialEntero(m.id_persona || (m.persona && m.persona.id_persona));
     var dni = m.persona_dni || (m.persona && m.persona.dni) || "";
@@ -5654,9 +5691,13 @@ function filialMiembrosHTML(d) {
       ) : "<span class='ficha-subtit' style='margin:0'>Sin id de miembro</span>") + "</td></tr>";
     return fila;
   });
+  h += "<div class='filial-filtros' style='margin:4px 0 10px'>" +
+    "<div class='fg'><label class='fl' for='filialMiembroAnexo'>Anexo</label><select class='fs' id='filialMiembroAnexo' onchange='filialMiembroAplicarFiltros()'>" + opAnexo + "</select></div>" +
+    "<div class='fg'><label class='fl'>&nbsp;</label><label class='ficha-check' for='filialMiembroVerInactivos'><input type='checkbox' id='filialMiembroVerInactivos'" + (st.verInactivos ? " checked" : "") + " onchange='filialMiembroAplicarFiltros()'> Ver inactivos</label></div>" +
+    "</div>";
   h += filialTablaHTML(
     ["Persona", "DNI", "Anexo", "Ingreso", "Tipo de ingreso", "Ministerio", "Estado", "Acciones"],
-    rows, "bi-people", "Sin miembros registrados en esta filial."
+    rows, "bi-people", (list.length ? "No hay miembros que coincidan con el filtro." : "Sin miembros registrados en esta filial.")
   );
   // Paneles inline FUERA de la tabla (ancho completo y responsive 390): editar,
   // transferir y confirmar quitar. La fila del miembro queda resaltada.
