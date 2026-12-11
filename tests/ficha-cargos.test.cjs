@@ -347,3 +347,9 @@ test("ficha filial: miembros con filtro por anexo y opcion Ver inactivos", () =>
   assert.ok(admin.includes("filialMiembroVerInactivos"));
   assert.ok(admin.includes("Sin anexo"));
 });
+
+test("ficha filial: el filtro Anexo solo muestra anexos activos de esa filial", () => {
+  assert.ok(admin.includes("Solo anexos ACTIVOS de esta filial"));
+  assert.ok(admin.includes("if (!filialActivo(a.activo)) return;"));
+  assert.ok(admin.includes("st.filtroAnexo !== \"0\" && !vistosAnexo"));
+});
