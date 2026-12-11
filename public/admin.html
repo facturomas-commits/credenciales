@@ -3835,40 +3835,78 @@ function fichaCargoMsg(texto, tipo) {
   el.className = "ficha-msg " + (tipo || "info");
   el.textContent = texto || "";
 }
+var FICHA_RESP_CAT = { filiales: null, anexos: null };
 function fichaCargarFilialesSiFalta() {
-  if (FICHA.catalogos.cargados.filiales && FICHA.catalogos.filiales.length) return Promise.resolve(FICHA.catalogos.filiales);
-  return api("/filiales").then(function (l) {
-    FICHA.catalogos.filiales = l || [];
+  // Siempre se refresca: si se creo una filial nueva, el formulario debe verla.
+  return api("/filiales?incluir_inactivos=1").then(function (l) {
+    FICHA_RESP_CAT.filiales = l || [];
     FICHA.catalogos.cargados.filiales = true;
-    return FICHA.catalogos.filiales;
-  }).catch(function () { FICHA.catalogos.cargados.filiales = true; return FICHA.catalogos.filiales; });
+    return FICHA_RESP_CAT.filiales;
+  }).catch(function () {
+    FICHA.catalogos.cargados.filiales = true;
+    if (!FICHA_RESP_CAT.filiales) FICHA_RESP_CAT.filiales = FICHA.catalogos.filiales || [];
+    return FICHA_RESP_CAT.filiales;
+  });
 }
 function fichaCargarAnexosSiFalta() {
-  if (FICHA.catalogos.cargados.anexos && FICHA.catalogos.anexos.length) return Promise.resolve(FICHA.catalogos.anexos);
-  return api("/anexos").then(function (l) {
-    FICHA.catalogos.anexos = l || [];
+  return api("/anexos?incluir_inactivos=1").then(function (l) {
+    FICHA_RESP_CAT.anexos = l || [];
     FICHA.catalogos.cargados.anexos = true;
-    return FICHA.catalogos.anexos;
-  }).catch(function () { FICHA.catalogos.cargados.anexos = true; return FICHA.catalogos.anexos; });
+    return FICHA_RESP_CAT.anexos;
+  }).catch(function () {
+    FICHA.catalogos.cargados.anexos = true;
+    if (!FICHA_RESP_CAT.anexos) FICHA_RESP_CAT.anexos = FICHA.catalogos.anexos || [];
+    return FICHA_RESP_CAT.anexos;
+  });
 }
 function fichaOpcionesFiliales(sel) {
+  var lista = FICHA_RESP_CAT.filiales || FICHA.catalogos.filiales || [];
   var h = "<option value=''>-- Sin filial --</option>";
-  (FICHA.catalogos.filiales || []).forEach(function (f) {
-    var id = num(f.id_filial);
-    h += "<option value='" + id + "'" + (num(sel) === id ? " selected" : "") + ">" + esc(f.nombre || ("Filial " + id)) + "</option>";
+  var grupos = {}, orden = [];
+  lista.forEach(function (f) {
+    var g = String(f.cabecera_nombre || "").trim() || "Sin cabecera";
+    if (!grupos[g]) { grupos[g] = []; orden.push(g); }
+    grupos[g].push(f);
   });
-  if (num(sel) > 0 && !(FICHA.catalogos.filiales || []).some(function (f) { return num(f.id_filial) === num(sel); })) {
+  orden.sort(function (a, b) {
+    if (a === "Sin cabecera") return 1;
+    if (b === "Sin cabecera") return -1;
+    return a.localeCompare(b, "es");
+  });
+  orden.forEach(function (g) {
+    h += "<optgroup label='Cabecera: " + esc(g) + "'>";
+    grupos[g].sort(function (a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"); }).forEach(function (f) {
+      var id = num(f.id_filial);
+      var inactiva = String(f.activo || "S").toUpperCase() === "N";
+      h += "<option value='" + id + "'" + (num(sel) === id ? " selected" : "") + ">" + esc(f.nombre || ("Filial " + id)) + (inactiva ? " (inactiva)" : "") + "</option>";
+    });
+    h += "</optgroup>";
+  });
+  if (num(sel) > 0 && !lista.some(function (f) { return num(f.id_filial) === num(sel); })) {
     h += "<option value='" + num(sel) + "' selected>Filial #" + num(sel) + " (histórica)</option>";
   }
   return h;
 }
 function fichaOpcionesAnexos(sel) {
+  var lista = FICHA_RESP_CAT.anexos || FICHA.catalogos.anexos || [];
   var h = "<option value=''>-- Sin anexo --</option>";
-  (FICHA.catalogos.anexos || []).forEach(function (a) {
-    var id = num(a.id_anexo);
-    h += "<option value='" + id + "'" + (num(sel) === id ? " selected" : "") + ">" + esc(a.nombre || ("Anexo " + id)) + (a.filial_nombre ? " (" + esc(a.filial_nombre) + ")" : "") + "</option>";
+  var grupos = {}, orden = [];
+  lista.forEach(function (a) {
+    var g = String(a.filial_nombre || "").trim() || "Sin filial";
+    if (!grupos[g]) { grupos[g] = []; orden.push(g); }
+    grupos[g].push(a);
   });
-  if (num(sel) > 0 && !(FICHA.catalogos.anexos || []).some(function (a) { return num(a.id_anexo) === num(sel); })) {
+  orden.sort(function (a, b) { return a.localeCompare(b, "es"); });
+  orden.forEach(function (g) {
+    h += "<optgroup label='Filial: " + esc(g) + "'>";
+    grupos[g].sort(function (a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"); }).forEach(function (a) {
+      var id = num(a.id_anexo);
+      var inactivo = String(a.activo || "S").toUpperCase() === "N";
+      h += "<option value='" + id + "'" + (num(sel) === id ? " selected" : "") + ">" + esc(a.nombre || ("Anexo " + id)) + (inactivo ? " (inactivo)" : "") + "</option>";
+    });
+    h += "</optgroup>";
+  });
+  if (num(sel) > 0 && !lista.some(function (a) { return num(a.id_anexo) === num(sel); })) {
     h += "<option value='" + num(sel) + "' selected>Anexo #" + num(sel) + " (histórico)</option>";
   }
   return h;

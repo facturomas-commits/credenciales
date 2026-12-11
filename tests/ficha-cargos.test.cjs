@@ -325,3 +325,15 @@ test('cargos: scripts inline parsean y la ficha conserva las 7 pestanas y el gua
     assert.ok(admin.includes('"'+t+'"'),'falta la pestana '+t);
   }
 });
+
+test("responsables: el formulario lista todas las filiales (incluye inactivas) agrupadas por cabecera", () => {
+  assert.ok(admin.includes("FICHA_RESP_CAT"));
+  assert.ok(admin.includes("/filiales?incluir_inactivos=1"));
+  assert.ok(admin.includes("/anexos?incluir_inactivos=1"));
+  const opciones = admin.slice(admin.indexOf("function fichaOpcionesFiliales(sel)"), admin.indexOf("function fichaOpcionesAnexos(sel)"));
+  assert.ok(opciones.includes("optgroup"));
+  assert.ok(opciones.includes("cabecera_nombre"));
+  const anexos = admin.slice(admin.indexOf("function fichaOpcionesAnexos(sel)"), admin.indexOf("function fichaCargoDe("));
+  assert.ok(anexos.includes("optgroup"));
+  assert.ok(anexos.includes("filial_nombre"));
+});
