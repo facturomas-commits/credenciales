@@ -336,9 +336,21 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 .bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#6366f1,#a855f7)}
 .bar-row b{text-align:right;color:var(--text);font-size:11px}
 @media(min-width:1101px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:601px){.tbl tbody td:last-child{white-space:nowrap}}
 @media(max-width:1100px){.dash-layout{grid-template-columns:1fr}}
 @media(max-width:768px){.top-search{max-width:none;margin-left:0;flex:1}.top-search input{font-size:12px}.navbar .bread{display:none}.stat .v{font-size:20px}.quick-grid{grid-template-columns:repeat(2,1fr)}#navUsuarioNombre{display:none}.user-chip{padding:3px}.navbar-actions{gap:6px}}
 
+
+.page-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(99,102,241,.14),rgba(168,85,247,.06));border:1px solid rgba(99,102,241,.22);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+.page-head .ph-icon{width:54px;height:54px;border-radius:14px;background:linear-gradient(135deg,#7c8cff,#a855f7);display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;box-shadow:0 10px 24px rgba(99,102,241,.35);flex:0 0 auto}
+.page-head h2{font-size:22px;font-weight:800;letter-spacing:-.5px;margin:0 0 2px}
+.page-head .ph-sub{font-size:12px;color:var(--text2)}
+.page-head-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.date-chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);border:1px solid var(--border);background:var(--surface2);border-radius:9px;padding:7px 10px;white-space:nowrap}
+.stats.compact .stat .v{font-size:22px}
+.stats.compact .stat{padding:13px 14px}
+.stats.compact .stat .si{width:40px;height:40px;font-size:16px}
+@media(max-width:768px){.page-head{padding:13px}.page-head h2{font-size:18px}.page-head .ph-icon{width:44px;height:44px;font-size:19px}.page-head-actions{margin-left:0;width:100%}.page-head-actions .btn{flex:1;justify-content:center}.date-chip{width:100%;justify-content:center}}
 /* ==================== Responsive móvil (TEADEM shell) ==================== */
 @media (max-width: 768px) {
   .main { padding: 14px 12px 24px; }
@@ -493,7 +505,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 <div class="page" id="pg-filiales"><div class="ld" id="ld-filiales"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-anexos"><div class="ld" id="ld-anexos"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-ciudades"><div class="ld" id="ld-ciudades"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
-<div class="page" id="pg-personas"><div class="ld" id="ld-personas"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
+<div class="page" id="pg-personas"><div id="personasHead" class="page-head"></div><div class="stats compact" id="personasStats" style="display:none"></div><div class="ld" id="ld-personas"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-miembros"><div class="ld" id="ld-miembros"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-obreros"><div class="ld" id="ld-obreros"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-ministerios"><div class="ld" id="ld-ministerios"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
@@ -1322,10 +1334,10 @@ function paginarTabla(tipo, page, aplicarFiltro) {
   div.className = "paginador-lista";
   div.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--border);font-size:12px;color:var(--text2);flex-wrap:wrap";
   div.innerHTML = "<span>Mostrando " + (desde + 1) + "–" + Math.min(hasta, total) + " de " + total + "</span>" +
-    "<span style='display:flex;gap:6px;align-items:center'>" +
-    "<button class='btn btn-o btn-sm' " + (page <= 1 ? "disabled" : "") + " onclick='paginarTabla(\"" + tipo + "\"," + (page - 1) + ",true)'><i class='bi bi-chevron-left'></i> Anterior</button>" +
-    "<b style='padding:0 6px'>" + page + " / " + paginas + "</b>" +
-    "<button class='btn btn-o btn-sm' " + (page >= paginas ? "disabled" : "") + " onclick='paginarTabla(\"" + tipo + "\"," + (page + 1) + ",true)'>Siguiente <i class='bi bi-chevron-right'></i></button>" +
+    "<span style='display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end'>" +
+    "<button class='btn btn-o btn-sm' " + (page <= 1 ? "disabled" : "") + " onclick='paginarTabla(\"" + tipo + "\"," + (page - 1) + ",true)'><i class='bi bi-chevron-left'></i></button>" +
+    paginasPagerHTML(tipo, page, paginas) +
+    "<button class='btn btn-o btn-sm' " + (page >= paginas ? "disabled" : "") + " onclick='paginarTabla(\"" + tipo + "\"," + (page + 1) + ",true)'><i class='bi bi-chevron-right'></i></button>" +
     "</span>";
   cont.appendChild(div);
 }
@@ -1458,10 +1470,63 @@ function loadAnexos() {
     paginarTabla("anexos", 1, false);
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
+function exportarPersonasCSV() {
+  var data = window._personasCache || [];
+  var fils = window._personasFiliales || [];
+  var fmap = {}; fils.forEach(function(f){ fmap[String(f.id_filial)] = f; });
+  var cols = ["Nombre","Apellido","DNI","Localidad","Filial","Provincia","Ministerio","Estado"];
+  function cel(v){ v = String(v == null ? "" : v).replace(/"/g, '""'); return '"' + v + '"'; }
+  var rows = [cols.map(cel).join(";")];
+  data.forEach(function(d){
+    var f = fmap[String(d.id_filial)] || {};
+    rows.push([d.nombre, d.apellido, d.dni, d.localidad, d.filial_nombre, f.provincia_nombre, d.ministerio, d.activo === 'S' ? 'Activo' : 'Inactivo'].map(cel).join(";"));
+  });
+  var blob = new Blob(["\ufeff" + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "personas_" + new Date().toISOString().slice(0,10) + ".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+}
+
+function paginasPagerHTML(tipo, page, paginas) {
+  var out = "";
+  var nums = [];
+  if (paginas <= 7) { for (var i=1;i<=paginas;i++) nums.push(i); }
+  else {
+    nums = [1];
+    var desde = Math.max(2, page - 1), hasta = Math.min(paginas - 1, page + 1);
+    if (desde > 2) nums.push("...");
+    for (var j=desde;j<=hasta;j++) nums.push(j);
+    if (hasta < paginas - 1) nums.push("...");
+    nums.push(paginas);
+  }
+  nums.forEach(function(pg){
+    if (pg === "...") out += "<span style='padding:0 4px;color:var(--text3)'>…</span>";
+    else out += "<button class='btn " + (pg === page ? "btn-p" : "btn-o") + " btn-sm' style='min-width:30px;padding:5px 7px' onclick='paginarTabla(\"" + tipo + "\"," + pg + ",true)'>" + pg + "</button>";
+  });
+  return out;
+}
+
 function loadPersonas() {
   var el = $("ld-personas");
-  Promise.all([api("/personas"), api("/filiales?incluir_inactivos=1")]).then(function(rr) {
-    var r = rr[0] || [], fils = rr[1] || [];
+  Promise.all([api("/personas"), api("/filiales?incluir_inactivos=1"), api("/ciudades"), api("/ministerios")]).then(function(rr) {
+    var r = rr[0] || [], fils = rr[1] || [], ciudades = rr[2] || [], minis = rr[3] || [];
+    window._personasCache = r;
+    window._personasFiliales = fils;
+
+    $("personasHead").innerHTML = "<div class='ph-icon'><i class='bi bi-people'></i></div><div><h2>Personas</h2><div class='ph-sub'>Resumen y gestión del personal</div></div>" +
+      "<div class='page-head-actions'><span class='date-chip'><i class='bi bi-calendar3'></i> " + new Date().toLocaleDateString('es-AR', {day:'2-digit',month:'short',year:'numeric'}) + "</span>" +
+      "<button class='btn btn-o btn-sm' onclick='exportarPersonasCSV()'><i class='bi bi-download'></i> Exportar</button>" +
+      "<button class='btn btn-p btn-sm' onclick='openFicha(0)'><i class='bi bi-plus-lg'></i> Nueva persona</button></div>";
+    var pStats = $("personasStats");
+    pStats.style.display = "grid";
+    pStats.innerHTML = [
+      [r.length, "Total Personas", "bi-people"],
+      [fils.length, "Filiales", "bi-house"],
+      [ciudades.length, "Localidades", "bi-geo-alt"],
+      [minis.length, "Ministerios", "bi-puzzle"]
+    ].map(function(d){ return "<div class='stat'><i class='si'><i class='bi " + d[2] + "'></i></i><div><div class='v'>" + d[0] + "</div><div class='l'>" + d[1] + "</div></div></div>"; }).join("");
     if (!r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
     var fmap = filialesMapa(fils);
     var defs = defsFiltrosFilial("personas", fils);
