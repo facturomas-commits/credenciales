@@ -4072,6 +4072,14 @@ function fichaConfirmarBaja() {
 }
 
 /* ---------- Historial ---------- */
+function fichaVigenciaBadge(c) {
+  var e = String((c && c.estado_vencimiento) || '').toUpperCase();
+  if (e === 'POR_VENCER' || e === 'POR VENCER') return "<span class='badge bg-a'>POR VENCER</span>";
+  if (e === 'VENCIDA') return "<span class='badge bg-r'>VENCIDA</span>";
+  if (e === 'BAJA') return "<span class='badge bg-r'>BAJA</span>";
+  if (e === 'SIN_FECHA') return "<span class='badge bg-p'>SIN FECHA</span>";
+  return "<span class='badge bg-g'>VIGENTE</span>";
+}
 function fichaHistorialHTML(d) {
   var list = Array.isArray(d && d.credenciales) ? d.credenciales.slice() : [];
   if (!list.length) return "<div class='ficha-sec'><h3>Historial de credenciales</h3><div class='ficha-empty'><i class='bi bi-clock-history'></i>Sin credenciales registradas para esta persona.</div></div>";
@@ -4079,11 +4087,12 @@ function fichaHistorialHTML(d) {
     return String(fichaCredDato(b, ["fecha_generada", "fecha_generacion", "fecha"])).localeCompare(String(fichaCredDato(a, ["fecha_generada", "fecha_generacion", "fecha"])));
   });
   var h = "<div class='ficha-sec'><h3>Historial de credenciales (" + list.length + ")</h3><div class='ficha-tabla-wrap'><table><thead><tr>" +
-    "<th>Generada</th><th>Vencimiento</th><th>Impresión</th><th>Entrega</th><th>Pago</th><th>Importe</th><th>Medio</th><th>Estado</th></tr></thead><tbody>";
+    "<th>Generada</th><th>Vencimiento</th><th>Vigencia</th><th>Impresión</th><th>Entrega</th><th>Pago</th><th>Importe</th><th>Medio</th><th>Estado</th></tr></thead><tbody>";
   list.forEach(function (c) {
     h += "<tr>" +
       "<td>" + esc(fichaFecha(fichaCredDato(c, ["fecha_generada", "fecha_generacion", "fecha"]))) + "</td>" +
       "<td>" + esc(fichaFecha(fichaCredDato(c, ["fecha_vencimiento", "vencimiento"]))) + "</td>" +
+      "<td>" + fichaVigenciaBadge(c) + "</td>" +
       "<td>" + fichaFlagBadge(fichaCredFlag(c, "impreso")) + "</td>" +
       "<td>" + fichaFlagBadge(fichaCredFlag(c, "entregado")) + "</td>" +
       "<td>" + fichaFlagBadge(fichaCredFlag(c, "pagado")) + "</td>" +
