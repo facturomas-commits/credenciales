@@ -1062,6 +1062,55 @@ function loadCiudades() {
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 
+
+/* ==================== Paginación de listados (15 por página) ==================== */
+var PAGINA_SIZE = 15;
+var PAGINAS = { personas: 1, miembros: 1, obreros: 1, filiales: 1, anexos: 1 };
+
+function paginarTabla(tipo, page, aplicarFiltro) {
+  if (!Object.prototype.hasOwnProperty.call(PAGINAS, tipo)) return;
+  if (aplicarFiltro) {
+    try {
+      if (tipo === "filiales" && typeof aplicarFiltrosFiliales === "function") aplicarFiltrosFiliales();
+      else if (tipo === "anexos" && typeof aplicarFiltrosAnexos === "function") aplicarFiltrosAnexos();
+      else if (typeof aplicarFiltrosLista === "function") aplicarFiltrosLista(tipo);
+    } catch (e) {}
+  }
+  var cont = $("ld-" + tipo);
+  if (!cont) return;
+  var rows = Array.prototype.slice.call(cont.querySelectorAll("tbody tr"));
+  var visibles = rows.filter(function(r){ return r.style.display !== "none"; });
+  var total = visibles.length;
+  var paginas = Math.max(1, Math.ceil(total / PAGINA_SIZE));
+  page = Math.max(1, Math.min(Number(page) || 1, paginas));
+  PAGINAS[tipo] = page;
+  var desde = (page - 1) * PAGINA_SIZE, hasta = desde + PAGINA_SIZE;
+  visibles.forEach(function(r, i){ r.style.display = (i >= desde && i < hasta) ? "" : "none"; });
+  rows.forEach(function(r){ if (visibles.indexOf(r) < 0) r.style.display = "none"; });
+  var old = cont.querySelector(".paginador-lista");
+  if (old) old.remove();
+  if (total <= PAGINA_SIZE) return;
+  var div = document.createElement("div");
+  div.className = "paginador-lista";
+  div.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--border);font-size:12px;color:var(--text2);flex-wrap:wrap";
+  div.innerHTML = "<span>Mostrando " + (desde + 1) + "–" + Math.min(hasta, total) + " de " + total + "</span>" +
+    "<span style='display:flex;gap:6px;align-items:center'>" +
+    "<button class='btn btn-o btn-sm' " + (page <= 1 ? "disabled" : "") + " onclick='paginarTabla(\"" + tipo + "\"," + (page - 1) + ",true)'><i class='bi bi-chevron-left'></i> Anterior</button>" +
+    "<b style='padding:0 6px'>" + page + " / " + paginas + "</b>" +
+    "<button class='btn btn-o btn-sm' " + (page >= paginas ? "disabled" : "") + " onclick='paginarTabla(\"" + tipo + "\"," + (page + 1) + ",true)'>Siguiente <i class='bi bi-chevron-right'></i></button>" +
+    "</span>";
+  cont.appendChild(div);
+}
+document.addEventListener("change", function (ev) {
+  var el = ev.target;
+  if (!el || !el.closest) return;
+  var box = el.closest("[id^='ld-']");
+  if (!box) return;
+  var tipo = box.id.replace("ld-", "");
+  if (!Object.prototype.hasOwnProperty.call(PAGINAS, tipo)) return;
+  setTimeout(function(){ paginarTabla(tipo, 1, false); }, 0);
+});
+
 function loadFiliales() {
   var el = $("ld-filiales");
   Promise.all([api(urlLista("filiales")), api("/cabeceras"), api("/responsables-filial")]).then(function(rr) {
@@ -1115,6 +1164,7 @@ function loadFiliales() {
     var si = el.querySelector(".tbl-h input[type=text]");
     if (si && f.q) si.value = f.q;
     aplicarFiltrosFiliales();
+    paginarTabla("filiales", 1, false);
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 var FILTROS_ANEXOS = { q: "", reg: "", cab: "", fil: "", prov: "" };
@@ -1170,6 +1220,7 @@ function loadAnexos() {
     });
     el.innerHTML = h + tblFoot();
     aplicarFiltrosAnexos();
+    paginarTabla("anexos", 1, false);
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 function loadPersonas() {
@@ -1198,6 +1249,7 @@ function loadPersonas() {
     });
     el.innerHTML = h + tblFoot();
     aplicarFiltrosLista("personas");
+    paginarTabla("personas", 1, false);
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 function loadMiembros() { loadListM("miembros", "Miembros"); }
@@ -1228,6 +1280,7 @@ function loadObreros() {
     });
     el.innerHTML = h + tblFoot();
     aplicarFiltrosLista("obreros");
+    paginarTabla("obreros", 1, false);
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 function loadMinisterios() { loadList("ministerios", "Ministerios", ["nombre"], ["Nombre"], "id", false); }
@@ -1537,6 +1590,7 @@ function loadListM(type, title) {
     el.innerHTML = "<div id='miembrosPaneles' class='miem-lista-paneles'></div>" + h + tblFoot();
     if (typeof renderMiembrosListaPaneles === "function") renderMiembrosListaPaneles();
     aplicarFiltrosLista(type);
+    paginarTabla(type, 1, false);
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 var mType = "", mId = null;
