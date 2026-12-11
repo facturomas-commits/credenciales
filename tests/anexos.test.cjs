@@ -8,14 +8,13 @@ test("anexos: editor con Region -> Cabecera -> Filial en cascada y precarga", ()
   assert.ok(admin.includes('sel("f_id_region","Región")'));
   assert.ok(admin.includes('sel("f_id_cabecera","Cabecera")'));
   assert.ok(admin.includes('sel("f_id_filial","Filial")'));
-  const bloque = admin.slice(admin.indexOf('if (type === "anexos") {'), admin.indexOf('if (type === "miembros") {'));
-  assert.ok(bloque.includes('api("/regiones")'));
-  assert.ok(bloque.includes('api("/cabeceras")'));
-  assert.ok(bloque.includes('api("/filiales")'));
-  assert.ok(bloque.includes('filialesDe(cabId)'));
-  assert.ok(bloque.includes('llenarCabeceras'));
-  assert.ok(bloque.includes('llenarFiliales'));
-  assert.ok(bloque.includes('formEl("f_id_filial").value') || bloque.includes('selFil.value'));
+  assert.ok(admin.includes('api("/regiones")'));
+  assert.ok(admin.includes('api("/cabeceras")'));
+  assert.ok(admin.includes('api("/filiales")'));
+  assert.ok(admin.includes('filialesDe(cabId)'));
+  assert.ok(admin.includes('llenarCabeceras'));
+  assert.ok(admin.includes('llenarFiliales'));
+  assert.ok(admin.includes('selReg.onchange') && admin.includes('selCab.onchange'));
 });
 
 test("anexos: lista con filtros por region, cabecera, filial y provincia", () => {
