@@ -785,7 +785,7 @@ function tblHead(title, count, type, extra) {
     chk = "<label class='chk-inact'><input type='checkbox' onchange='toggleInactivos(\"" + esc(type) + "\", this.checked)'" +
       (inactivosState[type] ? " checked" : "") + "> Incluir inactivos</label>";
   }
-  var buscar = type === "filiales" ? "aplicarFiltrosFiliales()" : ((type === "personas" || type === "miembros" || type === "obreros") ? ("aplicarFiltrosLista('" + type + "')") : (type === "ciudades" ? "aplicarFiltrosCiudades()" : "filterTbl(this)"));
+  var buscar = type === "filiales" ? "aplicarFiltrosFiliales()" : ((type === "personas" || type === "miembros" || type === "obreros") ? ("aplicarFiltrosLista('" + type + "')") : (type === "ciudades" ? "aplicarFiltrosCiudades()" : (type === "anexos" ? "aplicarFiltrosAnexos()" : "filterTbl(this)")));
   return "<div class='tbl'><div class='tbl-h'><h3>" + esc(title) + " (" + num(count) + ")</h3>" +
     "<input type='text' placeholder='Buscar...' oninput='" + buscar + "'>" + chk +
     "<button class='btn btn-p btn-sm' onclick='nuevoItem(\"" + esc(type) + "\")'><i class='bi bi-plus-lg'></i> Nuevo</button></div>" +
@@ -1015,7 +1015,61 @@ function loadFiliales() {
     aplicarFiltrosFiliales();
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
-function loadAnexos() { loadList("anexos", "Anexos", ["nombre","filial_nombre","direccion"], ["Nombre","Filial","Direccion"], "id_anexo", true); }
+var FILTROS_ANEXOS = { q: "", reg: "", cab: "", fil: "", prov: "" };
+function aplicarFiltrosAnexos() {
+  var box = $("ld-anexos");
+  if (!box) return;
+  var inp = box.querySelector(".tbl-h input[type=text]");
+  FILTROS_ANEXOS.q = inp ? inp.value.toLowerCase().trim() : "";
+  ["anxReg", "anxCab", "anxFil", "anxProv"].forEach(function(id) { var e = $(id); if (e) FILTROS_ANEXOS[{ anxReg: "reg", anxCab: "cab", anxFil: "fil", anxProv: "prov" }[id]] = e.value; });
+  var f = FILTROS_ANEXOS;
+  box.querySelectorAll("tbody tr[data-fila]").forEach(function(tr) {
+    var ok = true;
+    ["reg", "cab", "fil", "prov"].forEach(function(k) { if (f[k] && tr.getAttribute("data-" + k) !== f[k]) ok = false; });
+    if (ok && f.q && (tr.textContent || "").toLowerCase().indexOf(f.q) < 0) ok = false;
+    tr.style.display = ok ? "" : "none";
+  });
+  var vis = box.querySelectorAll("tbody tr[data-fila]:not([style*='display: none'])").length;
+  var h3 = box.querySelector(".tbl-h h3");
+  if (h3) h3.textContent = "Anexos (" + vis + " de " + box.querySelectorAll("tbody tr[data-fila]").length + ")";
+}
+function loadAnexos() {
+  var el = $("ld-anexos");
+  Promise.all([api(urlLista("anexos")), api("/filiales?incluir_inactivos=1"), api("/cabeceras")]).then(function(rr) {
+    var rows = rr[0] || [], fils = rr[1] || [], cabs = rr[2] || [];
+    if (!rows.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
+    var fmap = filialesMapa(fils), cmap = {};
+    cabs.forEach(function(c) { cmap[String(c.id_cabecera)] = c; });
+    function uniq(arr) { var v = {}, out = []; arr.forEach(function(x) { var t = String(x == null ? "" : x).trim(); if (t && !v[t]) { v[t] = 1; out.push(t); } }); out.sort(function(a, b) { return a.localeCompare(b, "es"); }); return out; }
+    var data = rows.map(function(a) {
+      var f = fmap[String(a.id_filial)] || {};
+      var c = cmap[String(f.id_cabecera)] || {};
+      return { a: a, filial: f.nombre || a.filial_nombre || "", cab: c.id_cabecera ? String(c.id_cabecera) : "", reg: c.region_nombre || "", prov: f.provincia_nombre || "", nombreCab: c.nombre || "" };
+    });
+    var barra = "<div style='display:flex;flex-wrap:wrap;align-items:center'><label style='display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text3);margin:6px 10px 6px 0'>Región<select class='fs' id='anxReg' style='padding:6px 8px;font-size:12px;min-width:120px;max-width:190px' onchange='aplicarFiltrosAnexos()'><option value=''>Todas</option>";
+    uniq(data.map(function(x) { return x.reg; })).forEach(function(v) { barra += "<option value='" + esc(v) + "'" + (FILTROS_ANEXOS.reg === v ? " selected" : "") + ">" + esc(v) + "</option>"; });
+    barra += "</select></label><label style='display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text3);margin:6px 10px 6px 0'>Cabecera<select class='fs' id='anxCab' style='padding:6px 8px;font-size:12px;min-width:120px;max-width:190px' onchange='aplicarFiltrosAnexos()'><option value=''>Todas</option>";
+    uniq(data.map(function(x) { return x.nombreCab; })).forEach(function(v) { var id = ""; data.forEach(function(x) { if (x.nombreCab === v) id = x.cab; }); barra += "<option value='" + esc(id) + "'" + (FILTROS_ANEXOS.cab === id ? " selected" : "") + ">" + esc(v) + "</option>"; });
+    barra += "</select></label><label style='display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text3);margin:6px 10px 6px 0'>Filial<select class='fs' id='anxFil' style='padding:6px 8px;font-size:12px;min-width:130px;max-width:210px' onchange='aplicarFiltrosAnexos()'><option value=''>Todas</option>";
+    var filOpts = {}; data.forEach(function(x) { if (x.filial) filOpts[x.filial] = 1; });
+    Object.keys(filOpts).sort(function(a, b) { return a.localeCompare(b, "es"); }).forEach(function(v) { var id = ""; data.forEach(function(x) { if (x.filial === v) id = String(x.a.id_filial || ""); }); barra += "<option value='" + esc(id) + "'" + (FILTROS_ANEXOS.fil === id ? " selected" : "") + ">" + esc(v) + "</option>"; });
+    barra += "</select></label><label style='display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text3);margin:6px 10px 6px 0'>Provincia<select class='fs' id='anxProv' style='padding:6px 8px;font-size:12px;min-width:120px;max-width:190px' onchange='aplicarFiltrosAnexos()'><option value=''>Todas</option>";
+    uniq(data.map(function(x) { return x.prov; })).forEach(function(v) { barra += "<option value='" + esc(v) + "'" + (FILTROS_ANEXOS.prov === v ? " selected" : "") + ">" + esc(v) + "</option>"; });
+    barra += "</select></label></div>";
+    var h = tblHead("Anexos", rows.length, "anexos", barra);
+    h += "<thead><tr><th>Nombre</th><th>Filial</th><th>Cabecera</th><th>Región</th><th>Provincia</th><th>Localidad</th><th>Dirección</th><th>Estado</th><th></th></tr></thead><tbody>";
+    data.forEach(function(x) {
+      var a = x.a, id = num(a.id_anexo);
+      var btnE = "<button class='btn btn-o btn-sm' onclick='openForm(\"anexos\"," + id + ")'>Editar</button>";
+      var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"anexos\"," + id + ")'>Eliminar</button>";
+      h += "<tr data-fila='1' data-reg='" + esc(x.reg) + "' data-cab='" + esc(x.cab) + "' data-fil='" + esc(String(a.id_filial || "")) + "' data-prov='" + esc(x.prov) + "'>" +
+        "<td><strong>" + esc(a.nombre || "-") + "</strong></td><td>" + esc(x.filial || "-") + "</td><td>" + esc(x.nombreCab || "-") + "</td><td>" + esc(x.reg || "-") + "</td>" +
+        "<td>" + esc(x.prov || "-") + "</td><td>" + esc(a.localidad || "-") + "</td><td>" + esc(a.direccion || "-") + "</td><td>" + estadoBadge(a) + "</td><td>" + btnE + " " + btnD + "</td></tr>";
+    });
+    el.innerHTML = h + tblFoot();
+    aplicarFiltrosAnexos();
+  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
+}
 function loadPersonas() {
   var el = $("ld-personas");
   Promise.all([api("/personas"), api("/filiales?incluir_inactivos=1")]).then(function(rr) {
@@ -1326,7 +1380,10 @@ function openForm(type, id, preset) {
         "<div class='fr'>" + inp("f_telefono","Telefono") + inp("f_email","Email") + "</div>";
   } else if (type === "anexos") {
     b = inp("f_nombre","Nombre") +
-        "<div class='fr'>" + sel("f_id_filial","Filial") + inp("f_direccion","Direccion") + "</div>";
+        "<div class='fr'>" + sel("f_id_region","Región") + sel("f_id_cabecera","Cabecera") + "</div>" +
+        sel("f_id_filial","Filial") +
+        "<div class='fr'>" + inp("f_direccion","Direccion") + inp("f_localidad","Localidad / Ciudad") + "</div>" +
+        "<div class='fr'>" + inp("f_telefono","Telefono") + inp("f_email","Email") + "</div>";
   } else if (type === "miembros") {
     b = "<div class='fr'>" + inp("f_id_persona","ID Persona") + sel("f_id_filial","Filial") + "</div>";
   } else if (type === "usuarios") {
@@ -1459,7 +1516,49 @@ function openForm(type, id, preset) {
       }).catch(function() {});
     }
   }
-  if (type === "anexos" || type === "miembros") {
+  if (type === "anexos") {
+    Promise.all([api("/regiones"), api("/cabeceras"), api("/filiales"), (id ? respApi("anexos", id) : Promise.resolve(null))]).then(function(rr) {
+      var regiones = rr[0] || [], cabeceras = rr[1] || [], filiales = rr[2] || [], d = rr[3] || {};
+      var selReg = formEl("f_id_region"), selCab = formEl("f_id_cabecera"), selFil = formEl("f_id_filial");
+      function opt(v, t, selected) { return "<option value='" + esc(v) + "'" + (String(v) === String(selected || "") ? " selected" : "") + ">" + esc(t) + "</option>"; }
+      function filialesDe(cabId) {
+        return filiales.filter(function(f) { return !cabId || String(f.id_cabecera) === String(cabId); });
+      }
+      function llenarFiliales(cabId, valor) {
+        var h = opt("", "-- Sin filial --");
+        filialesDe(cabId).sort(function(a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"); }).forEach(function(f) {
+          h += opt(f.id_filial, f.nombre || ("Filial " + f.id_filial), valor);
+        });
+        if (valor && !filialesDe(cabId).some(function(f) { return String(f.id_filial) === String(valor); })) {
+          h += opt(valor, "Filial #" + valor + " (histórica)", valor);
+        }
+        selFil.innerHTML = h;
+      }
+      function llenarCabeceras(regionId, valor) {
+        var h = opt("", "-- Sin cabecera --");
+        cabeceras.filter(function(c) { return !regionId || String(c.id_region) === String(regionId); })
+          .sort(function(a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"); })
+          .forEach(function(c) { h += opt(c.id_cabecera, c.nombre || ("Cabecera " + c.id_cabecera), valor); });
+        selCab.innerHTML = h;
+      }
+      var hReg = opt("", "-- Sin región --");
+      regiones.sort(function(a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"); }).forEach(function(r) { hReg += opt(r.id_region, r.nombre || ("Región " + r.id_region)); });
+      selReg.innerHTML = hReg;
+      var idFil = num(d.id_filial);
+      var fil = null;
+      filiales.forEach(function(f) { if (num(f.id_filial) === idFil) fil = f; });
+      var idCab = fil ? num(fil.id_cabecera) : 0;
+      var cab = null;
+      cabeceras.forEach(function(c) { if (num(c.id_cabecera) === idCab) cab = c; });
+      var idReg = cab ? num(cab.id_region) : 0;
+      if (idReg) selReg.value = String(idReg);
+      llenarCabeceras(idReg, idCab);
+      llenarFiliales(idCab, idFil);
+      selReg.onchange = function() { llenarCabeceras(this.value, 0); llenarFiliales(0, 0); };
+      selCab.onchange = function() { llenarFiliales(this.value, 0); };
+    }).catch(function(e) { if (typeof toast === "function") toast("No se pudo cargar Región/Cabecera/Filial: " + ((e && e.message) || e), false); });
+  }
+  if (type === "miembros") {
     loadSelect("f_id_filial", "/filiales", "id_filial", "nombre", 0);
   }
   if (type === "resp-filial") {
