@@ -312,6 +312,7 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 <div class="nav-item" data-p="cabeceras"><i class="bi bi-diagram-2"></i>Cabeceras</div>
 <div class="nav-item" data-p="filiales"><i class="bi bi-house"></i>Filiales</div>
 <div class="nav-item" data-p="anexos"><i class="bi bi-houses"></i>Anexos</div>
+<div class="nav-item" data-p="ciudades"><i class="bi bi-geo-alt"></i>Localidades</div>
 <div class="nav-sec">Gestion</div>
 <div class="nav-item" data-p="personas"><i class="bi bi-people"></i>Personas</div>
 <div class="nav-item" data-p="miembros"><i class="bi bi-person-check"></i>Miembros</div>
@@ -344,6 +345,7 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 <div class="page" id="pg-cabeceras"><div class="ld" id="ld-cabeceras"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-filiales"><div class="ld" id="ld-filiales"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-anexos"><div class="ld" id="ld-anexos"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
+<div class="page" id="pg-ciudades"><div class="ld" id="ld-ciudades"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-personas"><div class="ld" id="ld-personas"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-miembros"><div class="ld" id="ld-miembros"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-obreros"><div class="ld" id="ld-obreros"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
@@ -736,7 +738,7 @@ function goPageForzado(pg) {
     dashboard: loadDashboard, centro: loadCentro, cabeceras: loadCabeceras, filiales: loadFiliales,
     anexos: loadAnexos, personas: loadPersonas, miembros: loadMiembros,
     obreros: loadObreros, ministerios: loadMinisterios,
-    "resp-filial": loadRespFilial, "resp-anexo": loadRespAnexo, reportes: loadReportes, "listado-cred": loadListadoCred,
+    "resp-filial": loadRespFilial, "resp-anexo": loadRespAnexo, reportes: loadReportes, "listado-cred": loadListadoCred, ciudades: loadCiudades,
     usuarios: loadUsuarios, roles: loadRoles, recibos: cargarSeccionRecibos
   };
   if (L[pg]) L[pg]();
@@ -783,7 +785,7 @@ function tblHead(title, count, type, extra) {
     chk = "<label class='chk-inact'><input type='checkbox' onchange='toggleInactivos(\"" + esc(type) + "\", this.checked)'" +
       (inactivosState[type] ? " checked" : "") + "> Incluir inactivos</label>";
   }
-  var buscar = type === "filiales" ? "aplicarFiltrosFiliales()" : ((type === "personas" || type === "miembros" || type === "obreros") ? ("aplicarFiltrosLista('" + type + "')") : "filterTbl(this)");
+  var buscar = type === "filiales" ? "aplicarFiltrosFiliales()" : ((type === "personas" || type === "miembros" || type === "obreros") ? ("aplicarFiltrosLista('" + type + "')") : (type === "ciudades" ? "aplicarFiltrosCiudades()" : "filterTbl(this)"));
   return "<div class='tbl'><div class='tbl-h'><h3>" + esc(title) + " (" + num(count) + ")</h3>" +
     "<input type='text' placeholder='Buscar...' oninput='" + buscar + "'>" + chk +
     "<button class='btn btn-p btn-sm' onclick='nuevoItem(\"" + esc(type) + "\")'><i class='bi bi-plus-lg'></i> Nuevo</button></div>" +
@@ -912,6 +914,50 @@ function respDeFilial(f) {
   if (!f || !f.responsable) return { id: "", nombre: "" };
   var r = f.responsable;
   return { id: String(r.id_persona || r.id_responsable || ""), nombre: (r.nombre_completo || "") + (r.dni ? " — DNI " + r.dni : "") };
+}
+
+var FILTROS_CIUDADES = { q: "", prov: "" };
+function aplicarFiltrosCiudades() {
+  var box = $("ld-ciudades");
+  if (!box) return;
+  var inp = box.querySelector(".tbl-h input[type=text]");
+  FILTROS_CIUDADES.q = inp ? inp.value.toLowerCase().trim() : "";
+  var sp = $("ciudProv");
+  FILTROS_CIUDADES.prov = sp ? sp.value : "";
+  box.querySelectorAll("tbody tr[data-fila]").forEach(function(tr) {
+    var ok = true;
+    if (FILTROS_CIUDADES.prov && tr.getAttribute("data-prov") !== FILTROS_CIUDADES.prov) ok = false;
+    if (ok && FILTROS_CIUDADES.q && (tr.textContent || "").toLowerCase().indexOf(FILTROS_CIUDADES.q) < 0) ok = false;
+    tr.style.display = ok ? "" : "none";
+  });
+  var visibles = box.querySelectorAll("tbody tr[data-fila]:not([style*='display: none'])").length;
+  var h3 = box.querySelector(".tbl-h h3");
+  if (h3) h3.textContent = "Localidades (" + visibles + " de " + box.querySelectorAll("tbody tr[data-fila]").length + ")";
+}
+function loadCiudades() {
+  var el = $("ld-ciudades");
+  Promise.all([api("/ciudades"), api("/provincias")]).then(function(rr) {
+    var rows = rr[0] || [], provs = rr[1] || [];
+    if (!rows.length) { el.innerHTML = "<div class='ld'>Sin localidades cargadas</div>"; return; }
+    var provsOrd = provs.slice().sort(function(a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"); });
+    var barra = "<div style='display:flex;flex-wrap:wrap;align-items:center'><label style='display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text3);margin:6px 10px 6px 0'>Provincia<select class='fs' id='ciudProv' style='padding:6px 8px;font-size:12px;min-width:140px;max-width:220px' onchange='aplicarFiltrosCiudades()'><option value=''>Todas</option>";
+    provsOrd.forEach(function(p) { barra += "<option value='" + esc(p.nombre || "") + "'>" + esc(p.nombre || "") + "</option>"; });
+    barra += "</select></label></div>";
+    var h = tblHead("Localidades", rows.length, "ciudades", barra);
+    h += "<thead><tr><th>#</th><th>Localidad</th><th>Provincia</th><th>Código Postal</th><th>Estado</th><th></th></tr></thead><tbody>";
+    rows.forEach(function(c, i) {
+      var id = num(c.id_ciudad);
+      var btnE = "<button class='btn btn-o btn-sm' onclick='openForm(\"ciudades\"," + id + ")'><i class='bi bi-pencil'></i> Editar</button>";
+      var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"ciudades\"," + id + ")'>Eliminar</button>";
+      h += "<tr data-fila='1' data-prov='" + esc(c.provincia_nombre || "") + "'>" +
+        "<td>" + (i + 1) + "</td><td><strong>" + esc(c.nombre || "-") + "</strong></td>" +
+        "<td>" + esc(c.provincia_nombre || "-") + "</td><td>" + esc(c.codigo_postal || "-") + "</td>" +
+        "<td>" + estadoBadge(c) + "</td><td>" + btnE + " " + btnD + "</td></tr>";
+    });
+    el.innerHTML = h + tblFoot();
+    var sp = $("ciudProv"); if (sp && FILTROS_CIUDADES.prov) sp.value = FILTROS_CIUDADES.prov;
+    aplicarFiltrosCiudades();
+  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 
 function loadFiliales() {
@@ -1314,6 +1360,11 @@ function openForm(type, id, preset) {
         "<div class='fr'>" + inp("f_fecha_cese","Cese") + inp("f_documento_acta","No. de Acta") + "</div>" +
         "<div class='fr'>" + inp("f_telefono_contacto","Telefono contacto") + inp("f_email_contacto","Email contacto") + "</div>" +
         inp("f_observaciones","Observaciones");
+  } else if (type === "ciudades") {
+    b = inp("f_nombre","Nombre de la localidad") +
+        sel("f_id_provincia","Provincia") +
+        inp("f_codigo_postal","Código Postal") +
+        (id ? sel("f_activo","Estado") : "");
   } else {
     b = inp("f_nombre","Nombre");
   }
@@ -1322,6 +1373,19 @@ function openForm(type, id, preset) {
   // Load select options
   if (type === "personas" || type === "cabeceras") {
     loadSelect("f_id_provincia", "/provincias", "id_provincia", "nombre", 0);
+  }
+  if (type === "ciudades") {
+    var pProvCiudad = loadSelect("f_id_provincia", "/provincias", "id_provincia", "nombre", 0);
+    if (id) {
+      formEl("f_activo").innerHTML = "<option value='S'>Activo</option><option value='N'>Inactivo</option>";
+      Promise.all([pProvCiudad, api("/ciudades/" + id)]).then(function(rr) {
+        var d = rr[1] || {};
+        if (d.nombre != null) formEl("f_nombre").value = d.nombre;
+        if (d.id_provincia) formEl("f_id_provincia").value = String(d.id_provincia);
+        if (d.codigo_postal != null) formEl("f_codigo_postal").value = d.codigo_postal;
+        if (d.activo) formEl("f_activo").value = d.activo;
+      }).catch(function() {});
+    }
   }
   if (type === "cabeceras") {
     var pReg = loadSelect("f_id_region", "/regiones", "id_region", "nombre", 0);
@@ -1431,6 +1495,7 @@ function openForm(type, id, preset) {
         id_region: "f_id_region", id_provincia: "f_id_provincia", id_cabecera: "f_id_cabecera",
         id_filial: "f_id_filial", id_persona: "f_id_persona", id_miembro: "f_id_miembro", id_ministerio: "f_id_ministerio",
         id_anexo: "f_id_anexo", cargo: "f_cargo", fecha_designacion: "f_fecha_designacion",
+        codigo_postal: "f_codigo_postal", activo: "f_activo",
         fecha_cese: "f_fecha_cese", documento_acta: "f_documento_acta",
         telefono_contacto: "f_telefono_contacto", email_contacto: "f_email_contacto", observaciones: "f_observaciones"
       };
@@ -1698,6 +1763,10 @@ function saveModal() {
   if (mType === "cabeceras") {
     if (!data.nombre) { toast("Ingresá el nombre de la cabecera", false); return; }
     if (!data.id_region) { toast("Elegí la Región", false); return; }
+  }
+  if (mType === "ciudades") {
+    if (!data.nombre) { toast("Ingresá el nombre de la localidad", false); return; }
+    if (!data.id_provincia) { toast("Elegí la Provincia", false); return; }
   }
   if (mType === "filiales" && data.telefono) { data.telefono1 = data.telefono; }
   // Adenda: el editor de responsable exige la persona elegida en el buscador inline.
