@@ -3226,10 +3226,15 @@ var FICHA_TABS = [
 ];
 function fichaTabsHTML(tab) {
   var h = "<div class='ficha-tabs' id='fichaTabs' role='tablist'>";
-  FICHA_TABS.forEach(function (t) {
+  fichaTabsVisibles().forEach(function (t) {
     h += "<button class='ftab" + (t[0] === tab ? " active" : "") + "' role='tab' data-tab='" + t[0] + "' onclick='cambiarTabFicha(\"" + t[0] + "\")'><i class='bi " + t[2] + "'></i> " + t[1] + "</button>";
   });
   return h + "</div>";
+}
+function fichaTabsVisibles() {
+  var restringidas = ["credencial", "pagos", "suspensiones"];
+  if (USUARIO_SUPER) return FICHA_TABS;
+  return FICHA_TABS.filter(function(t){ return restringidas.indexOf(t[0]) < 0; });
 }
 function cambiarTabFicha(tab) {
   if (!tab || tab === FICHA.tab) return;
@@ -3240,6 +3245,7 @@ function cambiarTabFicha(tab) {
   fichaMostrarTab(tab);
 }
 function fichaMostrarTab(tab) {
+  if (!USUARIO_SUPER && ["credencial", "pagos", "suspensiones"].indexOf(tab) >= 0) tab = "datos";
   FICHA.tab = tab;
   document.querySelectorAll("#fichaTabs .ftab").forEach(function (b) {
     b.classList.toggle("active", b.getAttribute("data-tab") === tab);
