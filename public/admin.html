@@ -395,7 +395,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 }
 
 @media (min-width: 1500px) {
-  #fichaPanelDatos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
+  #fichaPanelDatos.active { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
   #fichaPanelDatos > .ficha-sec { margin-bottom: 0; }
   #fichaPanelDatos > .ficha-sec:nth-child(4) { grid-column: span 2; }
   #fichaPanelDatos > .ficha-sec:nth-child(5) { grid-column: 3; }
@@ -419,6 +419,13 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
   html, body { height: 100%; overflow: hidden; }
   .main { height: calc(100vh - var(--navbar-h)); overflow-y: auto; padding-bottom: 18px; }
 }
+
+.pagos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:8px;align-items:start}
+.pagos-grid > .ficha-sec{margin-bottom:0}
+.pagos-grid .ficha-empty{padding:18px 10px}
+.pagos-grid .ficha-sec h3{display:flex;align-items:center;gap:7px}
+.pagos-grid .ficha-sec h3 .badge{margin-left:auto}
+@media(max-width:1100px){.pagos-grid{grid-template-columns:1fr}}
 /* ==================== Responsive móvil (TEADEM shell) ==================== */
 @media (max-width: 768px) {
   .main { padding: 14px 12px 24px; }
@@ -4595,15 +4602,18 @@ function fichaPagosHTML(d) {
   var res = fichaResumen(d);
   var movs = Array.isArray(d.movimientos) ? d.movimientos : [];
   var recs = Array.isArray(d.recibos) ? d.recibos : [];
-  var h = "<div class='ficha-sec'><h3>Pagos y recibos</h3><div class='ficha-tot'>" +
+  var h = "<div class='ficha-sec pagos-resumen'><h3><i class='bi bi-cash-coin'></i> Resumen de pagos</h3><div class='ficha-tot'>" +
     "<div class='box'><div class='v'>" + esc(fichaMoney(res.pagado_total)) + "</div><div class='l'>Cobrado</div></div>" +
     "<div class='box'><div class='v'>" + esc(fichaMoney(res.devuelto_total)) + "</div><div class='l'>Devuelto</div></div>" +
     "<div class='box'><div class='v'>" + esc(fichaMoney(res.deuda)) + "</div><div class='l'>Deuda</div></div>" +
     "<div class='box'><div class='v'>" + num(res.recibos_count) + "</div><div class='l'>Recibos</div></div>" +
-    "</div>";
-  h += "<h3>Movimientos de caja (" + movs.length + ")</h3>";
-  if (!movs.length) h += "<div class='ficha-empty'><i class='bi bi-cash-stack'></i>Sin movimientos de caja vinculados.</div>";
-  else {
+    "</div></div>";
+  h += "<div class='pagos-grid'>";
+  // Movimientos
+  h += "<div class='ficha-sec'><h3><i class='bi bi-arrow-left-right'></i> Movimientos de caja <span class='badge bg-p'>" + movs.length + "</span></h3>";
+  if (!movs.length) {
+    h += "<div class='ficha-empty'><i class='bi bi-cash-stack'></i>Sin movimientos de caja vinculados.</div>";
+  } else {
     h += "<div class='ficha-tabla-wrap'><table><thead><tr><th>Tipo</th><th>Fecha</th><th>Importe</th><th>Medio</th><th>Estado</th><th>Período</th><th>Concepto</th></tr></thead><tbody>";
     movs.forEach(function (m) {
       h += "<tr><td>" + esc(m.tipo || "-") + "</td><td>" + esc(fichaFecha(m.fecha)) + "</td><td>" + esc(fichaMoney(m.importe)) + "</td><td>" +
@@ -4612,9 +4622,12 @@ function fichaPagosHTML(d) {
     });
     h += "</tbody></table></div>";
   }
-  h += "<h3 style='margin-top:16px'>Recibos (" + recs.length + ")</h3>";
-  if (!recs.length) h += "<div class='ficha-empty'><i class='bi bi-receipt'></i>Sin recibos vinculados.</div>";
-  else {
+  h += "</div>";
+  // Recibos
+  h += "<div class='ficha-sec'><h3><i class='bi bi-receipt'></i> Recibos <span class='badge bg-p'>" + recs.length + "</span></h3>";
+  if (!recs.length) {
+    h += "<div class='ficha-empty'><i class='bi bi-receipt'></i>Sin recibos vinculados.</div>";
+  } else {
     h += "<div class='ficha-tabla-wrap'><table><thead><tr><th>N°</th><th>Fecha</th><th>Importe</th><th>Medio</th><th>Estado</th><th>Período</th></tr></thead><tbody>";
     recs.forEach(function (r) {
       h += "<tr><td><strong>" + num(r.numero) + "</strong></td><td>" + esc(fichaFecha(r.fecha)) + "</td><td>" + esc(fichaMoney(r.importe)) +
@@ -4622,10 +4635,12 @@ function fichaPagosHTML(d) {
     });
     h += "</tbody></table></div>";
   }
+  h += "</div>";
+  h += "</div>";
   if (num(d.recibos_sin_vinculo) > 0) {
     h += "<div class='ficha-aviso'><i class='bi bi-info-circle'></i><span>" + num(d.recibos_sin_vinculo) + " recibo(s) histórico(s) no atribuibles a esta persona.</span></div>";
   }
-  return h + "</div>";
+  return h;
 }
 
 /* ---------- Membresia, obrero, cargos y bajas ---------- */
