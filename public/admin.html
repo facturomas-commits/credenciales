@@ -342,6 +342,7 @@ body.embed-mode .main{padding:0;min-height:0;overflow:hidden}
 <span class="menu-btn" onclick="toggleSB()"><i class="bi bi-list"></i></span>
 <div class="bread">TEADEM / <span id="bread">Dashboard</span></div>
 <div class="navbar-actions">
+<span id="navUsuario" style="display:none;align-items:center;gap:6px;font-size:12px;color:var(--text2);margin-right:6px"><i class="bi bi-person-circle"></i><span id="navUsuarioNombre"></span></span>
 <button class="icon-btn" onclick="toggleTheme()"><i class="bi bi-moon-stars-fill" id="ticon"></i></button>
 <button class="icon-btn" onclick="doLogout()"><i class="bi bi-box-arrow-right"></i></button>
 </div></header>
@@ -519,6 +520,21 @@ function api(path, opt) {
 }
 
 var SESSION_KEY = "teadem_sesion_v1";
+var USUARIO_NOMBRE = "";
+function tokenUsuarioId(tok) {
+  try {
+    var b = String(tok || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    var p = JSON.parse(atob(b));
+    return Number(p.usuario_id) || 0;
+  } catch (e) { return 0; }
+}
+function actualizarNavUsuario() {
+  var box = $("navUsuario"), nom = $("navUsuarioNombre");
+  if (!box || !nom) return;
+  if (USUARIO_NOMBRE) { nom.textContent = USUARIO_NOMBRE; box.style.display = "flex"; }
+  else { nom.textContent = ""; box.style.display = "none"; }
+}
+
 function tokenExpira(tok) {
   try {
     var b = String(tok || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
@@ -527,7 +543,7 @@ function tokenExpira(tok) {
   } catch (e) { return 0; }
 }
 function guardarSesion() {
-  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: TOKEN, nivel: NIVEL, exp: tokenExpira(TOKEN) })); } catch (e) {}
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: TOKEN, nivel: NIVEL, nombre: USUARIO_NOMBRE, exp: tokenExpira(TOKEN) })); } catch (e) {}
 }
 function leerSesion() {
   try {
@@ -548,6 +564,12 @@ function restaurarSesion() {
   if (!s) return false;
   TOKEN = s.token;
   NIVEL = num(s.nivel);
+  USUARIO_NOMBRE = s.nombre || "";
+  actualizarNavUsuario();
+  if (!USUARIO_NOMBRE) {
+    var uidSes = tokenUsuarioId(s.token);
+    if (uidSes) api("/usuarios/" + uidSes).then(function(u){ USUARIO_NOMBRE = (u && (u.nombre_completo || u.nombre_usuario || u.email)) || ""; guardarSesion(); actualizarNavUsuario(); }).catch(function(){});
+  }
   var lp = $("lp"), app = $("app");
   if (lp) lp.style.display = "none";
   if (app) app.style.display = "block";
@@ -612,7 +634,7 @@ function cambiarObligatorio() {
   $("lerr").textContent = "Cambiando contraseña...";
   fetch(A + "/usuarios/password", { method: "PUT", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + _loginToken }, body: JSON.stringify({ password_actual: _loginPass, password_nueva: n1 }) })
     .then(function(r){ return r.text().then(function(t){ return {ok:r.ok,t:t}; }); })
-    .then(function(x){ if (!x.ok) throw new Error(x.t); TOKEN = _loginToken; NIVEL = _loginNivel; guardarSesion(); entrarApp(); })
+    .then(function(x){ if (!x.ok) throw new Error(x.t); TOKEN = _loginToken; NIVEL = _loginNivel; USUARIO_NOMBRE = (_loginPend && (_loginPend.nombre_completo || _loginPend.nombre_usuario || _loginPend.email)) || ""; actualizarNavUsuario(); guardarSesion(); entrarApp(); })
     .catch(function(e){ $("lerr").textContent = "Error: " + (e && e.message); });
 }
 
@@ -630,12 +652,16 @@ function doLogin() {
     if (d.token) {
       if (d.requiere_cambio_password) {
         _loginToken = d.token; _loginNivel = num(d.nivel_maximo); _loginPass = p; _loginPend = d;
+        USUARIO_NOMBRE = d.nombre_completo || d.nombre_usuario || d.email || "";
+        actualizarNavUsuario();
         $("lchange").style.display = "block"; $("lbtnLogin").style.display = "none";
         $("lerr").textContent = "Cambiá tu contraseña para continuar";
         return;
       }
       TOKEN = d.token;
       NIVEL = num(d.nivel_maximo);
+      USUARIO_NOMBRE = d.nombre_completo || d.nombre_usuario || d.email || "";
+      actualizarNavUsuario();
       guardarSesion();
       entrarApp();
     } else {
@@ -649,6 +675,8 @@ function doLogout() {
   limpiarSesion();
   TOKEN = "";
   NIVEL = 0;
+  USUARIO_NOMBRE = "";
+  actualizarNavUsuario();
   // Avisar a los modulos embebidos que la sesion del shell termino.
   postToFrame("ifCredenciales", { type: "teadem:logout" });
   postToFrame("ifCaja", { type: "teadem:logout" });

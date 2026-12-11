@@ -46,3 +46,10 @@ test('Usuarios: persona por DNI e historial de roles', () => {
   assert.ok(admin.includes('function accCargarHistorial'));
   assert.ok(admin.includes('/roles/historial'));
 });
+
+test('Shell: nombre del usuario actual en el navbar', () => {
+  assert.ok(admin.includes('id="navUsuario"'));
+  assert.ok(admin.includes('id="navUsuarioNombre"'));
+  assert.ok(admin.includes('function actualizarNavUsuario'));
+  assert.ok(admin.includes('nombre: USUARIO_NOMBRE'));
+});
