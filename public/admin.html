@@ -521,6 +521,8 @@ function api(path, opt) {
 
 var SESSION_KEY = "teadem_sesion_v1";
 var USUARIO_NOMBRE = "";
+var USUARIO_SUPER = false;
+var USUARIO_ALCANCES = [];
 function tokenUsuarioId(tok) {
   try {
     var b = String(tok || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
@@ -528,6 +530,19 @@ function tokenUsuarioId(tok) {
     return Number(p.usuario_id) || 0;
   } catch (e) { return 0; }
 }
+function aplicarPermisosMenu() {
+  var ocultos = ["credenciales","caja","recibos","usuarios","roles","accesos","listado-cred"];
+  var tieneCab = false;
+  (USUARIO_ALCANCES || []).forEach(function(a){ if (a && (a.tipo === "GLOBAL" || a.tipo === "CABECERA")) tieneCab = true; });
+  if (USUARIO_SUPER) tieneCab = true;
+  document.querySelectorAll(".nav-item[data-p]").forEach(function(el){
+    var p = el.getAttribute("data-p");
+    var ocultar = ocultos.indexOf(p) >= 0 && !USUARIO_SUPER;
+    if (p === "cabeceras" && !tieneCab) ocultar = true;
+    el.style.display = ocultar ? "none" : "";
+  });
+}
+
 function actualizarNavUsuario() {
   var box = $("navUsuario"), nom = $("navUsuarioNombre");
   if (!box || !nom) return;
@@ -543,7 +558,7 @@ function tokenExpira(tok) {
   } catch (e) { return 0; }
 }
 function guardarSesion() {
-  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: TOKEN, nivel: NIVEL, nombre: USUARIO_NOMBRE, exp: tokenExpira(TOKEN) })); } catch (e) {}
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: TOKEN, nivel: NIVEL, nombre: USUARIO_NOMBRE, superadmin: USUARIO_SUPER, alcances: USUARIO_ALCANCES, exp: tokenExpira(TOKEN) })); } catch (e) {}
 }
 function leerSesion() {
   try {
@@ -565,10 +580,16 @@ function restaurarSesion() {
   TOKEN = s.token;
   NIVEL = num(s.nivel);
   USUARIO_NOMBRE = s.nombre || "";
+  USUARIO_SUPER = !!s.superadmin;
+  USUARIO_ALCANCES = s.alcances || [];
   actualizarNavUsuario();
-  if (!USUARIO_NOMBRE) {
-    var uidSes = tokenUsuarioId(s.token);
-    if (uidSes) api("/usuarios/" + uidSes).then(function(u){ USUARIO_NOMBRE = (u && (u.nombre_completo || u.nombre_usuario || u.email)) || ""; guardarSesion(); actualizarNavUsuario(); }).catch(function(){});
+  aplicarPermisosMenu();
+  var uidSes = tokenUsuarioId(s.token);
+  if (!USUARIO_NOMBRE && uidSes) {
+    api("/usuarios/" + uidSes).then(function(u){ USUARIO_NOMBRE = (u && (u.nombre_completo || u.nombre_usuario || u.email)) || ""; guardarSesion(); actualizarNavUsuario(); }).catch(function(){});
+  }
+  if (uidSes) {
+    api("/usuarios/" + uidSes + "/accesos").then(function(a){ USUARIO_SUPER = !!(a && a.es_superadmin); USUARIO_ALCANCES = (a && a.alcances) || []; guardarSesion(); aplicarPermisosMenu(); }).catch(function(){});
   }
   var lp = $("lp"), app = $("app");
   if (lp) lp.style.display = "none";
@@ -616,6 +637,7 @@ function togglePassInput(id, btn) {
 function entrarApp() {
   $("lp").style.display = "none";
   $("app").style.display = "block";
+  aplicarPermisosMenu();
   if (FILIAL_URL) {
     openFilial(num(FILIAL_URL), { sinHistorial: true, origen: "filiales" });
   } else if (PERSONA_URL) {
@@ -634,7 +656,7 @@ function cambiarObligatorio() {
   $("lerr").textContent = "Cambiando contraseña...";
   fetch(A + "/usuarios/password", { method: "PUT", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + _loginToken }, body: JSON.stringify({ password_actual: _loginPass, password_nueva: n1 }) })
     .then(function(r){ return r.text().then(function(t){ return {ok:r.ok,t:t}; }); })
-    .then(function(x){ if (!x.ok) throw new Error(x.t); TOKEN = _loginToken; NIVEL = _loginNivel; USUARIO_NOMBRE = (_loginPend && (_loginPend.nombre_completo || _loginPend.nombre_usuario || _loginPend.email)) || ""; actualizarNavUsuario(); guardarSesion(); entrarApp(); })
+    .then(function(x){ if (!x.ok) throw new Error(x.t); TOKEN = _loginToken; NIVEL = _loginNivel; USUARIO_NOMBRE = (_loginPend && (_loginPend.nombre_completo || _loginPend.nombre_usuario || _loginPend.email)) || ""; USUARIO_SUPER = !!(_loginPend && _loginPend.es_superadmin); USUARIO_ALCANCES = (_loginPend && _loginPend.alcances) || []; actualizarNavUsuario(); guardarSesion(); entrarApp(); })
     .catch(function(e){ $("lerr").textContent = "Error: " + (e && e.message); });
 }
 
@@ -653,6 +675,8 @@ function doLogin() {
       if (d.requiere_cambio_password) {
         _loginToken = d.token; _loginNivel = num(d.nivel_maximo); _loginPass = p; _loginPend = d;
         USUARIO_NOMBRE = d.nombre_completo || d.nombre_usuario || d.email || "";
+        USUARIO_SUPER = !!d.es_superadmin;
+        USUARIO_ALCANCES = d.alcances || [];
         actualizarNavUsuario();
         $("lchange").style.display = "block"; $("lbtnLogin").style.display = "none";
         $("lerr").textContent = "Cambiá tu contraseña para continuar";
@@ -661,6 +685,8 @@ function doLogin() {
       TOKEN = d.token;
       NIVEL = num(d.nivel_maximo);
       USUARIO_NOMBRE = d.nombre_completo || d.nombre_usuario || d.email || "";
+      USUARIO_SUPER = !!d.es_superadmin;
+      USUARIO_ALCANCES = d.alcances || [];
       actualizarNavUsuario();
       guardarSesion();
       entrarApp();
@@ -676,7 +702,10 @@ function doLogout() {
   TOKEN = "";
   NIVEL = 0;
   USUARIO_NOMBRE = "";
+  USUARIO_SUPER = false;
+  USUARIO_ALCANCES = [];
   actualizarNavUsuario();
+  document.querySelectorAll(".nav-item[data-p]").forEach(function(el){ el.style.display = ""; });
   // Avisar a los modulos embebidos que la sesion del shell termino.
   postToFrame("ifCredenciales", { type: "teadem:logout" });
   postToFrame("ifCaja", { type: "teadem:logout" });
