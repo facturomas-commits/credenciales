@@ -92,7 +92,7 @@ test('ficha: se carga con una sola llamada GET /personas/:id/ficha',()=>{
 
 test('ficha Datos: formulario inline completo con Filial y Ministerio de catalogo',()=>{
   const datos=between(admin,'function fichaDatosHTML(p)','/* ---------- Catalogos del formulario');
-  for(const campo of ['nombre','apellido','dni','fecha_nacimiento','lugar_nacimiento','email','telefono','celular','direccion','barrio','codigo_postal','id_provincia','id_ciudad','localidad','id_filial','ministerio','titulo_teologico','pastor','fecha_bautismo','conyuge','observaciones']){
+  for(const campo of ['nombre','apellido','dni','fecha_nacimiento','lugar_nacimiento','email','telefono','celular','direccion','barrio','codigo_postal','id_provincia','id_ciudad','localidad','id_filial','ministerio','titulo_teologico','pastor','fecha_bautismo','observaciones']){
     assert.ok(datos.includes('"' + campo + '"'),'falta el campo '+campo);
   }
   assert.ok(datos.includes("data-f='activo'"),'falta el campo activo');
@@ -100,6 +100,10 @@ test('ficha Datos: formulario inline completo con Filial y Ministerio de catalog
   assert.ok(datos.includes('fichaCampoSel("ministerio"'),'Ministerio como select');
   assert.ok(datos.includes('fichaCampoSel("id_estado_civil"'),'Estado civil como select');
   assert.ok(datos.includes('fichaCampoArea("observaciones"'),'Observaciones inline');
+  assert.ok(datos.includes('fichaConyugeHTML(p)'),'Cónyuge con buscador de persona registrada');
+  const cony = between(admin, 'function fichaConyugeHTML(p)', 'function fichaFilialDatos(p)');
+  assert.ok(cony.includes('id_conyuge'), 'usa ID_CONYUGE');
+  assert.ok(admin.includes('/personas/buscar?q='), 'busca cónyuge por DNI/apellido');
   assert.ok(datos.includes('data-f=\'activo\''),'checkbox Activo');
   const cat=between(admin,'function fichaCargarCatalogos(p)','function fichaFillProvincias(p)');
   assert.ok(cat.includes('api("/filiales")'),'Filial se carga de /filiales');

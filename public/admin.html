@@ -3763,6 +3763,21 @@ function fichaPastorHTML(p, campo) {
     "<button class='btn btn-o' type='button' id='fichaBtnPastorQuitar' onclick='fichaPastorQuitar()'><i class='bi bi-x-lg'></i> Quitar</button>" +
     "</div><div id='fichaPastorResultados' class='ficha-msg' style='margin-top:6px'></div></div>";
 }
+function fichaConyugeHTML(p) {
+  p = p || {};
+  var id = num(p.id_conyuge);
+  var nombre = String(p.conyuge || "").trim();
+  if (!nombre && id > 0) nombre = "Persona #" + id;
+  return "<div class='fg fg-full'><label class='fl'>Cónyuge (persona registrada)</label>" +
+    "<div id='fichaConyugeSel' class='ficha-pastor-sel'>" + esc(nombre || "Sin cónyuge asignado") + "</div>" +
+    "<input type='hidden' id='f_id_conyuge' data-f='id_conyuge' value='" + (id > 0 ? id : "") + "'>" +
+    "<input type='hidden' id='f_conyuge_texto' data-f='conyuge' value='" + esc(nombre) + "'>" +
+    "<div class='ficha-pastor-buscar'>" +
+    "<input class='fi' id='f_conyugeBuscar' placeholder='Buscar cónyuge por DNI o apellido' autocomplete='off' onkeydown='fichaConyugeKey(event)'>" +
+    "<button class='btn btn-o' type='button' onclick='fichaConyugeBuscar()'><i class='bi bi-search'></i> Buscar</button>" +
+    "<button class='btn btn-o' type='button' onclick='fichaConyugeQuitar()'><i class='bi bi-x-lg'></i> Quitar</button>" +
+    "</div><div id='fichaConyugeResultados' class='ficha-msg' style='margin-top:6px'></div></div>";
+}
 function fichaFilialDatos(p) {
   p = p || {};
   var fil = fichaFilialResponsable(FICHA.catalogos.filiales || [], p.id_filial);
@@ -3809,7 +3824,7 @@ function fichaDatosHTML(p) {
     fichaCampoInp("titulo_teologico", "Título teológico", p.titulo_teologico) +
     fichaPastorHTML(p, "pastor") +
     fichaCampoFecha("fecha_bautismo", "Fecha de bautismo", p.fecha_bautismo) +
-    fichaCampoInp("conyuge", "Cónyuge", p.conyuge) +
+    fichaConyugeHTML(p) +
     "</div></div>" +
     "<div class='ficha-sec'><h3>Observaciones y estado</h3><div class='ficha-grid'>" +
     fichaCampoArea("observaciones", "Observaciones", p.observaciones) +
@@ -4073,6 +4088,59 @@ function fichaPastorQuitar() {
   fichaActualizarDirty();
 }
 
+var FICHA_CONYUGE = { resultados: [] };
+function fichaConyugeKey(ev) { if (ev && (ev.key === "Enter" || ev.keyCode === 13)) { ev.preventDefault(); fichaConyugeBuscar(); } }
+function fichaConyugeRender(nombre, dni) {
+  var sel = $("fichaConyugeSel");
+  if (sel) sel.textContent = nombre ? (nombre + (dni ? " — DNI " + dni : "")) : "Sin cónyuge asignado";
+  var txt = $("f_conyuge_texto"); if (txt) txt.value = nombre || "";
+}
+function fichaConyugeBuscar() {
+  var inp = $("f_conyugeBuscar"), box = $("fichaConyugeResultados");
+  if (!inp || !box) return;
+  var q = String(inp.value || "").trim();
+  if (q.length < 2) { box.className = "ficha-msg warn"; box.textContent = "Ingresá al menos 2 caracteres."; return; }
+  box.className = "ficha-msg info"; box.textContent = "Buscando persona...";
+  api("/personas/buscar?q=" + encodeURIComponent(q)).then(function(list){
+    var arr = (Array.isArray(list) ? list : []).filter(function(per){ return num(per.id_persona || per.id) !== num(FICHA.id); });
+    FICHA_CONYUGE.resultados = arr.slice(0, 10);
+    var box2 = $("fichaConyugeResultados");
+    if (!box2) return;
+    if (!arr.length) { box2.className = "ficha-msg warn"; box2.textContent = "Sin resultados para «" + q + "»."; return; }
+    var h = "<div class='ficha-pastor-resultados'>";
+    arr.slice(0,10).forEach(function(per,i){
+      var nom = ((per.apellido || "") + ", " + (per.nombre || "")).replace(/^, /, "").trim() || ("Persona #" + num(per.id_persona));
+      h += "<button type='button' class='ficha-pastor-op' onclick='fichaConyugeElegir(" + i + ")'>" + esc(nom) + (per.dni ? " — DNI " + esc(per.dni) : "") + "</button>";
+    });
+    h += "</div>";
+    box2.className = "ficha-msg info"; box2.innerHTML = h;
+  }).catch(function(e){
+    var box3 = $("fichaConyugeResultados");
+    if (box3) { box3.className = "ficha-msg warn"; box3.textContent = "No se pudo buscar: " + String((e && e.message) || ""); }
+  });
+}
+function fichaConyugeElegir(i) {
+  var per = FICHA_CONYUGE.resultados[num(i)];
+  if (!per) return;
+  var id = num(per.id_persona || per.id);
+  var nom = ((per.apellido || "") + ", " + (per.nombre || "")).replace(/^, /, "").trim();
+  var hid = $("f_id_conyuge");
+  if (hid) hid.value = id;
+  fichaConyugeRender(nom, String(per.dni || ""));
+  var box = $("fichaConyugeResultados");
+  if (box) { box.className = "ficha-msg ok"; box.textContent = "Cónyuge seleccionado. Guardá los datos para aplicar el cambio."; }
+  var inp = $("f_conyugeBuscar"); if (inp) inp.value = "";
+  fichaActualizarDirty();
+}
+function fichaConyugeQuitar() {
+  var hid = $("f_id_conyuge"); if (hid) hid.value = "";
+  fichaConyugeRender("", "");
+  var txt = $("f_conyuge_texto"); if (txt) txt.value = "";
+  var box = $("fichaConyugeResultados");
+  if (box) { box.className = "ficha-msg info"; box.textContent = "Cónyuge quitado. Guardá los datos para aplicar el cambio."; }
+  fichaActualizarDirty();
+}
+
 /* ---------- Guard de cambios: barra INLINE (sin modales) ---------- */
 function fichaCerrarBarra() {
   var bar = document.getElementById("fichaGuardBar");
@@ -4157,7 +4225,7 @@ function fichaFormBody() {
     if (el.type === "checkbox") b[k] = el.checked ? "S" : "N";
     else b[k] = String(el.value == null ? "" : el.value).trim();
   });
-  ["id_provincia", "id_ciudad", "id_estado_civil", "id_filial", "id_pastor_persona"].forEach(function (k) {
+  ["id_provincia", "id_ciudad", "id_estado_civil", "id_filial", "id_pastor_persona", "id_conyuge"].forEach(function (k) {
     if (Object.prototype.hasOwnProperty.call(b, k)) b[k] = parseInt(b[k], 10) || 0;
   });
   var mi = $("f_ministerio");
