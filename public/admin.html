@@ -1230,11 +1230,58 @@ function tblHead(title, count, type, extra) {
   var buscar = type === "filiales" ? "aplicarFiltrosFiliales()" : ((type === "personas" || type === "miembros" || type === "obreros") ? ("aplicarFiltrosLista('" + type + "')") : (type === "ciudades" ? "aplicarFiltrosCiudades()" : (type === "anexos" ? "aplicarFiltrosAnexos()" : "filterTbl(this)")));
   return "<div class='tbl'><div class='tbl-h'><h3>" + esc(title) + " (" + num(count) + ")</h3>" +
     "<input type='text' placeholder='Buscar...' oninput=\"" + buscar + "\">" + chk +
+    (['personas','miembros','obreros','filiales','anexos'].indexOf(type) >= 0 ? "<button class='btn btn-o btn-sm' onclick='imprimirListado(\"" + esc(type) + "\")'><i class='bi bi-printer'></i> Imprimir / PDF</button>" : "") +
     "<button class='btn btn-p btn-sm' onclick='nuevoItem(\"" + esc(type) + "\")'><i class='bi bi-plus-lg'></i> Nuevo</button></div>" +
     (extra ? "<div style='padding:0 16px'>" + extra + "</div>" : "") +
     "<div style='overflow-x:auto'><table>";
 }
 function tblFoot() { return "</tbody></table></div></div>"; }
+
+function imprimirListado(tipo) {
+  var el = $("ld-" + tipo);
+  if (!el) { toast("No se encontró el listado", false); return; }
+  var tabla = el.querySelector("table");
+  if (!tabla) { toast("No hay datos para imprimir", false); return; }
+  var clon = tabla.cloneNode(true);
+  // Quitar la ultima columna de acciones (cabecera vacia) y sus celdas.
+  var ths = clon.querySelectorAll("thead th");
+  if (ths.length && String(ths[ths.length - 1].textContent || "").trim() === "") {
+    ths[ths.length - 1].remove();
+    clon.querySelectorAll("tbody tr").forEach(function(tr) {
+      if (tr.lastElementChild) tr.lastElementChild.remove();
+    });
+  }
+  // Quitar filas ocultas por los filtros y celdas no imprimibles.
+  clon.querySelectorAll("tbody tr").forEach(function(tr) {
+    if (tr.style.display === "none") tr.remove();
+  });
+  clon.querySelectorAll(".no-print, button, input, select").forEach(function(x) { x.remove(); });
+  var tituloEl = el.querySelector(".tbl-h h3");
+  var titulo = tituloEl ? tituloEl.textContent.replace(/\s*\(\d+.*?\)\s*$/, "").trim() : tipo;
+  var filtros = [];
+  el.querySelectorAll(".tbl-h input[type=text], .tbl select, .tbl input[type=text]").forEach(function(control) {
+    var v = String(control.value || "").trim();
+    if (!v) return;
+    if (control.tagName === "INPUT" && control.type === "text") { filtros.push("Buscar: " + v); return; }
+    var opt = control.options ? control.options[control.selectedIndex] : null;
+    var label = control.closest("label");
+    var nombre = label ? String(label.textContent || "").replace(v, "").trim() : "";
+    filtros.push((nombre || "Filtro") + ": " + (opt ? opt.text : v));
+  });
+  filtros = filtros.filter(function(x, i, arr) { return arr.indexOf(x) === i; });
+  var w = window.open("", "_blank");
+  if (!w) { toast("Permití las ventanas emergentes para generar el PDF", false); return; }
+  var filtroHtml = filtros.length ? "<div class='filtros'>" + filtros.map(esc).join(" · ") + "</div>" : "";
+  w.document.write("<!doctype html><html><head><meta charset='utf-8'><title>" + esc(titulo) + "</title><style>" +
+    "@page{size:A4 landscape;margin:8mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:10px}" +
+    "h1{font-size:16px;margin:0 0 3px}h2{font-size:11px;font-weight:400;color:#555;margin:0 0 10px}" +
+    ".filtros{font-size:10px;color:#333;margin:0 0 8px;padding:6px 8px;background:#f3f4f6;border:1px solid #ddd;border-radius:4px}" +
+    "table{width:100%;border-collapse:collapse;font-size:9px}th{background:#eef0f5;text-align:left;padding:4px 5px;border:1px solid #bbb}td{padding:4px 5px;border:1px solid #ccc;vertical-align:top}tr{page-break-inside:avoid}thead{display:table-header-group}" +
+    "</style></head><body><h1>TEADEM — " + esc(titulo) + "</h1><h2>Listado generado el " + esc(new Date().toLocaleString("es-AR")) + "</h2>" + filtroHtml + clon.outerHTML + "</body></html>");
+  w.document.close();
+  w.focus();
+  setTimeout(function(){ try { w.print(); } catch (e) {} }, 300);
+}
 
 function filterTbl(inp) {
   var v = inp.value.toLowerCase();
