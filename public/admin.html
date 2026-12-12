@@ -2227,15 +2227,29 @@ function autAnalizarFilas(filas) {
     .then(function(r){ AUT.filas = Array.isArray(r) ? r : filas; autMsg("Se detectaron " + AUT.filas.length + " filas. Revisá y confirmá.", "ok"); autRenderPreview(); })
     .catch(function(e){ autMsg("No se pudo cruzar la planilla: " + errMsg(e), "warn"); });
 }
+function autPersonaLink(f) {
+  var id = num(f && f.id_persona);
+  var nombre = f && (f.persona_nombre || ((f.apellido || "") + ", " + (f.nombre || "")));
+  nombre = String(nombre || "").trim();
+  if (!nombre) return "-";
+  if (id > 0) return "<a class='filial-link' href='?persona=" + id + "' onclick='openFicha(" + id + ");return false;'>" + autEsc(nombre) + "</a>";
+  return autEsc(nombre);
+}
+function autEstadoBadge(f) {
+  if (!f || !num(f.id_persona)) return "<span class='badge bg-r'>No encontrada</span>";
+  var est = String(f.activo || "S").toUpperCase() === "N" ? "<span class='badge bg-r'>Inactivo</span>" : "<span class='badge bg-g'>Activo</span>";
+  var ob = num(f.id_obrero) > 0 ? " <span class='badge bg-b'>Obrero</span>" : " <span class='badge bg-a'>Sin obrero</span>";
+  return est + ob;
+}
 function autRenderPreview() {
   var box = $("autPreview");
   var filas = AUT.filas || [];
   var alertas = filas.filter(function(f){ return f.alerta; }).length;
   var sf = $("autFilial"), sc = $("autCabecera"), sr = $("autResponsable");
   var destino = "<div class='ficha-msg info' style='margin-bottom:8px'><i class='bi bi-diagram-3'></i> Imputar a: <b>" + autEsc(sc && sc.options[sc.selectedIndex] ? sc.options[sc.selectedIndex].text : "-") + "</b> / <b>" + autEsc(sf && sf.options[sf.selectedIndex] ? sf.options[sf.selectedIndex].text : "-") + "</b> · " + (sr ? sr.textContent : "") + "</div>";
-  var h = destino + "<div class='ficha-sec'><h3>Revisión (" + filas.length + " filas, " + alertas + " alertas)</h3><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Apellido y Nombre</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Ministerio autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
+  var h = destino + "<div class='ficha-sec'><h3>Revisión (" + filas.length + " filas, " + alertas + " alertas)</h3><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Apellido y Nombre</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Ministerio autorizado</th><th>Estado civil planilla</th><th>Estado</th><th>Alerta</th></tr></thead><tbody>";
   filas.forEach(function(f, i){
-    h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || ((f.apellido || "") + ", " + (f.nombre || ""))) + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><input class='fi' id='autMin_" + i + "' value='" + autEsc(f.ministerio_autorizado || "") + "' placeholder='Ministerio' style='min-width:110px;padding:4px 6px;font-size:11px' onchange='autSetFila(" + i + ",\"ministerio_autorizado\",this.value)'></td><td><input class='fi' id='autEc_" + i + "' value='" + autEsc(f.estado_civil_texto || "") + "' placeholder='Estado civil' style='min-width:100px;padding:4px 6px;font-size:11px' onchange='autSetFila(" + i + ",\"estado_civil_texto\",this.value)'></td><td>" + (f.alerta ? "<span class='badge bg-a'>" + autEsc(f.alerta) + "</span>" : "<span class='badge bg-g'>OK</span>") + "</td></tr>";
+    h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autPersonaLink(f) + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><input class='fi' id='autMin_" + i + "' value='" + autEsc(f.ministerio_autorizado || "") + "' placeholder='Ministerio' style='min-width:110px;padding:4px 6px;font-size:11px' onchange='autSetFila(" + i + ",\"ministerio_autorizado\",this.value)'></td><td><input class='fi' id='autEc_" + i + "' value='" + autEsc(f.estado_civil_texto || "") + "' placeholder='Estado civil' style='min-width:100px;padding:4px 6px;font-size:11px' onchange='autSetFila(" + i + ",\"estado_civil_texto\",this.value)'></td><td>" + autEstadoBadge(f) + "</td><td>" + (f.alerta ? "<span class='badge bg-a'>" + autEsc(f.alerta) + "</span>" : "<span class='badge bg-g'>OK</span>") + "</td></tr>";
   });
   h += "</tbody></table></div>" +
     "<div class='ficha-grid' style='margin-top:10px'><div class='fg'><label class='fl'>Fecha de la solicitud</label><input class='fi' type='date' id='autFecha' value='" + new Date().toISOString().slice(0,10) + "'></div>" +
@@ -2266,8 +2280,8 @@ function autVer(id) {
     AUT.detalle = d;
     var filas = Array.isArray(d.filas) ? d.filas : [];
     var h = "<div class='page-head'><div class='ph-icon'><i class='bi bi-patch-check'></i></div><div><h2>Solicitud N° " + num(d.numero_solicitud) + "</h2><div class='ph-sub'>" + autEsc(d.estado) + " · " + autEsc(d.archivo || "") + (d.filial_nombre ? " · " + autEsc(d.filial_nombre) + (d.responsable_nombre ? " (Resp. " + autEsc(d.responsable_nombre) + ")" : "") : "") + (d.fecha_autorizacion ? " · Autorizada: " + autEsc(d.fecha_autorizacion) : "") + "</div></div><div class='page-head-actions'><button class='btn btn-o btn-sm' onclick='loadAutorizaciones()'><i class='bi bi-arrow-left'></i> Volver</button></div></div>";
-    h += "<div class='ficha-sec'><h3>Detalle (" + filas.length + ")</h3><div id='autArchivo'></div><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Persona</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
-    filas.forEach(function(f){ h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || "") + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + (f.alerta ? autEsc(f.alerta) : "-") + "</td></tr>"; });
+    h += "<div class='ficha-sec'><h3>Detalle (" + filas.length + ")</h3><div id='autArchivo'></div><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Persona</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Autorizado</th><th>Estado civil planilla</th><th>Estado</th><th>Alerta</th></tr></thead><tbody>";
+    filas.forEach(function(f){ h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autPersonaLink(f) + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + autEstadoBadge(f) + "</td><td>" + (f.alerta ? autEsc(f.alerta) : "-") + "</td></tr>"; });
     h += "</tbody></table></div></div>";
     $("ld-autorizaciones").innerHTML = h;
     api("/autorizaciones/" + num(id) + "/archivo").then(function(a){
