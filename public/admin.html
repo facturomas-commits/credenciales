@@ -2078,6 +2078,7 @@ function autNuevaPlanilla() {
   el.innerHTML = "<div class='page-head'><div class='ph-icon'><i class='bi bi-upload'></i></div><div><h2>Nueva planilla</h2><div class='ph-sub'>Foto, PDF, Excel o CSV. La IA extrae las filas y cruza los DNI.</div></div><div class='page-head-actions'><button class='btn btn-o btn-sm' onclick='loadAutorizaciones()'><i class='bi bi-arrow-left'></i> Volver</button></div></div>" +
     "<div class='ficha-sec'><h3>Archivo o captura</h3><input type='file' id='autFile' class='fi' accept='.jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,.csv'>" +
     "<div id='autPaste' tabindex='0' contenteditable='false' style='margin-top:8px;border:1px dashed rgba(99,102,241,.5);border-radius:10px;padding:12px;text-align:center;color:var(--text2);font-size:12px;cursor:text'><i class='bi bi-clipboard-image'></i> También podés pegar una captura aquí con <b>Ctrl+V</b></div>" +
+    "<div id='autFilePreview' style='margin-top:10px'></div>" +
     "<div class='ficha-msg info' id='autMsg' style='margin-top:8px'>Seleccioná la planilla o pegá una captura.</div></div>" +
     "<div id='autPreview'></div>";
   var inp = $("autFile");
@@ -2096,7 +2097,7 @@ function autPegarImagen(ev) {
       AUT.tipo = "IMAGEN";
       autMsg("Procesando captura pegada...", "info");
       var fr = new FileReader();
-      fr.onload = function(){ autAnalizarImagen(String(fr.result).split(",")[1] || "", AUT.archivo); };
+      fr.onload = function(){ autMostrarPreviewArchivo({ name: AUT.archivo, type: "image/png" }, fr.result); autAnalizarImagen(String(fr.result).split(",")[1] || "", AUT.archivo); };
       fr.readAsDataURL(f);
       return;
     }
@@ -2106,9 +2107,22 @@ function autPegarImagen(ev) {
 document.addEventListener("paste", autPegarImagen);
 
 function autMsg(txt, tipo) { var m = $("autMsg"); if (m) { m.className = "ficha-msg " + (tipo || "info"); m.textContent = txt || ""; } }
+function autMostrarPreviewArchivo(file, url) {
+  var box = $("autFilePreview");
+  if (!box) return;
+  var nombre = String(file && file.name || "captura").toLowerCase();
+  if (url && (file.type || "").indexOf("image/") === 0) {
+    box.innerHTML = "<img src=\"" + url + "\" style='max-width:100%;max-height:340px;border-radius:10px;border:1px solid var(--border)'>";
+  } else if (url && nombre.endsWith(".pdf")) {
+    box.innerHTML = "<iframe src=\"" + url + "\" style='width:100%;height:360px;border:1px solid var(--border);border-radius:10px'></iframe>";
+  } else {
+    box.innerHTML = "<div class='ficha-msg info'><i class='bi bi-file-earmark-text'></i> " + esc(file && file.name || "") + "</div>";
+  }
+}
 function autLeerArchivo(ev) {
   var f = ev.target.files && ev.target.files[0];
   if (!f) return;
+  try { autMostrarPreviewArchivo(f, URL.createObjectURL(f)); } catch (e) {}
   AUT.archivo = f.name; AUT.filas = []; AUT.archivoGuardado = "";
   var nombre = f.name.toLowerCase();
   var tipo = nombre.endsWith(".pdf") ? "PDF" : (nombre.endsWith(".xlsx") || nombre.endsWith(".xls") ? "EXCEL" : (nombre.endsWith(".csv") ? "CSV" : "IMAGEN"));
@@ -2181,9 +2195,9 @@ function autRenderPreview() {
   var box = $("autPreview");
   var filas = AUT.filas || [];
   var alertas = filas.filter(function(f){ return f.alerta; }).length;
-  var h = "<div class='ficha-sec'><h3>Revisión (" + filas.length + " filas, " + alertas + " alertas)</h3><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Apellido y Nombre</th><th>Ministerio actual</th><th>Ministerio autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
+  var h = "<div class='ficha-sec'><h3>Revisión (" + filas.length + " filas, " + alertas + " alertas)</h3><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Apellido y Nombre</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Ministerio autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
   filas.forEach(function(f){
-    h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || ((f.apellido || "") + ", " + (f.nombre || ""))) + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + (f.alerta ? "<span class='badge bg-a'>" + autEsc(f.alerta) + "</span>" : "<span class='badge bg-g'>OK</span>") + "</td></tr>";
+    h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || ((f.apellido || "") + ", " + (f.nombre || ""))) + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + (f.alerta ? "<span class='badge bg-a'>" + autEsc(f.alerta) + "</span>" : "<span class='badge bg-g'>OK</span>") + "</td></tr>";
   });
   h += "</tbody></table></div>" +
     "<div class='ficha-grid' style='margin-top:10px'><div class='fg'><label class='fl'>Fecha de la solicitud</label><input class='fi' type='date' id='autFecha' value='" + new Date().toISOString().slice(0,10) + "'></div>" +
@@ -2206,10 +2220,16 @@ function autVer(id) {
     AUT.detalle = d;
     var filas = Array.isArray(d.filas) ? d.filas : [];
     var h = "<div class='page-head'><div class='ph-icon'><i class='bi bi-patch-check'></i></div><div><h2>Solicitud N° " + num(d.numero_solicitud) + "</h2><div class='ph-sub'>" + autEsc(d.estado) + " · " + autEsc(d.archivo || "") + "</div></div><div class='page-head-actions'><button class='btn btn-o btn-sm' onclick='loadAutorizaciones()'><i class='bi bi-arrow-left'></i> Volver</button></div></div>";
-    h += "<div class='ficha-sec'><h3>Detalle (" + filas.length + ")</h3><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Persona</th><th>Ministerio actual</th><th>Autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
-    filas.forEach(function(f){ h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || "") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + (f.alerta ? autEsc(f.alerta) : "-") + "</td></tr>"; });
+    h += "<div class='ficha-sec'><h3>Detalle (" + filas.length + ")</h3><div id='autArchivo'></div><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Persona</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
+    filas.forEach(function(f){ h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || "") + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + (f.alerta ? autEsc(f.alerta) : "-") + "</td></tr>"; });
     h += "</tbody></table></div></div>";
     $("ld-autorizaciones").innerHTML = h;
+    api("/autorizaciones/" + num(id) + "/archivo").then(function(a){
+      var box = $("autArchivo");
+      if (!box || !a || !a.archivo_base64) return;
+      var mime = a.mime || "image/jpeg";
+      box.innerHTML = "<img src='data:" + mime + ";base64," + a.archivo_base64 + "' style='max-width:100%;max-height:420px;border-radius:10px;border:1px solid var(--border);margin-bottom:10px'>";
+    }).catch(function(){});
   }).catch(function(e){ toast("No se pudo abrir: " + errMsg(e), false); });
 }
 function autResolver(id, accion) {
