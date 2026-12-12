@@ -1303,7 +1303,7 @@ function aplicarFiltrosLista(tipo) {
   box.querySelectorAll("tbody tr[data-fila]").forEach(function(tr) {
     var ok = true;
     ["prov", "cab", "fil", "cargo", "resp"].forEach(function(k) {
-      if (st[k] && tr.getAttribute("data-" + k) !== st[k]) ok = false;
+      if (st[k] && String(tr.getAttribute("data-" + k) || "").trim().toUpperCase() !== String(st[k]).trim().toUpperCase()) ok = false;
     });
     if (ok && st.q && (tr.textContent || "").toLowerCase().indexOf(st.q) < 0) ok = false;
     tr.style.display = ok ? "" : "none";
@@ -1318,7 +1318,7 @@ function opcionesUnicas(lista, fn) {
   var vistos = {}, out = [];
   (lista || []).forEach(function(x) {
     var o = fn(x);
-    if (o && String(o.v) !== "" && !vistos[String(o.v)]) { vistos[String(o.v)] = 1; out.push(o); }
+    if (o && String(o.v) !== "" && !vistos[String(o.v).trim().toLowerCase()]) { vistos[String(o.v).trim().toLowerCase()] = 1; out.push(o); }
   });
   out.sort(function(a, b) { return String(a.t).localeCompare(String(b.t), "es"); });
   return out;
