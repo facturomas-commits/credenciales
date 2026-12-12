@@ -1276,7 +1276,14 @@ function imprimirListado(tipo) {
     if (control.tagName === "INPUT" && control.type === "text") { filtros.push("Buscar: " + v); return; }
     var opt = control.options ? control.options[control.selectedIndex] : null;
     var label = control.closest("label");
-    var nombre = label ? String(label.textContent || "").replace(v, "").trim() : "";
+    var nombre = "";
+    if (label) {
+      // Solo el texto propio del label; NO el texto de las opciones del select.
+      Array.prototype.forEach.call(label.childNodes, function(n) {
+        if (n.nodeType === 3) nombre += n.textContent;
+      });
+    }
+    nombre = nombre.replace(v, "").replace(/[°º]/g, "").trim();
     filtros.push((nombre || "Filtro") + ": " + (opt ? opt.text : v));
   });
   filtros = filtros.filter(function(x, i, arr) { return arr.indexOf(x) === i; });
