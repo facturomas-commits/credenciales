@@ -1242,7 +1242,18 @@ function imprimirListado(tipo) {
   if (!el) { toast("No se encontró el listado", false); return; }
   var tabla = el.querySelector("table");
   if (!tabla) { toast("No hay datos para imprimir", false); return; }
+  // Para imprimir TODO lo filtrado: quitar la paginacion visual, reaplicar filtros
+  // y restaurar el estado de pantalla al terminar.
+  var filas = tabla.querySelectorAll("tbody tr[data-fila]");
+  var estilosPrevios = [];
+  filas.forEach(function(tr, i) { estilosPrevios[i] = tr.style.display; tr.style.display = ""; });
+  try {
+    if (tipo === "personas" || tipo === "miembros" || tipo === "obreros") aplicarFiltrosLista(tipo);
+    else if (tipo === "filiales") aplicarFiltrosFiliales();
+    else if (tipo === "anexos") aplicarFiltrosAnexos();
+  } catch (e) { /* si no hay filtros, se imprimen todas */ }
   var clon = tabla.cloneNode(true);
+  filas.forEach(function(tr, i) { tr.style.display = estilosPrevios[i] || ""; });
   // Quitar la ultima columna de acciones (cabecera vacia) y sus celdas.
   var ths = clon.querySelectorAll("thead th");
   if (ths.length && String(ths[ths.length - 1].textContent || "").trim() === "") {
@@ -1273,10 +1284,10 @@ function imprimirListado(tipo) {
   if (!w) { toast("Permití las ventanas emergentes para generar el PDF", false); return; }
   var filtroHtml = filtros.length ? "<div class='filtros'>" + filtros.map(esc).join(" · ") + "</div>" : "";
   w.document.write("<!doctype html><html><head><meta charset='utf-8'><title>" + esc(titulo) + "</title><style>" +
-    "@page{size:A4 landscape;margin:8mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:10px}" +
+    "@page{size:A4 " + (tipo === "personas" ? "portrait" : "landscape") + ";margin:8mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:10px}" +
     "h1{font-size:16px;margin:0 0 3px}h2{font-size:11px;font-weight:400;color:#555;margin:0 0 10px}" +
     ".filtros{font-size:10px;color:#333;margin:0 0 8px;padding:6px 8px;background:#f3f4f6;border:1px solid #ddd;border-radius:4px}" +
-    "table{width:100%;border-collapse:collapse;font-size:9px}th{background:#eef0f5;text-align:left;padding:4px 5px;border:1px solid #bbb}td{padding:4px 5px;border:1px solid #ccc;vertical-align:top}tr{page-break-inside:avoid}thead{display:table-header-group}" +
+    "table{width:100%;border-collapse:collapse;font-size:" + (tipo === "personas" ? "8" : "9") + "px;table-layout:fixed}th{background:#eef0f5;text-align:left;padding:4px 5px;border:1px solid #bbb}td{padding:4px 5px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anywhere}tr{page-break-inside:avoid}thead{display:table-header-group}" +
     "</style></head><body><h1>TEADEM — " + esc(titulo) + "</h1><h2>Listado generado el " + esc(new Date().toLocaleString("es-AR")) + "</h2>" + filtroHtml + clon.outerHTML + "</body></html>");
   w.document.close();
   w.focus();
