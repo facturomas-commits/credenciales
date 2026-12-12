@@ -31,6 +31,15 @@ body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:v
 .nav-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--radius-sm);color:var(--text2);cursor:pointer;font-size:13px;font-weight:500;transition:all .15s}
 .nav-item:hover{background:var(--surface2);color:var(--text)}.nav-item.active{background:var(--brand-bg);color:var(--brand)}
 .nav-item i{font-size:17px;width:20px;text-align:center}
+.nav-group{display:flex;flex-direction:column}
+.nav-group-head{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--text2);cursor:pointer;font:inherit;font-size:13px;font-weight:600;text-align:left;transition:all .18s ease}
+.nav-group-head:hover{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.06);color:var(--text)}
+.nav-group-head.active{color:var(--brand)}
+.nav-group-head>i:first-child{font-size:17px;width:20px;text-align:center}
+.nav-group-head .nav-arrow{margin-left:auto;font-size:11px;transition:transform .18s ease}
+.nav-group.open .nav-arrow{transform:rotate(180deg)}
+.nav-group-body{display:none;flex-direction:column;gap:1px;padding:2px 0 4px 10px;border-left:1px solid rgba(255,255,255,.06);margin-left:15px}
+.nav-group.open .nav-group-body{display:flex}
 .navbar{position:fixed;top:0;left:var(--sidebar-w);right:0;height:var(--navbar-h);background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;z-index:90;gap:12px}
 .navbar .menu-btn{cursor:pointer;font-size:20px;color:var(--text2);padding:4px}.navbar .menu-btn:hover{color:var(--text)}
 .navbar .bread{font-size:12px;color:var(--text3)}.navbar .bread span{color:var(--text2)}
@@ -539,32 +548,50 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 <div class="side-logo"><div class="icon">T</div><div class="name">TEADEM 251<div class="side-sub">Sistema de Gestión</div></div></div>
 <nav class="side-nav" id="sn">
 <div class="nav-item active" data-p="dashboard"><i class="bi bi-grid-1x2"></i>Dashboard</div>
-<div class="nav-sec">Organizacion</div>
-<div class="nav-item" data-p="centro"><i class="bi bi-diagram-3"></i>Vista Organizacional</div>
-<div class="nav-item" data-p="cabeceras"><i class="bi bi-diagram-2"></i>Cabeceras</div>
-<div class="nav-item" data-p="filiales"><i class="bi bi-house"></i>Filiales</div>
-<div class="nav-item" data-p="anexos"><i class="bi bi-houses"></i>Anexos</div>
-<div class="nav-item" data-p="documentos"><i class="bi bi-file-earmark-text"></i>Documentos</div>
-<div class="nav-item" data-p="ciudades"><i class="bi bi-geo-alt"></i>Localidades</div>
-<div class="nav-sec">Gestion</div>
-<div class="nav-item" data-p="personas"><i class="bi bi-people"></i>Personas</div>
-<div class="nav-item" data-p="miembros"><i class="bi bi-person-check"></i>Miembros</div>
-<div class="nav-item" data-p="obreros"><i class="bi bi-person-workspace"></i>Obreros</div>
-<div class="nav-item" data-p="autorizaciones"><i class="bi bi-patch-check"></i>Autorizaciones</div>
-<div class="nav-item" data-p="ministerios"><i class="bi bi-puzzle"></i>Ministerios</div>
-<div class="nav-item" data-p="resp-filial"><i class="bi bi-person-vcard"></i>Responsables Filial</div>
-<div class="nav-item" data-p="resp-anexo"><i class="bi bi-person-vcard-fill"></i>Responsables Anexo</div>
-<div class="nav-sec">Central</div>
-<div class="nav-item" data-p="reportes"><i class="bi bi-bar-chart"></i>Reportes</div>
-<div class="nav-item" data-p="solicitudes"><i class="bi bi-inbox"></i>Solicitudes</div>
-<div class="nav-item" data-p="listado-cred"><i class="bi bi-table"></i>Listado credenciales</div>
-<div class="nav-item" data-p="credenciales"><i class="bi bi-card-checklist"></i>Credenciales</div>
-<div class="nav-item" data-p="caja"><i class="bi bi-cash-stack"></i>Caja</div>
-<div class="nav-item" data-p="recibos"><i class="bi bi-receipt"></i>Recibos</div>
-<div class="nav-sec">Sistema</div>
-<div class="nav-item" data-p="usuarios"><i class="bi bi-person-badge"></i>Usuarios</div>
-<div class="nav-item" data-p="accesos"><i class="bi bi-shield-lock"></i>Accesos</div>
-<div class="nav-item" data-p="roles"><i class="bi bi-key"></i>Roles</div>
+<div class="nav-group" data-group="org">
+  <button type="button" class="nav-group-head" onclick="toggleNavGroup('org')"><i class="bi bi-diagram-3"></i><span>Organización</span><i class="bi bi-chevron-down nav-arrow"></i></button>
+  <div class="nav-group-body" id="navg-org">
+    <div class="nav-item" data-p="centro"><i class="bi bi-diagram-3"></i>Vista Organizacional</div>
+    <div class="nav-item" data-p="cabeceras"><i class="bi bi-diagram-2"></i>Cabeceras</div>
+    <div class="nav-item" data-p="filiales"><i class="bi bi-house"></i>Filiales</div>
+    <div class="nav-item" data-p="anexos"><i class="bi bi-houses"></i>Anexos</div>
+    <div class="nav-item" data-p="documentos"><i class="bi bi-file-earmark-text"></i>Documentos</div>
+    <div class="nav-item" data-p="ciudades"><i class="bi bi-geo-alt"></i>Localidades</div>
+  </div>
+</div>
+<div class="nav-group" data-group="personas">
+  <button type="button" class="nav-group-head" onclick="toggleNavGroup('personas')"><i class="bi bi-people"></i><span>Personas</span><i class="bi bi-chevron-down nav-arrow"></i></button>
+  <div class="nav-group-body" id="navg-personas">
+    <div class="nav-item" data-p="personas"><i class="bi bi-people"></i>Personas</div>
+    <div class="nav-item" data-p="miembros"><i class="bi bi-person-check"></i>Miembros</div>
+    <div class="nav-item" data-p="obreros"><i class="bi bi-person-workspace"></i>Obreros</div>
+    <div class="nav-item" data-p="ministerios"><i class="bi bi-puzzle"></i>Ministerios</div>
+    <div class="nav-item" data-p="resp-filial"><i class="bi bi-person-vcard"></i>Responsables Filial</div>
+    <div class="nav-item" data-p="resp-anexo"><i class="bi bi-person-vcard-fill"></i>Responsables Anexo</div>
+  </div>
+</div>
+<div style="display:none"><div class="nav-sec">Central</div></div>
+<div class="nav-group" data-group="credenciales">
+  <button type="button" class="nav-group-head" onclick="toggleNavGroup('credenciales')"><i class="bi bi-patch-check"></i><span>Credenciales</span><i class="bi bi-chevron-down nav-arrow"></i></button>
+  <div class="nav-group-body" id="navg-credenciales">
+    <div class="nav-item" data-p="autorizaciones"><i class="bi bi-patch-check"></i>Autorizaciones</div>
+    <div class="nav-item" data-p="solicitudes"><i class="bi bi-inbox"></i>Solicitudes</div>
+    <div class="nav-item" data-p="credenciales"><i class="bi bi-card-checklist"></i>Credenciales</div>
+    <div class="nav-item" data-p="listado-cred"><i class="bi bi-table"></i>Listado credenciales</div>
+    <div class="nav-item" data-p="caja"><i class="bi bi-cash-stack"></i>Caja</div>
+    <div class="nav-item" data-p="recibos"><i class="bi bi-receipt"></i>Recibos</div>
+  </div>
+</div>
+<div style="display:none"><div class="nav-sec">Sistema</div></div>
+<div class="nav-group" data-group="sistema">
+  <button type="button" class="nav-group-head" onclick="toggleNavGroup('sistema')"><i class="bi bi-sliders"></i><span>Sistema</span><i class="bi bi-chevron-down nav-arrow"></i></button>
+  <div class="nav-group-body" id="navg-sistema">
+    <div class="nav-item" data-p="reportes"><i class="bi bi-bar-chart"></i>Reportes</div>
+    <div class="nav-item" data-p="usuarios"><i class="bi bi-person-badge"></i>Usuarios</div>
+    <div class="nav-item" data-p="accesos"><i class="bi bi-shield-lock"></i>Accesos</div>
+    <div class="nav-item" data-p="roles"><i class="bi bi-key"></i>Roles</div>
+  </div>
+</div>
 </nav></aside>
 
 <header class="navbar">
@@ -765,6 +792,22 @@ function tokenUsuarioId(tok) {
     return Number(p.usuario_id) || 0;
   } catch (e) { return 0; }
 }
+function toggleNavGroup(name) {
+  document.querySelectorAll(".nav-group").forEach(function(g) {
+    if (g.getAttribute("data-group") === name) g.classList.toggle("open");
+    else g.classList.remove("open");
+  });
+}
+function abrirGrupoNav(pg) {
+  var item = document.querySelector(".nav-item[data-p='" + pg + "']");
+  var group = item ? item.closest(".nav-group") : null;
+  document.querySelectorAll(".nav-group").forEach(function(g) {
+    g.classList.toggle("open", g === group);
+  });
+  document.querySelectorAll(".nav-group-head").forEach(function(h) {
+    h.classList.toggle("active", !!group && h.parentElement === group);
+  });
+}
 function aplicarPermisosMenu() {
   var ocultos = ["credenciales","caja","recibos","usuarios","roles","accesos","listado-cred"];
   var tieneCab = false;
@@ -776,6 +819,12 @@ function aplicarPermisosMenu() {
     if (p === "cabeceras" && !tieneCab) ocultar = true;
     el.style.display = ocultar ? "none" : "";
   });
+  document.querySelectorAll(".nav-group").forEach(function(g) {
+    var visibles = g.querySelectorAll(".nav-item[data-p]");
+    var hay = Array.prototype.some.call(visibles, function(it){ return it.style.display !== "none"; });
+    g.style.display = hay ? "" : "none";
+  });
+  abrirGrupoNav(paginaActiva());
 }
 
 function buscarGlobal(q) {
@@ -1086,6 +1135,7 @@ function goPageForzado(pg) {
   var navPg = pg === "persona" ? "personas" : (pg === "filial" ? "filiales" : pg);
   var n = document.querySelector(".nav-item[data-p='" + navPg + "']");
   if (n) n.classList.add("active");
+  if (typeof abrirGrupoNav === "function") abrirGrupoNav(navPg);
   document.querySelectorAll(".page").forEach(function(el) { el.classList.remove("active"); });
   var p = $("pg-" + pg);
   if (p) p.classList.add("active");
