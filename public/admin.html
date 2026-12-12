@@ -5939,7 +5939,9 @@ function fichaSuspensionesHTML(d) {
 /* ---------- Fotos y auditoria ---------- */
 function fichaFotoSrc(b64) {
   var s = String(b64 == null ? "" : b64).trim();
-  if (!s || !/^[A-Za-z0-9+/=\s]+$/.test(s) || s.length < 32) return "";
+  if (!s) return "";
+  if (/^data:image\//i.test(s)) return s;
+  if (!/^[A-Za-z0-9+/=\s]+$/.test(s) || s.length < 32) return "";
   return "data:image/jpeg;base64," + s.replace(/\s+/g, "");
 }
 function fichaFotosHTML(d) {
