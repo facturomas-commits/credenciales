@@ -1651,7 +1651,7 @@ function loadAnexos() {
       var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"anexos\"," + id + ")'>Eliminar</button>";
       h += "<tr data-fila='1' data-reg='" + esc(x.reg) + "' data-cab='" + esc(x.cab) + "' data-fil='" + esc(String(a.id_filial || "")) + "' data-prov='" + esc(x.prov) + "' data-resp='" + esc(respIds) + "'>" +
         "<td><a class='filial-link' href='#' onclick='openAnexo(" + id + ");return false;'><strong>" + esc(a.nombre || "-") + "</strong></a></td><td>" + esc(x.filial || "-") + "</td><td>" + esc(x.nombreCab || "-") + "</td><td>" + esc(x.reg || "-") + "</td>" +
-        "<td>" + esc(x.prov || "-") + "</td><td>" + esc(a.localidad || "-") + "</td><td>" + esc(a.direccion || "-") + "</td><td>" + esc(a.telefono || "-") + "</td><td>" + esc(a.email || "-") + "</td><td>" + esc(respTxt) + "</td><td>" + estadoBadge(a) + "</td><td>" + btnV + " " + btnE + " " + btnD + "</td></tr>";
+        "<td>" + esc(x.prov || "-") + "</td><td>" + esc(a.localidad || "-") + "</td><td>" + esc(a.direccion || "-") + "</td><td>" + esc(a.telefono || "-") + "</td><td>" + esc(a.email || "-") + "</td><td>" + esc(respTxt) + "</td><td>" + estadoBadge(a) + "</td><td>" + btnV + " " + btnFil + " " + btnE + " " + btnD + "</td></tr>";
     });
     el.innerHTML = h + tblFoot();
     aplicarFiltrosAnexos();
