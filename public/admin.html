@@ -3960,12 +3960,31 @@ function fichaRender() {
   h += "<div class='ftab-panel" + (tab === "suspensiones" ? " active" : "") + "' id='fichaPanelSuspensiones'>" + fichaSuspensionesHTML(d) + "</div>";
   h += "<div class='ftab-panel" + (tab === "fotos" ? " active" : "") + "' id='fichaPanelFotos'>" + fichaFotosHTML(d) + "</div>";
   cont.innerHTML = h;
+  fichaCargarAutorizacionesPendientes(p);
   fichaCargarCatalogos(p);
   fichaActualizarAnexoInfo();
   fichaActualizarDirty();
   // Task-22: los responsables de filial/anexo se piden por persona al abrir la seccion.
   if (tab === "membresia" && FICHA.id) fichaCargarResponsables();
 }
+function fichaCargarAutorizacionesPendientes(p) {
+  var box = $("fichaAutorizacionPendiente");
+  if (!box || !p || !p.dni) return;
+  api("/autorizaciones/persona/" + encodeURIComponent(p.dni)).then(function(list){
+    var arr = Array.isArray(list) ? list : [];
+    if (!arr.length) { box.innerHTML = ""; return; }
+    var h = "";
+    arr.forEach(function(x){
+      var est = String(x.estado_lote || "").toUpperCase();
+      var titulo = est === "APLICADA" ? "Autorización aplicada" : (est === "HISTORICA" ? "Autorización histórica" : "Autorización pendiente");
+      h += "<div class='ficha-aviso' style='margin-top:8px'><i class='bi bi-clock-history'></i><span>" + titulo + ": <b>" + esc(x.ministerio_actual || "-") + " → " + esc(x.ministerio_autorizado || "-") + "</b> — " +
+        "<a href='?autorizacion=" + num(x.id_lote) + "' class='filial-link' onclick='abrirAutorizacion(" + num(x.id_lote) + ");return false;'>Solicitud N° " + num(x.numero_solicitud) + "</a>" +
+        (x.fecha_autorizacion ? " · Autorizada " + esc(x.fecha_autorizacion) : "") + "</span></div>";
+    });
+    box.innerHTML = h;
+  }).catch(function(){});
+}
+
 function fichaHeaderHTML(p, d) {
   p = p || {}; d = d || {};
   var nombre = ((p.nombre || "") + " " + (p.apellido || "")).trim() || (FICHA.nuevo ? "Nueva persona" : "Persona #" + num(FICHA.id));
@@ -5151,6 +5170,7 @@ function fichaMembresiaHTML(d) {
     h += "<div class='ficha-aviso'><i class='bi bi-exclamation-circle'></i><span>" + esc(est.motivo) + "</span>" +
       (est.requiereMinisterio ? " <button class='btn btn-o btn-sm' onclick='fichaIrADatos(\"ministerio\")'><i class='bi bi-pencil'></i> Cargar ministerio en Datos</button>" : "") + "</div>";
   }
+  h += "<div id='fichaAutorizacionPendiente'></div>";
   if (obreros.length) h += fichaObrerosTabla(obreros);
   h += "<div id='fichaObreroForm'></div><div class='ficha-msg' id='fichaObreroMsg'></div>";
   h += "</div>";
