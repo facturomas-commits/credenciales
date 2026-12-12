@@ -5172,6 +5172,15 @@ function fichaMembresiaHTML(d) {
   }
   h += "<div id='fichaAutorizacionPendiente'></div>";
   if (obreros.length) h += fichaObrerosTabla(obreros);
+  var histObr = Array.isArray(d.obreros_historial) ? d.obreros_historial : [];
+  if (histObr.length) {
+    var rowsH = histObr.map(function(x){
+      var sol = num(x.id_lote) > 0 ? "<a class='filial-link' href='?autorizacion=" + num(x.id_lote) + "' onclick='abrirAutorizacion(" + num(x.id_lote) + ");return false;'>N° " + num(x.id_lote) + "</a>" : "-";
+      var hasta = x.fecha_hasta ? fichaFecha(x.fecha_hasta) : "Vigente";
+      return "<tr><td>" + esc(x.tipo_anterior || "-") + "</td><td><b>" + esc(x.tipo_nuevo || "-") + "</b></td><td>" + esc(fichaFecha(x.fecha_desde)) + "</td><td>" + esc(hasta) + "</td><td>" + sol + "</td><td>" + esc(x.usuario || "-") + "</td></tr>";
+    });
+    h += "<div style='margin-top:12px'><h4 style='font-size:11px;color:var(--text2);text-transform:uppercase;margin-bottom:6px'>Historial de ministerios</h4>" + fichaTablaSimple(["Anterior", "Nuevo", "Desde", "Hasta", "Solicitud", "Registró"], rowsH) + "</div>";
+  }
   h += "<div id='fichaObreroForm'></div><div class='ficha-msg' id='fichaObreroMsg'></div>";
   h += "</div>";
   var cargos = Array.isArray(d.cargos) ? d.cargos : [];
