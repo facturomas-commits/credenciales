@@ -4963,7 +4963,7 @@ function fichaVigenciaBadge(c) {
 }
 function fichaHistorialHTML(d) {
   var list = Array.isArray(d && d.credenciales) ? d.credenciales.slice() : [];
-  if (!list.length) return "<div class='ficha-sec'><h3>Historial de credenciales</h3><div class='ficha-empty'><i class='bi bi-clock-history'></i>Sin credenciales registradas para esta persona.</div></div>";
+  if (!list.length) return "<div class='ficha-sec'><h3>Historial de credenciales</h3><div class='ficha-empty'><i class='bi bi-clock-history'></i>Sin credenciales registradas para esta persona." + (USUARIO_SUPER ? "<div style='margin-top:10px'><button class='btn btn-o btn-sm' onclick='fichaImportarCredencialImagen()'><i class='bi bi-image'></i> Importar desde imagen DNI.jpg</button></div>" : "") + "</div></div>";
   list.sort(function (a, b) {
     return String(fichaCredDato(b, ["fecha_generada", "fecha_generacion", "fecha"])).localeCompare(String(fichaCredDato(a, ["fecha_generada", "fecha_generacion", "fecha"])));
   });
@@ -4982,6 +4982,19 @@ function fichaHistorialHTML(d) {
       "<td>" + fichaBadgeEstado(c) + "</td></tr>";
   });
   return h + "</tbody></table></div></div>";
+}
+
+function fichaImportarCredencialImagen() {
+  var p = FICHA.persona || {};
+  var dni = String(p.dni || "").trim();
+  if (!dni) { toast("La persona no tiene DNI", false); return; }
+  toast("Buscando imagen y analizando...", true);
+  api("/credenciales/importar-imagen/" + encodeURIComponent(dni), { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+    .then(function(r){
+      toast("Credencial importada: vence " + ((r && r.fecha_vencimiento) || "-"), true);
+      return cargarFicha();
+    }).then(function(){ fichaMostrarTab("historial"); })
+    .catch(function(e){ toast("No se pudo importar: " + errMsg(e), false); });
 }
 
 /* ---------- Pagos y recibos ---------- */
