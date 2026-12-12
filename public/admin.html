@@ -1182,16 +1182,19 @@ function loadDashboard() {
   $("dashExtra").innerHTML = "";
   Promise.all([
     api("/cabeceras"), api("/filiales"), api("/anexos"), api("/personas"),
-    api("/miembros"), api("/obreros"), api("/usuarios"), api("/ministerios")
+    api("/miembros"), api("/obreros"),
+    USUARIO_SUPER ? api("/usuarios") : Promise.resolve([]),
+    api("/ministerios")
   ]).then(function(r) {
     var cabs = r[0] || [], fils = r[1] || [], anexos = r[2] || [], personas = r[3] || [];
     var miem = r[4] || [], obreros = r[5] || [], usuarios = r[6] || [], minis = r[7] || [];
     var defs = [
       [cabs.length, "Cabeceras", "bi-diagram-2"], [fils.length, "Filiales", "bi-house"],
       [anexos.length, "Anexos", "bi-houses"], [personas.length, "Personas", "bi-people"],
-      [miem.length, "Miembros", "bi-person-check"], [obreros.length, "Obreros", "bi-person-workspace"],
-      [usuarios.length, "Usuarios", "bi-person-badge"], [minis.length, "Ministerios", "bi-puzzle"]
+      [miem.length, "Miembros", "bi-person-check"], [obreros.length, "Obreros", "bi-person-workspace"]
     ];
+    if (USUARIO_SUPER) defs.push([usuarios.length, "Usuarios", "bi-person-badge"]);
+    defs.push([minis.length, "Ministerios", "bi-puzzle"]);
     var h = "";
     defs.forEach(function(d){
       h += "<div class='stat'><i class='si'><i class='bi " + d[2] + "'></i></i><div><div class='v'>" + d[0] + "</div><div class='l'>" + d[1] + "</div><div class='trend'><i class='bi bi-arrow-up-right'></i> Actualizado <span>· hoy</span></div></div></div>";
