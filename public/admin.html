@@ -1238,7 +1238,39 @@ function loadDashboard() {
   }).catch(function(e) { $("dashStats").innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 
-function loadCabeceras() { loadList("cabeceras", "Cabeceras", ["nombre","provincia_nombre"], ["Nombre","Provincia"], "id_cabecera", true); }
+function loadCabeceras() {
+  var el = $("ld-cabeceras");
+  api(urlLista("cabeceras")).then(function(r) {
+    if (!r || !r.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
+    var h = tblHead("Cabeceras", r.length, "cabeceras");
+    h += "<thead><tr><th>Cabecera</th><th>Región</th><th>Provincia</th><th>Responsable</th><th>Filiales</th><th>Anexos</th><th>Estado</th><th class='no-print'>Acciones</th></tr></thead><tbody>";
+    r.forEach(function(d) {
+      var id = num(d.id_cabecera);
+      var resp = String(d.responsable_nombre || "").trim();
+      var respHtml = resp ? ("<strong>" + esc(resp) + "</strong>" + (d.responsable_dni ? "<div style='font-size:11px;color:var(--text3)'>DNI " + esc(d.responsable_dni) + "</div>" : "")) : "<span class='badge bg-a'>Sin responsable</span>";
+      h += "<tr data-fila='1'>" +
+        "<td><strong>" + esc(d.nombre || "-") + "</strong></td>" +
+        "<td>" + esc(d.region_nombre || "-") + "</td>" +
+        "<td>" + esc(d.provincia_nombre || "-") + "</td>" +
+        "<td>" + respHtml + "</td>" +
+        "<td><span class='badge bg-b'>" + num(d.filiales_count) + "</span></td>" +
+        "<td><span class='badge bg-b'>" + num(d.anexos_count) + "</span></td>" +
+        "<td>" + estadoBadge(d) + "</td>" +
+        "<td class='no-print'><button class='btn btn-o btn-sm' onclick='openForm(\"cabeceras\"," + id + ")'><i class='bi bi-pencil'></i> Editar</button> " +
+        "<button class='btn btn-p btn-sm' onclick='asignarResponsableCabecera(" + id + ")'><i class='bi bi-person-check'></i> Responsable</button> " +
+        "<button class='btn btn-d btn-sm' onclick='delItem(\"cabeceras\"," + id + ")'><i class='bi bi-trash'></i> Eliminar</button></td></tr>";
+    });
+    el.innerHTML = h + tblFoot();
+    aplicarFiltrosLista("cabeceras");
+  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
+}
+function asignarResponsableCabecera(id) {
+  openForm("cabeceras", num(id));
+  setTimeout(function() {
+    var b = $("respPersonaBuscar");
+    if (b) { b.focus(); if (b.scrollIntoView) b.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  }, 250);
+}
 var FILTROS_FILIALES = { prov: "", cab: "", reg: "", loc: "", resp: "", q: "" };
 
 function uniqOrdenado(arr) {
