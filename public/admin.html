@@ -655,6 +655,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 
 <!-- Ficha de Filial v1: PAGINA COMPLETA (no modal). Ruta ?filial=<id> (deep-link tras el
      login) y acceso desde el listado de Filiales (nombre clickeable + boton Ver). -->
+<div class="page" id="pg-anexo"><div id="anexoContenido"><div class="ld"><i class="bi bi-arrow-repeat"></i> Cargando anexo...</div></div></div>
 <div class="page" id="pg-filial" data-ficha="filial">
 <div id="filialContenido"><div class="ld"><i class="bi bi-arrow-repeat"></i> Cargando filial...</div></div>
 </div>
@@ -1133,6 +1134,7 @@ function goPageForzado(pg) {
   if (pg !== "filial" && typeof FILIAL !== "undefined" && FILIAL.abierta) filialCerrarSilenciosa();
   document.querySelectorAll(".nav-item").forEach(function(el) { el.classList.remove("active"); });
   var navPg = pg === "persona" ? "personas" : (pg === "filial" ? "filiales" : pg);
+  if (pg === "anexo") navPg = "anexos";
   var n = document.querySelector(".nav-item[data-p='" + navPg + "']");
   if (n) n.classList.add("active");
   if (typeof abrirGrupoNav === "function") abrirGrupoNav(navPg);
@@ -1154,6 +1156,11 @@ function goPageForzado(pg) {
   }
   if (pg === "filial") {
     $("bread").textContent = "Filiales / Ficha";
+    if (window.innerWidth < 768) closeSB();
+    return;
+  }
+  if (pg === "anexo") {
+    $("bread").textContent = "Anexos / Ficha";
     if (window.innerWidth < 768) closeSB();
     return;
   }
@@ -1579,7 +1586,7 @@ function loadFiliales() {
         "<td>" + esc(respTxt) + "</td>" +
         "<td>" + esc(d.telefono1 || "-") + "</td>" +
         "<td>" + estadoBadge(d) + "</td>" +
-        "<td>" + btnV + " " + btnE + " " + btnF + " " + btnD + "</td></tr>";
+        "<td>" + btnV + " " + btnFil + " " + btnE + " " + btnF + " " + btnD + "</td></tr>";
     });
     el.innerHTML = h + tblFoot();
     var si = el.querySelector(".tbl-h input[type=text]");
@@ -1638,11 +1645,12 @@ function loadAnexos() {
       var rs = rmapAnx[String(id)] || [];
       var respTxt = rs.map(function(r){ return r.persona_nombre || ""; }).filter(Boolean).join(", ") || "-";
       var respIds = rs.map(function(r){ return String(r.id_persona || ""); }).join(",");
-      var btnV = "<button class='btn btn-o btn-sm' onclick='openFilial(" + num(a.id_filial) + ")'><i class='bi bi-eye'></i> Ver filial</button>";
+      var btnV = "<button class='btn btn-o btn-sm' onclick='openAnexo(" + id + ")'><i class='bi bi-eye'></i> Ver anexo</button>";
+      var btnFil = "<button class='btn btn-o btn-sm' onclick='openFilial(" + num(a.id_filial) + ")'><i class='bi bi-house'></i> Ver filial</button>";
       var btnE = "<button class='btn btn-o btn-sm' onclick='openForm(\"anexos\"," + id + ")'>Editar</button>";
       var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"anexos\"," + id + ")'>Eliminar</button>";
       h += "<tr data-fila='1' data-reg='" + esc(x.reg) + "' data-cab='" + esc(x.cab) + "' data-fil='" + esc(String(a.id_filial || "")) + "' data-prov='" + esc(x.prov) + "' data-resp='" + esc(respIds) + "'>" +
-        "<td><a class='filial-link' href='?filial=" + num(a.id_filial) + "' onclick='openFilial(" + num(a.id_filial) + ");return false;'><strong>" + esc(a.nombre || "-") + "</strong></a></td><td>" + esc(x.filial || "-") + "</td><td>" + esc(x.nombreCab || "-") + "</td><td>" + esc(x.reg || "-") + "</td>" +
+        "<td><a class='filial-link' href='#' onclick='openAnexo(" + id + ");return false;'><strong>" + esc(a.nombre || "-") + "</strong></a></td><td>" + esc(x.filial || "-") + "</td><td>" + esc(x.nombreCab || "-") + "</td><td>" + esc(x.reg || "-") + "</td>" +
         "<td>" + esc(x.prov || "-") + "</td><td>" + esc(a.localidad || "-") + "</td><td>" + esc(a.direccion || "-") + "</td><td>" + esc(a.telefono || "-") + "</td><td>" + esc(a.email || "-") + "</td><td>" + esc(respTxt) + "</td><td>" + estadoBadge(a) + "</td><td>" + btnV + " " + btnE + " " + btnD + "</td></tr>";
     });
     el.innerHTML = h + tblFoot();
@@ -7456,6 +7464,83 @@ function filialGuardarInline() {
     }).then(function(){ toast("Filial actualizada", true); FILIAL.editando = false; return cargarFilialFicha(); })
     .catch(function(e){ if (btn) { btn.disabled = false; btn.innerHTML = "<i class='bi bi-save'></i> Guardar cambios"; } if (msg) { msg.className = "ficha-msg err"; msg.textContent = "No se pudo guardar: " + errMsg(e); } });
 }
+
+var ANEXO = { id: 0, datos: null, editando: false };
+function openAnexo(id) {
+  var aid = num(id);
+  if (!aid) { toast("Anexo inválido", false); return; }
+  ANEXO.id = aid; ANEXO.datos = null; ANEXO.editando = false;
+  goPageForzado("anexo");
+  anexoCargar();
+}
+function anexoCargar() {
+  var cont = $("anexoContenido");
+  if (cont) cont.innerHTML = "<div class='ld'><i class='bi bi-arrow-repeat'></i> Cargando anexo...</div>";
+  Promise.all([api("/anexos/" + num(ANEXO.id)), api("/filiales?incluir_inactivos=1"), api("/cabeceras"), api("/responsables-anexo")]).then(function(rr){
+    var a = rr[0] || {}, fils = rr[1] || [], cabs = rr[2] || [], resps = rr[3] || [];
+    if (!a || !a.id_anexo) throw new Error("Anexo no encontrado");
+    var fil = null; fils.forEach(function(x){ if (num(x.id_filial) === num(a.id_filial)) fil = x; });
+    var cab = null; cabs.forEach(function(x){ if (fil && num(x.id_cabecera) === num(fil.id_cabecera)) cab = x; });
+    ANEXO.datos = { a: a, filial: fil || {}, cabecera: cab || {}, responsables: resps.filter(function(x){ return num(x.id_anexo) === num(a.id_anexo); }) };
+    anexoRender();
+  }).catch(function(e){ if (cont) cont.innerHTML = "<div class='ficha-sec'><h3>No se pudo cargar el anexo</h3><div class='ficha-msg err'>" + errMsg(e) + "</div><button class='btn btn-o' onclick='goPage(\"anexos\")'>Volver</button></div>"; });
+}
+function anexoRender() {
+  var d = ANEXO.datos || {}, a = d.a || {}, fil = d.filial || {}, cab = d.cabecera || {};
+  var h = "<div class='ficha-head'><div class='ficha-avatar'><i class='bi bi-house'></i></div><div class='ficha-id'><h2>" + esc(a.nombre || "Anexo") + "</h2>" +
+    "<div class='filial-meta'><span>Filial: <b>" + esc(a.filial_nombre || fil.nombre || "-") + "</b></span>" +
+    (cab.nombre ? " · <span>Cabecera: <b>" + esc(cab.nombre) + "</b></span>" : "") +
+    (a.provincia_nombre || fil.provincia_nombre ? " · <span>Provincia: <b>" + esc(a.provincia_nombre || fil.provincia_nombre) + "</b></span>" : "") +
+    (a.localidad ? " · <span>Localidad: <b>" + esc(a.localidad) + "</b></span>" : "") + "</div>" +
+    "<div class='filial-meta' style='margin-top:6px'>" + (filialActivo(a.activo) ? "<span class='badge bg-g'>ACTIVO</span>" : "<span class='badge bg-r'>INACTIVO</span>") + "</div></div>" +
+    "<div class='ficha-head-actions'><button class='btn btn-o' onclick='goPage(\"anexos\")'><i class='bi bi-arrow-left'></i> Volver</button>" +
+    "<button class='btn btn-o' onclick='openFilial(" + num(a.id_filial) + ")'><i class='bi bi-house'></i> Ver filial</button>" +
+    "<button class='btn btn-p' onclick='anexoEditar()'><i class='bi bi-pencil'></i> Editar</button></div></div>";
+  if (ANEXO.editando) h += anexoFormHTML(a); else {
+    var datos = [["Nombre", a.nombre], ["Filial", a.filial_nombre || fil.nombre], ["Cabecera", cab.nombre], ["Provincia", a.provincia_nombre || fil.provincia_nombre], ["Localidad", a.localidad], ["Dirección", a.direccion], ["Teléfono", a.telefono], ["Email", a.email], ["Horario de reuniones", a.horario_reuniones], ["Capacidad", a.capacidad], ["Estado", filialActivo(a.activo) ? "Activo" : "Inactivo"]];
+    h += "<div class='ficha-sec'><h3>Datos del anexo</h3><div class='ficha-grid'>";
+    datos.forEach(function(x){ var v = (x[1] === undefined || x[1] === null || String(x[1]).trim() === "") ? "-" : x[1]; h += "<div class='fg'><div class='filial-dato'><div class='l'>" + esc(x[0]) + "</div><div class='v'>" + esc(v) + "</div></div></div>"; });
+    h += "</div></div>";
+    var rs = d.responsables || [];
+    h += "<div class='ficha-sec'><h3>Responsables (" + rs.length + ")</h3>" + (rs.length ? "<div class='ficha-tabla-wrap'><table><thead><tr><th>Persona</th><th>DNI</th><th>Cargo</th><th>Designación</th><th>Estado</th></tr></thead><tbody>" + rs.map(function(r){ return "<tr><td><strong>" + esc(r.persona_nombre || "-") + "</strong></td><td>" + esc(r.persona_dni || "-") + "</td><td>" + esc(r.cargo || "-") + "</td><td>" + esc(filialFecha(r.fecha_designacion)) + "</td><td>" + (filialActivo(r.activo) ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td></tr>"; }).join("") + "</tbody></table></div>" : "<div class='ficha-empty'>Sin responsables registrados.</div>") + "</div>";
+  }
+  $("anexoContenido").innerHTML = h;
+  if (ANEXO.editando) anexoCargarOpciones();
+}
+function anexoFormHTML(a) {
+  return "<div class='ficha-sec'><h3>Editar anexo</h3><div class='ficha-grid'>" +
+    "<div class='fg'><label class='fl'>Nombre *</label><input class='fi' id='anx_nombre' value='" + esc(a.nombre || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Filial</label><select class='fs' id='anx_id_filial'><option value=''>--</option></select></div>" +
+    "<div class='fg'><label class='fl'>Provincia</label><select class='fs' id='anx_id_provincia'><option value=''>--</option></select></div>" +
+    "<div class='fg'><label class='fl'>Localidad</label><input class='fi' id='anx_localidad' value='" + esc(a.localidad || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Dirección</label><input class='fi' id='anx_direccion' value='" + esc(a.direccion || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Teléfono</label><input class='fi' id='anx_telefono' value='" + esc(a.telefono || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Email</label><input class='fi' type='email' id='anx_email' value='" + esc(a.email || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Horario de reuniones</label><input class='fi' id='anx_horario' value='" + esc(a.horario_reuniones || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Capacidad</label><input class='fi' type='number' id='anx_capacidad' value='" + esc(a.capacidad || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Estado</label><label class='ficha-check'><input type='checkbox' id='anx_activo'" + (filialActivo(a.activo) ? " checked" : "") + "> Activo</label></div>" +
+    "</div><div class='ficha-acciones'><button class='btn btn-p' onclick='anexoGuardar()'><i class='bi bi-save'></i> Guardar cambios</button><button class='btn btn-o' onclick='anexoCancelar()'>Cancelar</button></div><div class='ficha-msg' id='anx_msg'></div></div>";
+}
+function anexoCargarOpciones() {
+  Promise.all([api("/filiales?incluir_inactivos=1"), api("/provincias")]).then(function(rr){
+    var fils = rr[0] || [], provs = rr[1] || [], a = (ANEXO.datos && ANEXO.datos.a) || {};
+    var sf = $("anx_id_filial"), sp = $("anx_id_provincia");
+    if (sf) { var h = "<option value=''>--</option>"; fils.forEach(function(f){ h += "<option value='" + num(f.id_filial) + "'" + (num(f.id_filial) === num(a.id_filial) ? " selected" : "") + ">" + esc(f.nombre || "") + "</option>"; }); sf.innerHTML = h; }
+    if (sp) { var hp = "<option value=''>--</option>"; provs.forEach(function(p){ hp += "<option value='" + num(p.id_provincia) + "'" + (num(p.id_provincia) === num(a.id_provincia) ? " selected" : "") + ">" + esc(p.nombre || "") + "</option>"; }); sp.innerHTML = hp; }
+  }).catch(function(){});
+}
+function anexoEditar() { ANEXO.editando = true; anexoRender(); }
+function anexoCancelar() { ANEXO.editando = false; anexoRender(); }
+function anexoGuardar() {
+  var nombre = $("anx_nombre") ? $("anx_nombre").value.trim() : "";
+  var msg = $("anx_msg");
+  if (!nombre) { if (msg) { msg.className = "ficha-msg err"; msg.textContent = "Ingresá el nombre del anexo"; } return; }
+  var data = { nombre: nombre, id_filial: num($("anx_id_filial") ? $("anx_id_filial").value : 0), id_provincia: num($("anx_id_provincia") ? $("anx_id_provincia").value : 0), localidad: $("anx_localidad") ? $("anx_localidad").value.trim() : "", direccion: $("anx_direccion") ? $("anx_direccion").value.trim() : "", telefono: $("anx_telefono") ? $("anx_telefono").value.trim() : "", email: $("anx_email") ? $("anx_email").value.trim() : "", horario_reuniones: $("anx_horario") ? $("anx_horario").value.trim() : "", capacidad: num($("anx_capacidad") ? $("anx_capacidad").value : 0), activo: ($("anx_activo") && $("anx_activo").checked) ? "S" : "N" };
+  api("/anexos/" + num(ANEXO.id), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+    .then(function(){ toast("Anexo actualizado", true); ANEXO.editando = false; ANEXO.datos = null; anexoCargar(); })
+    .catch(function(e){ if (msg) { msg.className = "ficha-msg err"; msg.textContent = "No se pudo guardar: " + errMsg(e); } });
+}
+
 
 function filialDocumentosHTML(d) {
   var list = Array.isArray(d && d.documentos) ? d.documentos : [];
