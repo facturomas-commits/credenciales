@@ -5133,12 +5133,40 @@ function fichaObrerosTabla(obreros) {
   });
   return fichaTablaSimple(["Tipo / Ministerio", "Nivel", "Nombramiento", "Licencia", "Estado"], rows);
 }
+function fichaAbrirAltaMiembro() {
+  var box = $("fichaMiembroAlta");
+  if (!box) return;
+  var p = FICHA.persona || {};
+  box.innerHTML = "<div class='ficha-form-inline' id='fichaMiembroAltaBox'>" +
+    "<div class='ficha-form-titulo'><i class='bi bi-person-plus'></i> Alta de membresía</div>" +
+    "<div class='ficha-grid'>" +
+    "<div class='fg'><label class='fl'>Filial *</label><select class='fs' id='fichaMiembroFilial'>" + fichaOpcionesFiliales(num(p.id_filial)) + "</select></div>" +
+    "<div class='fg'><label class='fl'>Fecha de ingreso</label><input class='fi' type='date' id='fichaMiembroFechaIngreso' value='" + new Date().toISOString().slice(0,10) + "'></div>" +
+    "</div><div class='ficha-acciones'><button class='btn btn-p' onclick='fichaGuardarMiembroAlta()'><i class='bi bi-save'></i> Guardar membresía</button>" +
+    "<button class='btn btn-o' onclick='fichaCerrarAltaMiembro()'>Cancelar</button></div></div>";
+}
+function fichaCerrarAltaMiembro() {
+  var box = $("fichaMiembroAlta");
+  if (box) box.innerHTML = "";
+}
+function fichaGuardarMiembroAlta() {
+  var filial = $("fichaMiembroFilial"), fecha = $("fichaMiembroFechaIngreso");
+  if (!filial || !num(filial.value)) { toast("Elegí la filial de la membresía", false); return; }
+  var data = { id_persona: num(FICHA.id), id_filial: num(filial.value), fecha_ingreso: fecha ? fecha.value : "" };
+  api("/miembros", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+    .then(function(){ toast("Membresía creada", true); return cargarFicha({ silencioso: true }); })
+    .then(function(){ fichaMostrarTab("membresia"); })
+    .catch(function(e){ toast("No se pudo crear la membresía: " + errMsg(e), false); });
+}
+
 function fichaMembresiaHTML(d) {
   d = d || {};
   var h = "";
   var mems = Array.isArray(d.membresias) ? d.membresias : [];
   h += "<div class='ficha-sec'><h3>Membresía</h3>";
-  if (!mems.length) h += "<div class='ficha-empty'><i class='bi bi-person-dash'></i>No está registrado como miembro.</div>";
+  if (!mems.length) h += "<div class='ficha-empty'><i class='bi bi-person-dash'></i>No está registrado como miembro." +
+    "<div style='margin-top:10px'><button class='btn btn-p btn-sm' onclick='fichaAbrirAltaMiembro()'><i class='bi bi-person-plus'></i> Agregar miembro</button></div>" +
+    "<div id='fichaMiembroAlta' style='text-align:left;margin-top:12px'></div></div>";
   else {
     var m = null;
     for (var i = 0; i < mems.length; i++) { if (String(mems[i].activo || "S").toUpperCase() !== "N") { m = mems[i]; break; } }
