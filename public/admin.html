@@ -2052,7 +2052,7 @@ var AUT = { filas: [], archivo: "", tipo: "", archivoGuardado: "", detalle: null
 function autEsc(v){ return esc(String(v == null ? "" : v)); }
 function autEstadoBadge(e){
   e = String(e || "").toUpperCase();
-  var c = e === "SOLICITADA" ? "bg-a" : (e === "AUTORIZADA" ? "bg-b" : (e === "APLICADA" ? "bg-g" : (e === "HISTORICA" ? "bg-p" : "bg-r")));
+  var c = e === "SOLICITADA" ? "bg-a" : (e === "AUTORIZADA" ? "bg-b" : (e === "PARCIAL" ? "bg-a" : (e === "APLICADA" ? "bg-g" : (e === "HISTORICA" ? "bg-p" : "bg-r"))));
   return "<span class='badge " + c + "'>" + autEsc(e) + "</span>";
 }
 function loadAutorizaciones() {
@@ -2067,7 +2067,6 @@ function loadAutorizaciones() {
       var est = String(x.estado || "").toUpperCase();
       var acc = "<button class='btn btn-o btn-sm' onclick='autVer(" + num(x.id_lote) + ")'><i class='bi bi-eye'></i> Ver</button> ";
       if (USUARIO_SUPER && est === "SOLICITADA") acc += "<input type='date' class='fi' id='autFechaAut_" + num(x.id_lote) + "' value='" + new Date().toISOString().slice(0,10) + "' style='width:135px;display:inline-block;padding:4px 6px;font-size:11px'> <button class='btn btn-p btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"autorizar\",\"autFechaAut_" + num(x.id_lote) + "\")'><i class='bi bi-check-lg'></i> Autorizar</button> <button class='btn btn-d btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"rechazar\")'>Rechazar</button> ";
-      if (est === "AUTORIZADA") acc += "<button class='btn btn-p btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"aplicar\")'><i class='bi bi-check2-circle'></i> Aplicar</button> ";
       if ((USUARIO_SUPER || x.cargado_por === USUARIO_NOMBRE) && est !== "APLICADA" && est !== "HISTORICA" && est !== "ANULADA") acc += "<button class='btn btn-o btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"anular\")'>Anular</button>";
       h += "<tr><td><strong>" + num(x.numero_solicitud) + "</strong></td><td>" + autEsc(x.fecha_carga || "-") + "</td><td>" + autEsc(x.archivo || "-") + "</td><td>" + autEsc(x.filial_nombre || "-") + (x.responsable_nombre ? "<br><small>Resp: " + autEsc(x.responsable_nombre) + "</small>" : "") + "</td><td>" + autEsc(x.cargado_por || "-") + "</td><td>" + autEstadoBadge(est) + "</td><td>" + num(x.total) + "</td><td>" + (num(x.alertas) ? "<span class='badge bg-a'>" + num(x.alertas) + "</span>" : "0") + "</td><td>" + autEsc(x.fecha_autorizacion || "-") + "</td><td>" + acc + "</td></tr>";
     });
@@ -2247,7 +2246,7 @@ function autRenderPreview() {
   var alertas = filas.filter(function(f){ return f.alerta; }).length;
   var sf = $("autFilial"), sc = $("autCabecera"), sr = $("autResponsable");
   var destino = "<div class='ficha-msg info' style='margin-bottom:8px'><i class='bi bi-diagram-3'></i> Imputar a: <b>" + autEsc(sc && sc.options[sc.selectedIndex] ? sc.options[sc.selectedIndex].text : "-") + "</b> / <b>" + autEsc(sf && sf.options[sf.selectedIndex] ? sf.options[sf.selectedIndex].text : "-") + "</b> · " + (sr ? sr.textContent : "") + "</div>";
-  var h = destino + "<div class='ficha-sec'><h3>Revisión (" + filas.length + " filas, " + alertas + " alertas)</h3><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Apellido y Nombre</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Ministerio autorizado</th><th>Estado civil planilla</th><th>Estado</th><th>Alerta</th></tr></thead><tbody>";
+  var h = destino + "<div class='ficha-sec'><h3>Revisión (" + filas.length + " filas, " + alertas + " alertas)</h3><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Apellido y Nombre</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Ministerio autorizado</th><th>Estado civil planilla</th><th>Estado</th><th>Alerta</th><th>Aplicar</th></tr></thead><tbody>";
   filas.forEach(function(f, i){
     h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autPersonaLink(f) + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><input class='fi' id='autMin_" + i + "' value='" + autEsc(f.ministerio_autorizado || "") + "' placeholder='Ministerio' style='min-width:110px;padding:4px 6px;font-size:11px' onchange='autSetFila(" + i + ",\"ministerio_autorizado\",this.value)'></td><td><input class='fi' id='autEc_" + i + "' value='" + autEsc(f.estado_civil_texto || "") + "' placeholder='Estado civil' style='min-width:100px;padding:4px 6px;font-size:11px' onchange='autSetFila(" + i + ",\"estado_civil_texto\",this.value)'></td><td>" + autEstadoBadge(f) + "</td><td>" + (f.alerta ? "<span class='badge bg-a'>" + autEsc(f.alerta) + "</span>" : "<span class='badge bg-g'>OK</span>") + "</td></tr>";
   });
@@ -2281,7 +2280,7 @@ function autVer(id) {
     var filas = Array.isArray(d.filas) ? d.filas : [];
     var h = "<div class='page-head'><div class='ph-icon'><i class='bi bi-patch-check'></i></div><div><h2>Solicitud N° " + num(d.numero_solicitud) + "</h2><div class='ph-sub'>" + autEsc(d.estado) + " · " + autEsc(d.archivo || "") + (d.filial_nombre ? " · " + autEsc(d.filial_nombre) + (d.responsable_nombre ? " (Resp. " + autEsc(d.responsable_nombre) + ")" : "") : "") + (d.fecha_autorizacion ? " · Autorizada: " + autEsc(d.fecha_autorizacion) : "") + "</div></div><div class='page-head-actions'><button class='btn btn-o btn-sm' onclick='loadAutorizaciones()'><i class='bi bi-arrow-left'></i> Volver</button></div></div>";
     h += "<div class='ficha-sec'><h3>Detalle (" + filas.length + ")</h3><div id='autArchivo'></div><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Persona</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Autorizado</th><th>Estado civil planilla</th><th>Estado</th><th>Alerta</th></tr></thead><tbody>";
-    filas.forEach(function(f){ h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autPersonaLink(f) + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + autEstadoBadge(f) + "</td><td>" + (f.alerta ? autEsc(f.alerta) : "-") + "</td></tr>"; });
+    filas.forEach(function(f, i){ h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autPersonaLink(f) + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + autEstadoBadge(f) + "</td><td>" + (f.alerta ? autEsc(f.alerta) : "-") + "</td><td>" + ((d.estado === "AUTORIZADA" || d.estado === "PARCIAL") && num(f.id_persona) > 0 && !f.aplicada ? "<button class='btn btn-p btn-sm' onclick='autAplicarFila(" + num(id) + "," + i + ")'><i class='bi bi-check2-circle'></i> Aplicar</button>" : (f.aplicada ? "<span class='badge bg-g'>APLICADA</span>" : "<span class='badge bg-r'>NO APLICA</span>")) + "</td></tr>"; });
     h += "</tbody></table></div></div>";
     $("ld-autorizaciones").innerHTML = h;
     api("/autorizaciones/" + num(id) + "/archivo").then(function(a){
@@ -2291,6 +2290,11 @@ function autVer(id) {
       box.innerHTML = "<img src='data:" + mime + ";base64," + a.archivo_base64 + "' style='max-width:100%;max-height:420px;border-radius:10px;border:1px solid var(--border);margin-bottom:10px'>";
     }).catch(function(){});
   }).catch(function(e){ toast("No se pudo abrir: " + errMsg(e), false); });
+}
+function autAplicarFila(idLote, indice) {
+  api("/autorizaciones/" + num(idLote) + "/aplicar-fila", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ indice: indice }) })
+    .then(function(r){ toast("Ministerio aplicado. Estado: " + ((r && r.estado) || "PARCIAL"), true); autVer(idLote); })
+    .catch(function(e){ toast("No se pudo aplicar: " + errMsg(e), false); });
 }
 function autResolver(id, accion, fechaInputId) {
   if (!id) return;
