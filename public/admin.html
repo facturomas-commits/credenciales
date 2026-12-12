@@ -3999,7 +3999,7 @@ function fichaHeaderHTML(p, d) {
   if (p.ministerio) sub.push("Ministerio: " + esc(p.ministerio));
   if (d.es_obrero || (parseInt(d.id_obrero_activo, 10) || 0) > 0) sub.push("Obrero");
   if (!sub.length) sub.push(FICHA.nuevo ? "Alta de persona" : "Sin datos de contacto");
-  var foto = fichaFotoSrc(p.foto_base64 || (d && d.foto_credencial) || "");
+  var foto = fichaFotoSrc(p.foto_base64 || (d && d.foto_persona) || (d && d.foto_credencial) || "");
   var ini = String((p.nombre || "")).charAt(0) + String((p.apellido || "")).charAt(0);
   ini = ini.toUpperCase() || "?";
   var avatar = foto
@@ -5948,12 +5948,16 @@ function fichaFotosHTML(d) {
   d = d || {};
   var fotos = Array.isArray(d.fotos) ? d.fotos : [];
   var aud = Array.isArray(d.auditoria) ? d.auditoria : [];
-  var credSrc = fichaFotoSrc(d.foto_credencial || "");
-  var h = "<div class='ficha-sec'><h3>Fotos (" + (fotos.length + (credSrc ? 1 : 0)) + ")</h3>";
-  if (credSrc) {
-    h += "<div class='ficha-grid' style='margin-bottom:12px'><div class='fg'><div style='width:100%;height:110px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center'><img src='" + credSrc + "' style='width:100%;height:100%;object-fit:cover' alt='Credencial'></div><div style='font-size:12px;color:var(--text2);margin-top:6px'>Credencial actual</div><div style='font-size:11px;color:var(--text3)'>Imagen DNI.jpg</div></div></div>";
+  var personSrc = fichaFotoSrc(d.foto_persona || "");
+  var credSrc = personSrc ? "" : fichaFotoSrc(d.foto_credencial || "");
+  var h = "<div class='ficha-sec'><h3>Fotos (" + (fotos.length + ((personSrc || credSrc) ? 1 : 0)) + ")</h3>";
+  if (personSrc || credSrc) {
+    var fotoSrc = personSrc || credSrc;
+    var fotoTitulo = personSrc ? "Foto de la persona" : "Credencial actual";
+    var fotoSub = personSrc ? "Foto/DNI.jpg" : "Imagen DNI.jpg";
+    h += "<div class='ficha-grid' style='margin-bottom:12px'><div class='fg'><div style='width:100%;height:110px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center'><img src='" + fotoSrc + "' style='width:100%;height:100%;object-fit:cover' alt='" + fotoTitulo + "'></div><div style='font-size:12px;color:var(--text2);margin-top:6px'>" + fotoTitulo + "</div><div style='font-size:11px;color:var(--text3)'>" + fotoSub + "</div></div></div>";
   }
-  if (!fotos.length && !credSrc) h += "<div class='ficha-empty'><i class='bi bi-image'></i>Sin historial de fotos.</div>";
+  if (!fotos.length && !personSrc && !credSrc) h += "<div class='ficha-empty'><i class='bi bi-image'></i>Sin historial de fotos.</div>";
   else if (fotos.length) {
     h += "<div class='ficha-grid'>";
     fotos.forEach(function (f) {
