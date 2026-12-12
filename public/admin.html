@@ -552,6 +552,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 <div class="nav-item" data-p="resp-anexo"><i class="bi bi-person-vcard-fill"></i>Responsables Anexo</div>
 <div class="nav-sec">Central</div>
 <div class="nav-item" data-p="reportes"><i class="bi bi-bar-chart"></i>Reportes</div>
+<div class="nav-item" data-p="solicitudes"><i class="bi bi-inbox"></i>Solicitudes</div>
 <div class="nav-item" data-p="listado-cred"><i class="bi bi-table"></i>Listado credenciales</div>
 <div class="nav-item" data-p="credenciales"><i class="bi bi-card-checklist"></i>Credenciales</div>
 <div class="nav-item" data-p="caja"><i class="bi bi-cash-stack"></i>Caja</div>
@@ -587,6 +588,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 <div class="page" id="pg-resp-filial"><div class="ld" id="ld-resp-filial"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-resp-anexo"><div class="ld" id="ld-resp-anexo"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-reportes"><div class="ld" id="ld-reportes"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
+<div class="page" id="pg-solicitudes"><div class="ld" id="ld-solicitudes"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-listado-cred">
 <div class="card">
 <div class="tbl-h no-print" style="flex-wrap:wrap;gap:8px">
@@ -1109,7 +1111,7 @@ function goPageForzado(pg) {
     dashboard: loadDashboard, centro: loadCentro, cabeceras: loadCabeceras, filiales: loadFiliales,
     anexos: loadAnexos, personas: loadPersonas, miembros: loadMiembros,
     obreros: loadObreros, ministerios: loadMinisterios,
-    "resp-filial": loadRespFilial, "resp-anexo": loadRespAnexo, reportes: loadReportes, "listado-cred": loadListadoCred, ciudades: loadCiudades,
+    "resp-filial": loadRespFilial, "resp-anexo": loadRespAnexo, reportes: loadReportes, solicitudes: loadSolicitudes, "listado-cred": loadListadoCred, ciudades: loadCiudades,
     usuarios: loadUsuarios, roles: loadRoles, accesos: loadAccesos, recibos: cargarSeccionRecibos
   };
   if (L[pg]) L[pg]();
@@ -2039,6 +2041,38 @@ function loadResp(kind, title) {
 }
 function loadRespFilial() { loadResp("filial", "Responsables de Filial"); }
 function loadRespAnexo() { loadResp("anexo", "Responsables de Anexo"); }
+
+function loadSolicitudes() {
+  var el = $("ld-solicitudes");
+  api("/solicitudes-persona").then(function(list){
+    list = Array.isArray(list) ? list : [];
+    var h = "<div class='tbl'><div class='tbl-h'><h3>Solicitudes de vinculación (" + list.length + ")</h3></div>" +
+      "<div style='overflow-x:auto'><table><thead><tr><th>Persona</th><th>DNI</th><th>Filial destino</th><th>Solicitó</th><th>Fecha</th><th>Motivo</th><th>Estado</th><th></th></tr></thead><tbody>";
+    if (!list.length) h += "<tr><td colspan='8'><div class='ficha-empty'><i class='bi bi-inbox'></i>No hay solicitudes.</div></td></tr>";
+    list.forEach(function(x){
+      var est = String(x.estado || "PENDIENTE").toUpperCase();
+      var badge = est === "PENDIENTE" ? "bg-a" : (est === "APROBADA" ? "bg-g" : "bg-r");
+      var acciones = "";
+      if (USUARIO_SUPER && est === "PENDIENTE") {
+        acciones = "<button class='btn btn-p btn-sm' onclick='solicitudResolver(" + num(x.id_solicitud) + ",true)'><i class='bi bi-check-lg'></i> Aprobar</button> " +
+          "<button class='btn btn-d btn-sm' onclick='solicitudResolver(" + num(x.id_solicitud) + ",false)'><i class='bi bi-x-lg'></i> Rechazar</button>";
+      }
+      h += "<tr><td><strong>" + esc(x.persona_nombre || "-") + "</strong></td><td>" + esc(x.dni || "-") + "</td>" +
+        "<td>" + esc(x.filial_destino_nombre || "-") + "</td><td>" + esc(x.solicita_usuario || "-") + "</td>" +
+        "<td>" + esc(x.fecha_solicitud || "-") + "</td><td>" + esc(x.motivo || "-") + "</td>" +
+        "<td><span class='badge " + badge + "'>" + esc(est) + "</span></td><td>" + acciones + "</td></tr>";
+    });
+    el.innerHTML = h + "</tbody></table></div></div>";
+  }).catch(function(e){ el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
+}
+function solicitudResolver(id, aprobar) {
+  if (!id) return;
+  api("/solicitudes-persona/" + id + (aprobar ? "/aprobar" : "/rechazar"), {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ observacion: aprobar ? "Aprobada" : "Rechazada" })
+  }).then(function(){ toast(aprobar ? "Solicitud aprobada" : "Solicitud rechazada", true); loadSolicitudes(); })
+    .catch(function(e){ toast("No se pudo resolver: " + errMsg(e), false); });
+}
 
 function loadReportes() {
   var el = $("ld-reportes");
@@ -3772,6 +3806,51 @@ function fichaPastorHTML(p, campo) {
     "<button class='btn btn-o' type='button' id='fichaBtnPastorQuitar' onclick='fichaPastorQuitar()'><i class='bi bi-x-lg'></i> Quitar</button>" +
     "</div><div id='fichaPastorResultados' class='ficha-msg' style='margin-top:6px'></div></div>";
 }
+function fichaVerificarDni() {
+  if (!FICHA.nuevo) return;
+  var inp = $("f_dni"), box = $("fichaDniAviso");
+  if (!inp || !box) return;
+  var dni = String(inp.value || "").trim();
+  if (dni.length < 6) { box.innerHTML = ""; return; }
+  api("/personas/verificar-dni?dni=" + encodeURIComponent(dni)).then(function(r){
+    if (!r || !r.existe) { box.innerHTML = ""; return; }
+    if (r.en_alcance) {
+      box.innerHTML = "<div class='ficha-msg warn'><i class='bi bi-exclamation-triangle'></i> Ya existe: <b>" + esc(r.nombre || "") + "</b>" +
+        (r.filial_nombre ? " — Filial " + esc(r.filial_nombre) : "") +
+        " <button type='button' class='btn btn-o btn-sm' onclick='openFicha(" + num(r.id_persona) + ")'>Abrir ficha existente</button></div>";
+    } else {
+      FICHA.dniExistente = r;
+      box.innerHTML = "<div class='ficha-msg warn'><i class='bi bi-exclamation-triangle'></i> " + esc(r.mensaje || "La persona ya existe en otra jurisdicción.") +
+        " <button type='button' class='btn btn-o btn-sm' onclick='fichaSolicitarVinculacion()'>Solicitar vinculación</button></div>";
+    }
+  }).catch(function(){});
+}
+function fichaSolicitarVinculacion() {
+  var box = $("fichaDniAviso");
+  var per = FICHA.dniExistente || {};
+  if (!box || !per.id_persona) return;
+  var fils = (FICHA.catalogos && FICHA.catalogos.filiales) || [];
+  var opts = "";
+  fils.forEach(function(f){ if (f.id_filial) opts += "<option value='" + num(f.id_filial) + "'>" + esc(f.nombre || ("Filial " + f.id_filial)) + "</option>"; });
+  box.innerHTML = "<div class='ficha-form-inline' style='margin-top:0'><div class='ficha-form-titulo'>Solicitar vinculación de " + esc(per.nombre || ("persona #" + per.id_persona)) + "</div>" +
+    "<div class='ficha-grid'><div class='fg'><label class='fl'>Filial destino</label><select class='fs' id='fichaSolFilial'>" + opts + "</select></div>" +
+    "<div class='fg fg-full'><label class='fl'>Motivo</label><textarea class='fi' id='fichaSolMotivo' placeholder='Motivo de la vinculación'></textarea></div></div>" +
+    "<div class='ficha-acciones'><button type='button' class='btn btn-p btn-sm' onclick='fichaEnviarSolicitud()'><i class='bi bi-send'></i> Enviar solicitud</button>" +
+    "<button type='button' class='btn btn-o btn-sm' onclick='fichaVerificarDni()'>Cancelar</button></div></div>";
+}
+function fichaEnviarSolicitud() {
+  var per = FICHA.dniExistente || {};
+  var sel = $("fichaSolFilial"), mot = $("fichaSolMotivo"), box = $("fichaDniAviso");
+  if (!per.id_persona || !sel) return;
+  api("/solicitudes-persona", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id_persona: per.id_persona, id_filial_destino: num(sel.value), motivo: (mot && mot.value) || "" })
+  }).then(function(r){
+    if (box) box.innerHTML = "<div class='ficha-msg ok'><i class='bi bi-check-circle'></i> " + esc((r && r.mensaje) || "Solicitud enviada.") + "</div>";
+    toast("Solicitud enviada", true);
+  }).catch(function(e){ if (box) box.innerHTML = "<div class='ficha-msg warn'>" + esc(errMsg(e)) + "</div>"; });
+}
+
 function fichaConyugeHTML(p) {
   p = p || {};
   var id = num(p.id_conyuge);
@@ -3807,6 +3886,7 @@ function fichaDatosHTML(p) {
     fichaCampoInp("nombre", "Nombre", p.nombre, "text", true) +
     fichaCampoInp("apellido", "Apellido", p.apellido, "text", true) +
     fichaCampoInp("dni", "DNI", p.dni, "text", true) +
+    "<div class='fg fg-full' id='fichaDniAviso'></div>" +
     fichaCampoSel("sexo", "Sexo", "<option value=''>--</option><option value='M'>Masculino</option><option value='F'>Femenino</option>") +
     fichaCampoFecha("fecha_nacimiento", "Fecha de nacimiento", p.fecha_nacimiento) +
     fichaCampoSel("id_estado_civil", "Estado civil", "<option value=''>--</option>") +
@@ -3874,6 +3954,11 @@ function fichaCargarCatalogos(p) {
     fichaMarcarSnapshot();
     fichaActualizarHeader();
     fichaMostrarResponsableFilial(FICHA.persona && FICHA.persona.id_filial);
+    var dniEl = $("f_dni");
+    if (dniEl) {
+      dniEl.addEventListener("input", function(){ var b = $("fichaDniAviso"); if (b) b.innerHTML = ""; });
+      dniEl.addEventListener("blur", function(){ setTimeout(fichaVerificarDni, 180); });
+    }
   }).catch(function () {
     fichaMarcarSnapshot();
     fichaActualizarHeader();
