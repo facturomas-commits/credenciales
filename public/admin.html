@@ -5814,7 +5814,7 @@ function fichaResponsablesTabla(tipo, list) {
     var id = fichaResponsableId(r, tipo);
     var activo = String(r.activo || "S").toUpperCase() !== "N";
     var heredado = r.es_heredado === true || r.origen === "FILIAL" || r.origen === "CABECERA";
-    var lugar = tipo === "anexo" ? ((r.anexo_nombre || "-") + (heredado && r.filial_nombre ? " — " + r.filial_nombre : "")) : (r.filial_nombre || "-");
+    var lugar = tipo === "anexo" ? ((r.anexo_nombre || "-") + (r.filial_nombre ? " — " + r.filial_nombre : "")) : (r.filial_nombre || "-");
     var acciones = heredado ? "<span class='badge bg-b'>Heredado</span>" :
       "<button class='btn btn-o btn-sm' id='fichaRespEdit_" + tipo + "_" + i + "' onclick='fichaAbrirResponsable(&quot;" + tipo + "&quot;," + i + ")'><i class='bi bi-pencil'></i> Editar</button>" +
       (activo ? "<button class='btn btn-o btn-sm' id='fichaRespFin_" + tipo + "_" + i + "' onclick='fichaFinalizarResponsable(&quot;" + tipo + "&quot;," + i + ")'><i class='bi bi-flag'></i> Finalizar</button>" : "");
