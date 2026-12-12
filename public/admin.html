@@ -544,6 +544,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 <div class="nav-item" data-p="cabeceras"><i class="bi bi-diagram-2"></i>Cabeceras</div>
 <div class="nav-item" data-p="filiales"><i class="bi bi-house"></i>Filiales</div>
 <div class="nav-item" data-p="anexos"><i class="bi bi-houses"></i>Anexos</div>
+<div class="nav-item" data-p="documentos"><i class="bi bi-file-earmark-text"></i>Documentos</div>
 <div class="nav-item" data-p="ciudades"><i class="bi bi-geo-alt"></i>Localidades</div>
 <div class="nav-sec">Gestion</div>
 <div class="nav-item" data-p="personas"><i class="bi bi-people"></i>Personas</div>
@@ -583,6 +584,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 <div class="page" id="pg-cabeceras"><div class="ld" id="ld-cabeceras"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-filiales"><div class="ld" id="ld-filiales"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-anexos"><div class="ld" id="ld-anexos"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
+<div class="page" id="pg-documentos"><div class="ld" id="ld-documentos"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-ciudades"><div class="ld" id="ld-ciudades"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-personas"><div id="personasHead" class="page-head"></div><div class="stats compact" id="personasStats" style="display:none"></div><div class="personas-layout"><div class="personas-list"><div class="ld" id="ld-personas"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div><div class="persona-preview" id="personaPreview"><div class="preview-empty"><i class="bi bi-person-bounding-box"></i>Seleccioná una persona del listado para ver su resumen.</div></div></div></div>
 <div class="page" id="pg-miembros"><div class="ld" id="ld-miembros"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
@@ -1114,7 +1116,7 @@ function goPageForzado(pg) {
 
   var L = {
     dashboard: loadDashboard, centro: loadCentro, cabeceras: loadCabeceras, filiales: loadFiliales,
-    anexos: loadAnexos, personas: loadPersonas, miembros: loadMiembros,
+    anexos: loadAnexos, documentos: loadDocumentos, personas: loadPersonas, miembros: loadMiembros,
     obreros: loadObreros, autorizaciones: loadAutorizaciones, ministerios: loadMinisterios,
     "resp-filial": loadRespFilial, "resp-anexo": loadRespAnexo, reportes: loadReportes, solicitudes: loadSolicitudes, "listado-cred": loadListadoCred, ciudades: loadCiudades,
     usuarios: loadUsuarios, roles: loadRoles, accesos: loadAccesos, recibos: cargarSeccionRecibos
@@ -1556,8 +1558,10 @@ function aplicarFiltrosAnexos() {
 }
 function loadAnexos() {
   var el = $("ld-anexos");
-  Promise.all([api(urlLista("anexos")), api("/filiales?incluir_inactivos=1"), api("/cabeceras")]).then(function(rr) {
-    var rows = rr[0] || [], fils = rr[1] || [], cabs = rr[2] || [];
+  Promise.all([api(urlLista("anexos")), api("/filiales?incluir_inactivos=1"), api("/cabeceras"), api("/responsables-anexo")]).then(function(rr) {
+    var rows = rr[0] || [], fils = rr[1] || [], cabs = rr[2] || [], respsAnx = rr[3] || [];
+    var rmapAnx = {};
+    respsAnx.forEach(function(x){ if (String(x.activo || "S").toUpperCase() !== "N") { var k = String(x.id_anexo); (rmapAnx[k] = rmapAnx[k] || []).push(x); } });
     if (!rows.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
     var fmap = filialesMapa(fils), cmap = {};
     cabs.forEach(function(c) { cmap[String(c.id_cabecera)] = c; });
@@ -1578,14 +1582,18 @@ function loadAnexos() {
     uniq(data.map(function(x) { return x.prov; })).forEach(function(v) { barra += "<option value='" + esc(v) + "'" + (FILTROS_ANEXOS.prov === v ? " selected" : "") + ">" + esc(v) + "</option>"; });
     barra += "</select></label></div>";
     var h = tblHead("Anexos", rows.length, "anexos", barra);
-    h += "<thead><tr><th>Nombre</th><th>Filial</th><th>Cabecera</th><th>Región</th><th>Provincia</th><th>Localidad</th><th>Dirección</th><th>Estado</th><th></th></tr></thead><tbody>";
+    h += "<thead><tr><th>Nombre</th><th>Filial</th><th>Cabecera</th><th>Región</th><th>Provincia</th><th>Localidad</th><th>Dirección</th><th>Teléfono</th><th>Email</th><th>Responsable</th><th>Estado</th><th></th></tr></thead><tbody>";
     data.forEach(function(x) {
       var a = x.a, id = num(a.id_anexo);
+      var rs = rmapAnx[String(id)] || [];
+      var respTxt = rs.map(function(r){ return r.persona_nombre || ""; }).filter(Boolean).join(", ") || "-";
+      var respIds = rs.map(function(r){ return String(r.id_persona || ""); }).join(",");
+      var btnV = "<button class='btn btn-o btn-sm' onclick='openFilial(" + num(a.id_filial) + ")'><i class='bi bi-eye'></i> Ver filial</button>";
       var btnE = "<button class='btn btn-o btn-sm' onclick='openForm(\"anexos\"," + id + ")'>Editar</button>";
       var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"anexos\"," + id + ")'>Eliminar</button>";
-      h += "<tr data-fila='1' data-reg='" + esc(x.reg) + "' data-cab='" + esc(x.cab) + "' data-fil='" + esc(String(a.id_filial || "")) + "' data-prov='" + esc(x.prov) + "'>" +
-        "<td><strong>" + esc(a.nombre || "-") + "</strong></td><td>" + esc(x.filial || "-") + "</td><td>" + esc(x.nombreCab || "-") + "</td><td>" + esc(x.reg || "-") + "</td>" +
-        "<td>" + esc(x.prov || "-") + "</td><td>" + esc(a.localidad || "-") + "</td><td>" + esc(a.direccion || "-") + "</td><td>" + estadoBadge(a) + "</td><td>" + btnE + " " + btnD + "</td></tr>";
+      h += "<tr data-fila='1' data-reg='" + esc(x.reg) + "' data-cab='" + esc(x.cab) + "' data-fil='" + esc(String(a.id_filial || "")) + "' data-prov='" + esc(x.prov) + "' data-resp='" + esc(respIds) + "'>" +
+        "<td><a class='filial-link' href='?filial=" + num(a.id_filial) + "' onclick='openFilial(" + num(a.id_filial) + ");return false;'><strong>" + esc(a.nombre || "-") + "</strong></a></td><td>" + esc(x.filial || "-") + "</td><td>" + esc(x.nombreCab || "-") + "</td><td>" + esc(x.reg || "-") + "</td>" +
+        "<td>" + esc(x.prov || "-") + "</td><td>" + esc(a.localidad || "-") + "</td><td>" + esc(a.direccion || "-") + "</td><td>" + esc(a.telefono || "-") + "</td><td>" + esc(a.email || "-") + "</td><td>" + esc(respTxt) + "</td><td>" + estadoBadge(a) + "</td><td>" + btnV + " " + btnE + " " + btnD + "</td></tr>";
     });
     el.innerHTML = h + tblFoot();
     aplicarFiltrosAnexos();
@@ -1742,6 +1750,31 @@ function loadObreros() {
     paginarTabla("obreros", 1, false);
   }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
+function loadDocumentos() {
+  var el = $("ld-documentos");
+  api("/documentos").then(function(r) {
+    var h = tblHead("Documentos", (r || []).length, "documentos");
+    if (!r || !r.length) { el.innerHTML = h + "<tbody><tr><td colspan='9' style='text-align:center;padding:20px'>Sin documentos cargados</td></tr></tbody>" + tblFoot(); return; }
+    h += "<thead><tr><th>Título</th><th>Filial</th><th>Persona</th><th>Tipo / Categoría</th><th>Número</th><th>Fecha documento</th><th>Subido</th><th>Estado</th><th class='no-print'></th></tr></thead><tbody>";
+    r.forEach(function(d) {
+      var id = num(d.id_documento);
+      var tipo = d.categoria_nombre || d.tipo_archivo || "-";
+      h += "<tr data-fila='1'><td><strong>" + esc(d.titulo || "-") + "</strong>" + (d.descripcion ? "<div style='font-size:11px;color:var(--text3)'>" + esc(String(d.descripcion).slice(0,80)) + "</div>" : "") + "</td>" +
+        "<td>" + esc(d.filial_nombre || "-") + "</td>" +
+        "<td>" + (d.persona_nombre ? esc(d.persona_nombre) + (d.persona_dni ? "<div style='font-size:11px;color:var(--text3)'>DNI " + esc(d.persona_dni) + "</div>" : "") : "-") + "</td>" +
+        "<td>" + esc(tipo) + "</td><td>" + esc(d.numero_documento || "-") + "</td><td>" + esc(filialFecha(d.fecha_documento)) + "</td><td>" + esc(filialFecha(d.fecha_subida)) + "</td>" +
+        "<td>" + estadoBadge(d) + "</td>" +
+        "<td class='no-print'><button class='btn btn-o btn-sm' onclick='openForm(\"documentos\"," + id + ")'><i class='bi bi-pencil'></i> Editar</button> " +
+        "<button class='btn btn-d btn-sm' onclick='delItem(\"documentos\"," + id + ")'><i class='bi bi-trash'></i> Eliminar</button></td></tr>";
+    });
+    el.innerHTML = h + "</tbody></table>" + tblFoot();
+  }).catch(function(e) { el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
+}
+function openDocumentoForm(id, preset) {
+  window._volverDocumentoFilial = (preset && preset.volverFilial) ? num(FILIAL.id) : 0;
+  openForm("documentos", id, preset);
+}
+
 function loadMinisterios() { loadList("ministerios", "Ministerios", ["nombre"], ["Nombre"], "id", false); }
 
 /* =====================================================
@@ -2473,7 +2506,7 @@ function openForm(type, id, preset) {
   mType = type; mId = id || null;
   var ETIQUETAS = {
     cabeceras: { s: "Cabecera", f: true }, filiales: { s: "Filial", f: true },
-    anexos: { s: "Anexo" }, miembros: { s: "Miembro" }, obreros: { s: "Obrero" },
+    anexos: { s: "Anexo" }, documentos: { s: "Documento" }, miembros: { s: "Miembro" }, obreros: { s: "Obrero" },
     ministerios: { s: "Ministerio" }, usuarios: { s: "Usuario" }, roles: { s: "Rol" },
     "resp-filial": { s: "Responsable de Filial" }, "resp-anexo": { s: "Responsable de Anexo" },
     personas: { s: "Persona", f: true }
@@ -2507,6 +2540,13 @@ function openForm(type, id, preset) {
         "<div class='fr'>" + sel("f_id_provincia","Provincia del anexo") + inp("f_localidad","Localidad / Ciudad") + "</div>" +
         "<div class='fr'>" + inp("f_direccion","Direccion") + inp("f_telefono","Telefono") + "</div>" +
         "<div class='fr'>" + inp("f_email","Email") + "</div>";
+  } else if (type === "documentos") {
+    b = inp("f_titulo", "Título *") +
+        "<div class='fr'>" + sel("f_id_filial", "Filial *") + sel("f_id_categoria", "Tipo / Categoría") + "</div>" +
+        "<div class='fr'>" + inp("f_numero_documento", "Número de documento") + inp("f_fecha_documento", "Fecha del documento") + "</div>" +
+        "<div class='fg'><label class='fl'>Descripción</label><textarea class='fi' id='f_descripcion'></textarea></div>" +
+        inp("f_palabras_clave", "Palabras clave") +
+        "<div class='fg'><label class='fl'>Archivo" + (id ? " (dejar vacío para conservar)" : " *") + "</label><input class='fi' type='file' id='f_archivo'></div>";
   } else if (type === "miembros") {
     b = "<div class='fr'>" + inp("f_id_persona","ID Persona") + sel("f_id_filial","Filial") + "</div>";
   } else if (type === "usuarios") {
@@ -2595,6 +2635,21 @@ function openForm(type, id, preset) {
         }).catch(function() {});
       }
     })();
+  }
+  if (type === "documentos") {
+    var pDocFil = loadSelect("f_id_filial", "/filiales", "id_filial", "nombre", 0);
+    loadSelect("f_id_categoria", "/categorias-documentos", "id_categoria", "nombre_categoria", 0);
+    if (preset && preset.id_filial) pDocFil.then(function(){ if (formEl("f_id_filial")) formEl("f_id_filial").value = String(preset.id_filial); });
+    if (id) api("/documentos/" + id).then(function(d) {
+      if (!d) return;
+      if (formEl("f_titulo")) formEl("f_titulo").value = d.titulo || "";
+      if (formEl("f_numero_documento")) formEl("f_numero_documento").value = d.numero_documento || "";
+      if (formEl("f_fecha_documento")) formEl("f_fecha_documento").value = d.fecha_documento || "";
+      if (formEl("f_descripcion")) formEl("f_descripcion").value = d.descripcion || "";
+      if (formEl("f_palabras_clave")) formEl("f_palabras_clave").value = d.palabras_clave || "";
+      if (formEl("f_id_categoria")) formEl("f_id_categoria").value = String(num(d.id_categoria));
+      if (formEl("f_id_filial")) formEl("f_id_filial").value = String(num(d.id_filial));
+    }).catch(function(){});
   }
   if (type === "personas") {
     loadSelect("f_id_filial", "/filiales", "id_filial", "nombre", 0);
@@ -2920,6 +2975,7 @@ function closeModal() {
 
 function saveModalAction() {
   if (mType === "miembro") { saveMiembroModal(); return; }
+  if (mType === "documentos") { saveDocumentoModal(); return; }
   if (mType === "usuarios") { saveUsuarioModal(); return; }
   if (mType === "roles") { saveRolModal(); return; }
   saveModal();
@@ -3013,6 +3069,38 @@ function saveModal() {
     goPage(mType);
   })
   .catch(function(e) { toast("Error: " + e.message, false); });
+}
+
+function saveDocumentoModal() {
+  var titulo = formEl("f_titulo") ? formEl("f_titulo").value.trim() : "";
+  var filial = num(formEl("f_id_filial") ? formEl("f_id_filial").value : 0);
+  var file = $("f_archivo") && $("f_archivo").files ? $("f_archivo").files[0] : null;
+  if (!titulo) { toast("Ingresá el título del documento", false); return; }
+  if (!filial) { toast("Elegí la filial", false); return; }
+  if (!mId && !file) { toast("Seleccioná el archivo", false); return; }
+  function guardar(archivoBase64, tipoArchivo) {
+    var data = {
+      titulo: titulo,
+      id_filial: filial,
+      id_categoria: num(formEl("f_id_categoria") ? formEl("f_id_categoria").value : 0),
+      numero_documento: formEl("f_numero_documento") ? formEl("f_numero_documento").value.trim() : "",
+      fecha_documento: formEl("f_fecha_documento") ? formEl("f_fecha_documento").value : "",
+      descripcion: formEl("f_descripcion") ? formEl("f_descripcion").value.trim() : "",
+      palabras_clave: formEl("f_palabras_clave") ? formEl("f_palabras_clave").value.trim() : ""
+    };
+    if (archivoBase64) { data.archivo_base64 = archivoBase64; data.tipo_archivo = tipoArchivo; }
+    api("/documentos" + (mId ? "/" + num(mId) : ""), { method: mId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+      .then(function(){ closeModal(); toast(mId ? "Documento actualizado" : "Documento cargado", true);
+        var volver = window._volverDocumentoFilial; window._volverDocumentoFilial = 0;
+        if (volver) { openFilial(volver, { sinHistorial: true }); return; }
+        goPage("documentos"); })
+      .catch(function(e){ toast("No se pudo guardar: " + errMsg(e), false); });
+  }
+  if (file) {
+    fileToBase64(file).then(function(b64){ guardar(b64, file.type || ""); }).catch(function(){ toast("No se pudo leer el archivo", false); });
+  } else {
+    guardar("", "");
+  }
 }
 
 function delItem(type, id) {
@@ -7144,15 +7232,24 @@ function filialCargosHTML(d) {
 }
 
 /* ---------- Pestana Documentos ---------- */
+function eliminarDocumentoFicha(idDocumento) {
+  api("/documentos/" + num(idDocumento), { method: "DELETE" })
+    .then(function(){ toast("Documento eliminado", true); return openFilial(FILIAL.id, { sinHistorial: true }); })
+    .catch(function(e){ toast("No se pudo eliminar: " + errMsg(e), false); });
+}
+
 function filialDocumentosHTML(d) {
   var list = Array.isArray(d && d.documentos) ? d.documentos : [];
   var rows = list.map(function (x) {
-    return "<tr><td><strong>" + esc(x.titulo || "-") + "</strong></td><td>" + esc(x.tipo_archivo || "-") + "</td><td>" + esc(x.numero_documento || "-") + "</td>" +
+    var docId = filialEntero(x.id_documento);
+    return "<tr><td><strong>" + esc(x.titulo || "-") + "</strong></td><td>" + esc(x.categoria_nombre || x.tipo_archivo || "-") + "</td><td>" + esc(x.numero_documento || "-") + "</td>" +
       "<td>" + esc(filialFecha(x.fecha_documento)) + "</td><td>" + esc(filialFecha(x.fecha_subida)) + "</td>" +
-      "<td>" + (filialActivo(x.activo) ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td></tr>";
+      "<td>" + (filialActivo(x.activo) ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td>" +
+      "<td class='filial-tabla-acc'><button class='btn btn-o btn-sm' onclick='openDocumentoForm(" + docId + ",{volverFilial:true})'><i class='bi bi-pencil'></i> Editar</button> " +
+      "<button class='btn btn-d btn-sm' onclick='eliminarDocumentoFicha(" + docId + ")'><i class='bi bi-trash'></i></button></td></tr>";
   });
-  return "<div class='ficha-sec'><div class='filial-sec-top'><h3>Documentos (" + list.length + ")</h3></div>" +
-    filialTablaHTML(["Título", "Tipo", "Número", "Fecha del documento", "Subido", "Estado"], rows, "bi-file-earmark-text", "Sin documentos registrados para esta filial.") + "</div>";
+  return "<div class='ficha-sec'><div class='filial-sec-top'><h3>Documentos (" + list.length + ")</h3><button class='btn btn-p btn-sm' onclick='openDocumentoForm(0,{id_filial:" + filialEntero(FILIAL.id) + ",volverFilial:true})'><i class='bi bi-plus-lg'></i> Agregar documento</button></div>" +
+    filialTablaHTML(["Título", "Tipo", "Número", "Fecha del documento", "Subido", "Estado", "Acciones"], rows, "bi-file-earmark-text", "Sin documentos registrados para esta filial.") + "</div>";
 }
 
 /* ---------- Pestana Cajas ---------- */
