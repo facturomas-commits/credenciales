@@ -2060,15 +2060,15 @@ function loadAutorizaciones() {
     list = Array.isArray(list) ? list : [];
     var h = "<div class='page-head'><div class='ph-icon'><i class='bi bi-patch-check'></i></div><div><h2>Autorizaciones</h2><div class='ph-sub'>Planillas de alta y cambio de ministerio</div></div>" +
       "<div class='page-head-actions'><button class='btn btn-p btn-sm' onclick='autNuevaPlanilla()'><i class='bi bi-upload'></i> Nueva planilla</button></div></div>";
-    h += "<div class='tbl'><div class='tbl-h'><h3>Solicitudes (" + list.length + ")</h3></div><div style='overflow-x:auto'><table><thead><tr><th>N°</th><th>Fecha</th><th>Archivo</th><th>Cargó</th><th>Estado</th><th>Filas</th><th>Alertas</th><th></th></tr></thead><tbody>";
+    h += "<div class='tbl'><div class='tbl-h'><h3>Solicitudes (" + list.length + ")</h3></div><div style='overflow-x:auto'><table><thead><tr><th>N°</th><th>Fecha</th><th>Archivo</th><th>Cargó</th><th>Estado</th><th>Filas</th><th>Alertas</th><th>Autorizada</th><th></th></tr></thead><tbody>";
     if (!list.length) h += "<tr><td colspan='8'><div class='ficha-empty'><i class='bi bi-inbox'></i>Sin planillas cargadas.</div></td></tr>";
     list.forEach(function(x){
       var est = String(x.estado || "").toUpperCase();
       var acc = "<button class='btn btn-o btn-sm' onclick='autVer(" + num(x.id_lote) + ")'><i class='bi bi-eye'></i> Ver</button> ";
-      if (USUARIO_SUPER && est === "SOLICITADA") acc += "<button class='btn btn-p btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"autorizar\")'><i class='bi bi-check-lg'></i> Autorizar</button> <button class='btn btn-d btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"rechazar\")'>Rechazar</button> ";
+      if (USUARIO_SUPER && est === "SOLICITADA") acc += "<input type='date' class='fi' id='autFechaAut_" + num(x.id_lote) + "' value='" + new Date().toISOString().slice(0,10) + "' style='width:135px;display:inline-block;padding:4px 6px;font-size:11px'> <button class='btn btn-p btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"autorizar\",\"autFechaAut_" + num(x.id_lote) + "\")'><i class='bi bi-check-lg'></i> Autorizar</button> <button class='btn btn-d btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"rechazar\")'>Rechazar</button> ";
       if (est === "AUTORIZADA") acc += "<button class='btn btn-p btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"aplicar\")'><i class='bi bi-check2-circle'></i> Aplicar</button> ";
       if ((USUARIO_SUPER || x.cargado_por === USUARIO_NOMBRE) && est !== "APLICADA" && est !== "HISTORICA" && est !== "ANULADA") acc += "<button class='btn btn-o btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"anular\")'>Anular</button>";
-      h += "<tr><td><strong>" + num(x.numero_solicitud) + "</strong></td><td>" + autEsc(x.fecha_carga || "-") + "</td><td>" + autEsc(x.archivo || "-") + "</td><td>" + autEsc(x.cargado_por || "-") + "</td><td>" + autEstadoBadge(est) + "</td><td>" + num(x.total) + "</td><td>" + (num(x.alertas) ? "<span class='badge bg-a'>" + num(x.alertas) + "</span>" : "0") + "</td><td>" + acc + "</td></tr>";
+      h += "<tr><td><strong>" + num(x.numero_solicitud) + "</strong></td><td>" + autEsc(x.fecha_carga || "-") + "</td><td>" + autEsc(x.archivo || "-") + "</td><td>" + autEsc(x.cargado_por || "-") + "</td><td>" + autEstadoBadge(est) + "</td><td>" + num(x.total) + "</td><td>" + (num(x.alertas) ? "<span class='badge bg-a'>" + num(x.alertas) + "</span>" : "0") + "</td><td>" + autEsc(x.fecha_autorizacion || "-") + "</td><td>" + acc + "</td></tr>";
     });
     el.innerHTML = h + "</tbody></table></div></div>";
   }).catch(function(e){ el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
@@ -2219,7 +2219,7 @@ function autVer(id) {
     if (d && d.error) { toast(d.error, false); return; }
     AUT.detalle = d;
     var filas = Array.isArray(d.filas) ? d.filas : [];
-    var h = "<div class='page-head'><div class='ph-icon'><i class='bi bi-patch-check'></i></div><div><h2>Solicitud N° " + num(d.numero_solicitud) + "</h2><div class='ph-sub'>" + autEsc(d.estado) + " · " + autEsc(d.archivo || "") + "</div></div><div class='page-head-actions'><button class='btn btn-o btn-sm' onclick='loadAutorizaciones()'><i class='bi bi-arrow-left'></i> Volver</button></div></div>";
+    var h = "<div class='page-head'><div class='ph-icon'><i class='bi bi-patch-check'></i></div><div><h2>Solicitud N° " + num(d.numero_solicitud) + "</h2><div class='ph-sub'>" + autEsc(d.estado) + " · " + autEsc(d.archivo || "") + (d.fecha_autorizacion ? " · Autorizada: " + autEsc(d.fecha_autorizacion) : "") + "</div></div><div class='page-head-actions'><button class='btn btn-o btn-sm' onclick='loadAutorizaciones()'><i class='bi bi-arrow-left'></i> Volver</button></div></div>";
     h += "<div class='ficha-sec'><h3>Detalle (" + filas.length + ")</h3><div id='autArchivo'></div><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Persona</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
     filas.forEach(function(f){ h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || "") + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + (f.alerta ? autEsc(f.alerta) : "-") + "</td></tr>"; });
     h += "</tbody></table></div></div>";
@@ -2232,10 +2232,16 @@ function autVer(id) {
     }).catch(function(){});
   }).catch(function(e){ toast("No se pudo abrir: " + errMsg(e), false); });
 }
-function autResolver(id, accion) {
+function autResolver(id, accion, fechaInputId) {
   if (!id) return;
+  var fecha = "";
+  if (accion === "autorizar") {
+    var inp = fechaInputId ? $(fechaInputId) : null;
+    fecha = inp ? String(inp.value || "").trim() : "";
+    if (!fecha) { toast("Elegí la fecha de autorización", false); return; }
+  }
   var url = "/autorizaciones/" + num(id) + "/" + accion;
-  api(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ observacion: "" }) })
+  api(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ observacion: "", fecha_autorizacion: fecha }) })
     .then(function(r){ toast("Solicitud: " + ((r && r.estado) || accion), true); loadAutorizaciones(); })
     .catch(function(e){ toast("No se pudo " + accion + ": " + errMsg(e), false); });
 }
