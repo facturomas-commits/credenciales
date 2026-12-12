@@ -3962,13 +3962,15 @@ function fichaHeaderHTML(p, d) {
   var avatar = foto
     ? "<div class='ficha-avatar'><img src='" + foto + "' alt='Foto'></div>"
     : "<div class='ficha-avatar'>" + esc(ini) + "</div>";
+  // Solo mostrar credencial si existe un registro real en el historial.
+  var credHead = (Array.isArray(d.credenciales) && d.credenciales.length) ? d.credencial_actual : null;
   var badgeActivo = String(p.activo || "S").toUpperCase() === "N"
     ? "<span class='badge bg-r'>INACTIVO</span>"
     : "<span class='badge bg-g'>ACTIVO</span>";
   return "<div class='ficha-head'>" + avatar +
     "<div class='ficha-id'><h2>" + esc(nombre) + "</h2>" +
     "<div class='sub'>" + sub.join(" · ") + "</div>" +
-    "<div class='sub' style='margin-top:6px'>" + fichaBadgeEstado(d.credencial_actual) + " " + badgeActivo +
+    "<div class='sub' style='margin-top:6px'>" + fichaBadgeEstado(credHead) + " " + badgeActivo +
     " <span id='fichaDirtyDot' class='badge bg-a' style='display:none'>Sin guardar</span></div></div>" +
     "<div class='ficha-head-actions'>" +
     "<button class='btn btn-o' onclick='fichaVolver()'><i class='bi bi-arrow-left'></i> Volver al listado</button>" +
