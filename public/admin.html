@@ -5545,13 +5545,15 @@ function fichaResponsablesTabla(tipo, list) {
   var rows = list.map(function (r, i) {
     var id = fichaResponsableId(r, tipo);
     var activo = String(r.activo || "S").toUpperCase() !== "N";
-    var lugar = tipo === "anexo" ? (r.anexo_nombre || "-") : (r.filial_nombre || "-");
-    return "<tr data-id='" + id + "'><td>" + esc(r.cargo || "-") + "</td><td>" + esc(lugar) + "</td><td>" + esc(fichaFecha(r.fecha_designacion)) + "</td><td>" +
+    var heredado = r.es_heredado === true || r.origen === "FILIAL" || r.origen === "CABECERA";
+    var lugar = tipo === "anexo" ? ((r.anexo_nombre || "-") + (heredado && r.filial_nombre ? " — " + r.filial_nombre : "")) : (r.filial_nombre || "-");
+    var acciones = heredado ? "<span class='badge bg-b'>Heredado</span>" :
+      "<button class='btn btn-o btn-sm' id='fichaRespEdit_" + tipo + "_" + i + "' onclick='fichaAbrirResponsable(&quot;" + tipo + "&quot;," + i + ")'><i class='bi bi-pencil'></i> Editar</button>" +
+      (activo ? "<button class='btn btn-o btn-sm' id='fichaRespFin_" + tipo + "_" + i + "' onclick='fichaFinalizarResponsable(&quot;" + tipo + "&quot;," + i + ")'><i class='bi bi-flag'></i> Finalizar</button>" : "");
+    return "<tr data-id='" + id + "'><td>" + esc(r.cargo || "-") + (heredado ? " <span class='badge bg-b'>Heredado</span>" : "") + "</td><td>" + esc(lugar) + "</td><td>" + esc(fichaFecha(r.fecha_designacion)) + "</td><td>" +
       esc(fichaFecha(r.fecha_cese)) + "</td><td>" + esc(r.documento_acta || "-") + "</td><td>" + esc(r.telefono_contacto || "-") + "</td><td>" +
       esc(r.email_contacto || "-") + "</td><td>" + (activo ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td>" +
-      "<td class='ficha-tabla-acc'><button class='btn btn-o btn-sm' id='fichaRespEdit_" + tipo + "_" + i + "' onclick='fichaAbrirResponsable(&quot;" + tipo + "&quot;," + i + ")'><i class='bi bi-pencil'></i> Editar</button>" +
-      (activo ? "<button class='btn btn-o btn-sm' id='fichaRespFin_" + tipo + "_" + i + "' onclick='fichaFinalizarResponsable(&quot;" + tipo + "&quot;," + i + ")'><i class='bi bi-flag'></i> Finalizar</button>" : "") +
-      "</td></tr>";
+      "<td class='ficha-tabla-acc'>" + acciones + "</td></tr>";
   });
   return fichaTablaSimple(["Cargo", "Filial/Anexo", "Designación", "Cese", "Acta", "Teléfono", "Email", "Estado", "Acciones"], rows);
 }
