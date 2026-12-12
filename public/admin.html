@@ -2931,7 +2931,10 @@ function buildMiembroForm(idPersona) {
   mType = "miembro"; mId = null;
   $("mTitle").textContent = existente ? "Editar Miembro" : "Alta Miembro";
 
-  var b = sel("f_id_cabecera","Cabecera") + sel("f_id_filial","Filial");
+  var b = sel("f_id_cabecera","Cabecera") +
+    "<div style='margin:-6px 0 8px'><button type='button' class='btn btn-o btn-sm' onclick='miembroNuevaCabecera()'><i class='bi bi-plus-lg'></i> Nueva cabecera</button></div>" +
+    "<div id='miembroNuevaCabeceraPanel'></div>" +
+    sel("f_id_filial","Filial");
   if (existente) {
     b += "<div class='fg' style='margin-top:8px'><small style='color:var(--text3)'>Filial actual: <strong>" + esc(existente.filial_nombre || "-") + "</strong></small></div>";
   }
@@ -2944,6 +2947,7 @@ function buildMiembroForm(idPersona) {
       list.forEach(function(d) { h += "<option value='" + num(d.id_cabecera) + "'>" + esc(d.nombre || "-") + "</option>"; });
     }
     s.innerHTML = h;
+    if (window._miembroNuevaCabeceraId) { s.value = String(window._miembroNuevaCabeceraId); window._miembroNuevaCabeceraId = 0; }
   }).catch(function(e) { console.log("Error cabeceras:", e); });
 
   // Cargar filiales filtradas
@@ -2985,6 +2989,40 @@ function buildMiembroForm(idPersona) {
 
   $("mFooter").style.display = "";
   mostrarEditor();
+}
+
+function miembroNuevaCabecera() {
+  var box = $("miembroNuevaCabeceraPanel");
+  if (!box) return;
+  box.innerHTML = "<div style='border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:10px;background:var(--surface2)'>" +
+    "<div style='font-size:12px;font-weight:700;margin-bottom:8px'><i class='bi bi-diagram-2'></i> Nueva cabecera</div>" +
+    "<div class='fg'><label class='fl'>Nombre *</label><input class='fi' id='mnc_nombre' placeholder='Nombre de la cabecera'></div>" +
+    "<div class='fr'><div class='fg'><label class='fl'>Región *</label><select class='fs' id='mnc_id_region'><option value=''>--</option></select></div>" +
+    "<div class='fg'><label class='fl'>Provincia</label><select class='fs' id='mnc_id_provincia'><option value=''>--</option></select></div></div>" +
+    "<div style='display:flex;gap:6px;margin-top:8px'><button type='button' class='btn btn-p btn-sm' onclick='miembroGuardarCabecera()'><i class='bi bi-save'></i> Crear cabecera</button>" +
+    "<button type='button' class='btn btn-o btn-sm' onclick='$(\"miembroNuevaCabeceraPanel\").innerHTML=\"\"'>Cancelar</button></div>" +
+    "<div class='ficha-msg' id='miembroNuevaCabeceraMsg'></div></div>";
+  Promise.all([api("/regiones"), api("/provincias")]).then(function(rr){
+    var regs = rr[0] || [], provs = rr[1] || [];
+    var sr = $("mnc_id_region"), sp = $("mnc_id_provincia");
+    if (sr) { var h = "<option value=''>--</option>"; regs.forEach(function(x){ h += "<option value='" + num(x.id_region) + "'>" + esc(x.nombre || "") + "</option>"; }); sr.innerHTML = h; }
+    if (sp) { var hp = "<option value=''>--</option>"; provs.forEach(function(x){ hp += "<option value='" + num(x.id_provincia) + "'>" + esc(x.nombre || "") + "</option>"; }); sp.innerHTML = hp; }
+  }).catch(function(){});
+}
+function miembroGuardarCabecera() {
+  var nombre = $("mnc_nombre") ? $("mnc_nombre").value.trim() : "";
+  var idRegion = num($("mnc_id_region") ? $("mnc_id_region").value : 0);
+  var idProv = num($("mnc_id_provincia") ? $("mnc_id_provincia").value : 0);
+  var msg = $("miembroNuevaCabeceraMsg");
+  if (!nombre) { if (msg) { msg.className = "ficha-msg err"; msg.textContent = "Ingresá el nombre de la cabecera"; } return; }
+  if (!idRegion) { if (msg) { msg.className = "ficha-msg err"; msg.textContent = "Elegí la región"; } return; }
+  if (msg) { msg.className = "ficha-msg info"; msg.textContent = "Creando cabecera..."; }
+  api("/cabeceras", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nombre: nombre, id_region: idRegion, id_provincia: idProv, id_responsable: 0 }) })
+    .then(function(cab){
+      toast("Cabecera creada", true);
+      window._miembroNuevaCabeceraId = num(cab && cab.id_cabecera);
+      return openMiembroForm(window._miembroPersonaId);
+    }).catch(function(e){ if (msg) { msg.className = "ficha-msg err"; msg.textContent = "No se pudo crear: " + errMsg(e); } });
 }
 
 function saveMiembroModal() {
