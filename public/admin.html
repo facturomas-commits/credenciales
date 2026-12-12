@@ -601,6 +601,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 <select class="fs" id="credListadoModo" style="padding:7px 9px;font-size:12px" onchange="cambiarModoListadoCred(this.value)"><option value="credenciales">Solo con credencial</option><option value="personas">Todas las personas</option><option value="obreros">Obreros</option></select>
 <button class="btn btn-p btn-sm" onclick="imprimirListadoCred()"><i class="bi bi-printer"></i> Imprimir / PDF</button>
 <button class="btn btn-o btn-sm" onclick="exportarListadoCredCSV()"><i class="bi bi-download"></i> Exportar CSV</button>
+<button class="btn btn-o btn-sm" id="btnImportarCredImgs" onclick="importarCredencialesMasivo()"><i class="bi bi-images"></i> Importar imágenes</button>
 </div>
 <div id="listadoCredPrintHead" style="display:none">
 <div style="font-size:16px;font-weight:700;margin-bottom:2px">TEADEM — Listado de credenciales</div>
@@ -6073,6 +6074,32 @@ function credListadoOpciones(rows, campo) {
   out.sort(function(a, b) { return a.localeCompare(b, "es"); });
   return out;
 }
+var _importandoCreds = false;
+function importarCredencialesMasivo() {
+  if (_importandoCreds) return;
+  _importandoCreds = true;
+  var btn = $("btnImportarCredImgs"), total = 0, errores = 0, vueltas = 0;
+  function paso() {
+    vueltas++;
+    if (btn) btn.innerHTML = "<i class='bi bi-arrow-repeat'></i> Importando (" + total + ")";
+    api("/credenciales/importar-imagenes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limite: 2 }) })
+      .then(function(r){
+        if (!r || r.error) throw new Error((r && r.error) || "Error");
+        total += num(r.importados); errores += num(r.errores);
+        if (r.hay_mas && vueltas < 500) { setTimeout(paso, 300); return; }
+        _importandoCreds = false;
+        if (btn) btn.innerHTML = "<i class='bi bi-images'></i> Importar imágenes";
+        toast("Importación finalizada: " + total + " credenciales, " + errores + " errores", true);
+        loadListadoCred();
+      }).catch(function(e){
+        _importandoCreds = false;
+        if (btn) btn.innerHTML = "<i class='bi bi-images'></i> Importar imágenes";
+        toast("No se pudo importar: " + errMsg(e), false);
+      });
+  }
+  paso();
+}
+
 function loadListadoCred() {
   var cont = $("ld-listado-cred");
   if (cont) cont.innerHTML = "<div class='ld'><i class='bi bi-arrow-repeat'></i> Cargando listado...</div>";
