@@ -7503,7 +7503,9 @@ function anexoRender() {
     datos.forEach(function(x){ var v = (x[1] === undefined || x[1] === null || String(x[1]).trim() === "") ? "-" : x[1]; h += "<div class='fg'><div class='filial-dato'><div class='l'>" + esc(x[0]) + "</div><div class='v'>" + esc(v) + "</div></div></div>"; });
     h += "</div></div>";
     var rs = d.responsables || [];
-    h += "<div class='ficha-sec'><h3>Responsables (" + rs.length + ")</h3>" + (rs.length ? "<div class='ficha-tabla-wrap'><table><thead><tr><th>Persona</th><th>DNI</th><th>Cargo</th><th>Designación</th><th>Estado</th></tr></thead><tbody>" + rs.map(function(r){ return "<tr><td><strong>" + esc(r.persona_nombre || "-") + "</strong></td><td>" + esc(r.persona_dni || "-") + "</td><td>" + esc(r.cargo || "-") + "</td><td>" + esc(filialFecha(r.fecha_designacion)) + "</td><td>" + (filialActivo(r.activo) ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td></tr>"; }).join("") + "</tbody></table></div>" : "<div class='ficha-empty'>Sin responsables registrados.</div>") + "</div>";
+    h += "<div class='ficha-sec'><div class='filial-sec-top'><h3>Responsables (" + rs.length + ")</h3><button class='btn btn-p btn-sm' onclick='anexoAbrirResponsable(-1)'><i class='bi bi-plus-lg'></i> Agregar responsable</button></div>";
+    if (ANEXO.respForm) h += anexoRespFormHTML();
+    h += (rs.length ? "<div class='ficha-tabla-wrap'><table><thead><tr><th>Persona</th><th>DNI</th><th>Cargo</th><th>Designación</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>" + rs.map(function(r, i){ var act = filialActivo(r.activo); return "<tr><td><strong>" + esc(r.persona_nombre || "-") + "</strong></td><td>" + esc(r.persona_dni || "-") + "</td><td>" + esc(r.cargo || "-") + "</td><td>" + esc(filialFecha(r.fecha_designacion)) + "</td><td>" + (act ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td><td class='filial-tabla-acc'><button class='btn btn-o btn-sm' onclick='anexoAbrirResponsable(" + i + ")'><i class='bi bi-pencil'></i> Editar</button>" + (act ? " <button class='btn btn-o btn-sm' onclick='anexoFinalizarResponsable(" + num(r.id_responsable_anexo) + ")'><i class='bi bi-flag'></i> Finalizar</button>" : "") + "</td></tr>"; }).join("") + "</tbody></table></div>" : "<div class='ficha-empty'>Sin responsables registrados.</div>") + "</div>";
   }
   $("anexoContenido").innerHTML = h;
   anexoCargarFoto();
@@ -7532,6 +7534,58 @@ function anexoCargarOpciones() {
     if (sp) { var hp = "<option value=''>--</option>"; provs.forEach(function(p){ hp += "<option value='" + num(p.id_provincia) + "'" + (num(p.id_provincia) === num(a.id_provincia) ? " selected" : "") + ">" + esc(p.nombre || "") + "</option>"; }); sp.innerHTML = hp; }
   }).catch(function(){});
 }
+function anexoAbrirResponsable(idx) {
+  var rs = (ANEXO.datos && ANEXO.datos.responsables) || [];
+  var r = num(idx) >= 0 ? rs[num(idx)] : null;
+  ANEXO.respForm = { idx: num(idx), data: r || {} };
+  ANEXO.editando = false;
+  anexoRender();
+  if (r && num(r.id_persona)) respPersonaSet({ id_persona: num(r.id_persona), persona_nombre: r.persona_nombre, persona_dni: r.persona_dni }, true);
+  var box = $("anexoRespFormBox");
+  if (box && box.scrollIntoView) box.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+function anexoRespFormHTML() {
+  var f = (ANEXO.respForm && ANEXO.respForm.data) || {};
+  var edit = !!(ANEXO.respForm && ANEXO.respForm.idx >= 0);
+  return "<div class='ficha-form-inline' id='anexoRespFormBox' style='margin-bottom:12px'><div class='ficha-form-titulo'><i class='bi bi-person-vcard'></i> " + (edit ? "Editar responsable" : "Nuevo responsable") + "</div>" +
+    respPersonaPickerHTML() +
+    "<div class='ficha-grid'>" +
+    "<div class='fg'><label class='fl'>Cargo *</label><input class='fi' id='anxr_cargo' value='" + esc(f.cargo || "") + "' placeholder='Pastor responsable...'></div>" +
+    "<div class='fg'><label class='fl'>Fecha de designación *</label><input class='fi' type='date' id='anxr_fecha_designacion' value='" + esc(f.fecha_designacion || new Date().toISOString().slice(0,10)) + "'></div>" +
+    "<div class='fg'><label class='fl'>Fecha de cese</label><input class='fi' type='date' id='anxr_fecha_cese' value='" + esc(f.fecha_cese || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Documento / Acta</label><input class='fi' id='anxr_documento' value='" + esc(f.documento_acta == null ? "" : f.documento_acta) + "'></div>" +
+    "<div class='fg'><label class='fl'>Teléfono</label><input class='fi' id='anxr_telefono' value='" + esc(f.telefono_contacto || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Email</label><input class='fi' type='email' id='anxr_email' value='" + esc(f.email_contacto || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Estado</label><label class='ficha-check'><input type='checkbox' id='anxr_activo'" + (f.activo === "N" ? "" : " checked") + "> Activo</label></div>" +
+    "<div class='fg ficha-fg-full'><label class='fl'>Observaciones</label><textarea class='fi' id='anxr_obs'>" + esc(f.observaciones || "") + "</textarea></div>" +
+    "</div><div class='ficha-acciones'><button class='btn btn-p' onclick='anexoGuardarResponsable()'><i class='bi bi-save'></i> Guardar responsable</button><button class='btn btn-o' onclick='anexoCancelarResponsable()'>Cancelar</button></div><div class='ficha-msg' id='anxr_msg'></div></div>";
+}
+function anexoCancelarResponsable() { ANEXO.respForm = null; anexoRender(); }
+function anexoGuardarResponsable() {
+  var f = ANEXO.respForm || {}, id = f.idx >= 0 ? (f.data && f.data.id_responsable_anexo) : 0;
+  var persona = num($("f_id_persona") ? $("f_id_persona").value : 0);
+  var cargo = $("anxr_cargo") ? $("anxr_cargo").value.trim() : "";
+  var fecha = $("anxr_fecha_designacion") ? $("anxr_fecha_designacion").value : "";
+  var msg = $("anxr_msg");
+  if (!persona) { if (msg) { msg.className = "ficha-msg err"; msg.textContent = "Buscá y elegí la persona"; } return; }
+  if (!cargo) { if (msg) { msg.className = "ficha-msg err"; msg.textContent = "Ingresá el cargo"; } return; }
+  if (!fecha) { if (msg) { msg.className = "ficha-msg err"; msg.textContent = "Ingresá la fecha de designación"; } return; }
+  var body = { id_persona: persona, id_anexo: num(ANEXO.id), cargo: cargo, fecha_designacion: fecha, fecha_cese: $("anxr_fecha_cese") ? $("anxr_fecha_cese").value : "", documento_acta: num($("anxr_documento") ? $("anxr_documento").value : 0), telefono_contacto: $("anxr_telefono") ? $("anxr_telefono").value.trim() : "", email_contacto: $("anxr_email") ? $("anxr_email").value.trim() : "", observaciones: $("anxr_obs") ? $("anxr_obs").value.trim() : "", activo: ($("anxr_activo") && $("anxr_activo").checked) ? "S" : "N" };
+  var url = "/responsables-anexo" + (id ? "/" + num(id) : "");
+  api(url, { method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(function(){ toast(id ? "Responsable actualizado" : "Responsable agregado", true); ANEXO.respForm = null; ANEXO.datos = null; anexoCargar(); })
+    .catch(function(e){ if (msg) { msg.className = "ficha-msg err"; msg.textContent = "No se pudo guardar: " + errMsg(e); } });
+}
+function anexoFinalizarResponsable(idResp) {
+  var rs = (ANEXO.datos && ANEXO.datos.responsables) || [], r = null;
+  rs.forEach(function(x){ if (num(x.id_responsable_anexo) === num(idResp)) r = x; });
+  if (!r) return;
+  var body = { id_persona: num(r.id_persona), id_anexo: num(ANEXO.id), cargo: r.cargo || "", fecha_designacion: r.fecha_designacion || "", fecha_cese: new Date().toISOString().slice(0,10), documento_acta: num(r.documento_acta), telefono_contacto: r.telefono_contacto || "", email_contacto: r.email_contacto || "", observaciones: r.observaciones || "", activo: "N" };
+  api("/responsables-anexo/" + num(idResp), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(function(){ toast("Responsable finalizado", true); ANEXO.datos = null; anexoCargar(); })
+    .catch(function(e){ toast("No se pudo finalizar: " + errMsg(e), false); });
+}
+
 function anexoCargarFoto() {
   if (!ANEXO.id) return;
   api("/anexos/" + num(ANEXO.id) + "/foto").then(function(r){
