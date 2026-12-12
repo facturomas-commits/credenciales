@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TEADEM - Panel</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <style>
 :root{--bg:#09090b;--surface:#121215;--surface2:#1a1a1f;--border:#27272a;--text:#f4f4f5;--text2:#a1a1aa;--text3:#71717a;--brand:#6366f1;--brand2:#4f46e5;--brand-bg:rgba(99,102,241,0.12);--green:#10b981;--green-bg:rgba(16,185,129,0.12);--amber:#f59e0b;--amber-bg:rgba(245,158,11,0.12);--red:#ef4444;--red-bg:rgba(239,68,68,0.12);--blue:#3b82f6;--radius:10px;--radius-sm:6px;--shadow:0 4px 24px rgba(0,0,0,0.3);--sidebar-w:260px;--navbar-h:56px}
 [data-theme="light"]{--bg:#f8fafc;--surface:#fff;--surface2:#f1f5f9;--border:#e2e8f0;--text:#0f172a;--text2:#64748b;--text3:#94a3b8;--shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -547,6 +549,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 <div class="nav-item" data-p="personas"><i class="bi bi-people"></i>Personas</div>
 <div class="nav-item" data-p="miembros"><i class="bi bi-person-check"></i>Miembros</div>
 <div class="nav-item" data-p="obreros"><i class="bi bi-person-workspace"></i>Obreros</div>
+<div class="nav-item" data-p="autorizaciones"><i class="bi bi-patch-check"></i>Autorizaciones</div>
 <div class="nav-item" data-p="ministerios"><i class="bi bi-puzzle"></i>Ministerios</div>
 <div class="nav-item" data-p="resp-filial"><i class="bi bi-person-vcard"></i>Responsables Filial</div>
 <div class="nav-item" data-p="resp-anexo"><i class="bi bi-person-vcard-fill"></i>Responsables Anexo</div>
@@ -584,6 +587,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 <div class="page" id="pg-personas"><div id="personasHead" class="page-head"></div><div class="stats compact" id="personasStats" style="display:none"></div><div class="personas-layout"><div class="personas-list"><div class="ld" id="ld-personas"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div><div class="persona-preview" id="personaPreview"><div class="preview-empty"><i class="bi bi-person-bounding-box"></i>Seleccioná una persona del listado para ver su resumen.</div></div></div></div>
 <div class="page" id="pg-miembros"><div class="ld" id="ld-miembros"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-obreros"><div class="ld" id="ld-obreros"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
+<div class="page" id="pg-autorizaciones"><div id="autContenido"><div class="ld" id="ld-autorizaciones"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div></div>
 <div class="page" id="pg-ministerios"><div class="ld" id="ld-ministerios"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-resp-filial"><div class="ld" id="ld-resp-filial"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-resp-anexo"><div class="ld" id="ld-resp-anexo"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
@@ -1110,7 +1114,7 @@ function goPageForzado(pg) {
   var L = {
     dashboard: loadDashboard, centro: loadCentro, cabeceras: loadCabeceras, filiales: loadFiliales,
     anexos: loadAnexos, personas: loadPersonas, miembros: loadMiembros,
-    obreros: loadObreros, ministerios: loadMinisterios,
+    obreros: loadObreros, autorizaciones: loadAutorizaciones, ministerios: loadMinisterios,
     "resp-filial": loadRespFilial, "resp-anexo": loadRespAnexo, reportes: loadReportes, solicitudes: loadSolicitudes, "listado-cred": loadListadoCred, ciudades: loadCiudades,
     usuarios: loadUsuarios, roles: loadRoles, accesos: loadAccesos, recibos: cargarSeccionRecibos
   };
@@ -1676,8 +1680,9 @@ function loadPersonas() {
 function loadMiembros() { loadListM("miembros", "Miembros"); }
 function loadObreros() {
   var el = $("ld-obreros");
-  Promise.all([api("/obreros"), api("/filiales?incluir_inactivos=1"), api("/miembros?incluir_inactivos=1")]).then(function(rr) {
-    var obs = rr[0] || [], fils = rr[1] || [], miem = rr[2] || [];
+  Promise.all([api("/obreros"), api("/filiales?incluir_inactivos=1"), api("/miembros?incluir_inactivos=1"), api("/autorizaciones/pendientes")]).then(function(rr) {
+    var obs = rr[0] || [], fils = rr[1] || [], miem = rr[2] || [], pend = rr[3] || [];
+    var pmap = {}; pend.forEach(function(x){ var k = String(x.dni || ""); (pmap[k] = pmap[k] || []).push(x); });
     if (!obs.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
     var fmap = filialesMapa(fils), mmap = {};
     miem.forEach(function(m) { mmap[String(m.id_miembro)] = m; });
@@ -1694,7 +1699,7 @@ function loadObreros() {
       var resp = respDeFilial(f);
       var nombre = ((p.apellido || "").trim() ? (p.apellido + ", " + (p.nombre || "")) : (p.nombre || "")).trim();
       h += "<tr data-fila='1' data-prov='" + esc(f.provincia_nombre || "") + "' data-cab='" + esc(f.id_cabecera ? String(f.id_cabecera) : "") + "' data-fil='" + esc(idFil ? String(idFil) : "") + "' data-cargo='" + esc(o.tipo_obrero || "") + "' data-resp='" + esc(resp.id) + "'>" +
-        "<td><strong>" + esc(nombre || "-") + "</strong></td><td>" + esc(p.dni || "-") + "</td><td>" + esc(o.tipo_obrero || "-") + "</td><td>" + esc(o.nivel_autorizacion || "-") + "</td>" +
+        "<td><strong>" + esc(nombre || "-") + "</strong></td><td>" + esc(p.dni || "-") + "</td><td>" + esc(o.tipo_obrero || "-") + (pmap[String(p.dni || "")] ? "<div><span class='badge bg-a'>Solicitud N° " + num(pmap[String(p.dni || "")][0].numero_solicitud) + ": " + esc(pmap[String(p.dni || "")][0].ministerio_actual || "-") + " → " + esc(pmap[String(p.dni || "")][0].ministerio_autorizado || "-") + "</span></div>" : "") + "</td><td>" + esc(o.nivel_autorizacion || "-") + "</td>" +
         "<td>" + esc((o.filial && o.filial.nombre) || m.filial_nombre || "-") + "</td><td>" + esc(f.provincia_nombre || (o.filial && o.filial.provincia) || "-") + "</td>" +
         "<td>" + esc(resp.nombre || "-") + "</td><td>" + estadoBadge(o) + "</td>" +
         "<td>" + (p.id_persona ? "<button class='btn btn-o btn-sm' onclick='openFicha(" + num(p.id_persona) + ")'><i class='bi bi-pencil'></i> Ficha</button>" : "") + "</td></tr>";
@@ -2041,6 +2046,155 @@ function loadResp(kind, title) {
 }
 function loadRespFilial() { loadResp("filial", "Responsables de Filial"); }
 function loadRespAnexo() { loadResp("anexo", "Responsables de Anexo"); }
+
+var AUT = { filas: [], archivo: "", tipo: "", archivoGuardado: "", detalle: null };
+function autEsc(v){ return esc(String(v == null ? "" : v)); }
+function autEstadoBadge(e){
+  e = String(e || "").toUpperCase();
+  var c = e === "SOLICITADA" ? "bg-a" : (e === "AUTORIZADA" ? "bg-b" : (e === "APLICADA" ? "bg-g" : (e === "HISTORICA" ? "bg-p" : "bg-r")));
+  return "<span class='badge " + c + "'>" + autEsc(e) + "</span>";
+}
+function loadAutorizaciones() {
+  var el = $("ld-autorizaciones");
+  api("/autorizaciones").then(function(list){
+    list = Array.isArray(list) ? list : [];
+    var h = "<div class='page-head'><div class='ph-icon'><i class='bi bi-patch-check'></i></div><div><h2>Autorizaciones</h2><div class='ph-sub'>Planillas de alta y cambio de ministerio</div></div>" +
+      "<div class='page-head-actions'><button class='btn btn-p btn-sm' onclick='autNuevaPlanilla()'><i class='bi bi-upload'></i> Nueva planilla</button></div></div>";
+    h += "<div class='tbl'><div class='tbl-h'><h3>Solicitudes (" + list.length + ")</h3></div><div style='overflow-x:auto'><table><thead><tr><th>N°</th><th>Fecha</th><th>Archivo</th><th>Cargó</th><th>Estado</th><th>Filas</th><th>Alertas</th><th></th></tr></thead><tbody>";
+    if (!list.length) h += "<tr><td colspan='8'><div class='ficha-empty'><i class='bi bi-inbox'></i>Sin planillas cargadas.</div></td></tr>";
+    list.forEach(function(x){
+      var est = String(x.estado || "").toUpperCase();
+      var acc = "<button class='btn btn-o btn-sm' onclick='autVer(" + num(x.id_lote) + ")'><i class='bi bi-eye'></i> Ver</button> ";
+      if (USUARIO_SUPER && est === "SOLICITADA") acc += "<button class='btn btn-p btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"autorizar\")'><i class='bi bi-check-lg'></i> Autorizar</button> <button class='btn btn-d btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"rechazar\")'>Rechazar</button> ";
+      if (est === "AUTORIZADA") acc += "<button class='btn btn-p btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"aplicar\")'><i class='bi bi-check2-circle'></i> Aplicar</button> ";
+      if ((USUARIO_SUPER || x.cargado_por === USUARIO_NOMBRE) && est !== "APLICADA" && est !== "HISTORICA" && est !== "ANULADA") acc += "<button class='btn btn-o btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"anular\")'>Anular</button>";
+      h += "<tr><td><strong>" + num(x.numero_solicitud) + "</strong></td><td>" + autEsc(x.fecha_carga || "-") + "</td><td>" + autEsc(x.archivo || "-") + "</td><td>" + autEsc(x.cargado_por || "-") + "</td><td>" + autEstadoBadge(est) + "</td><td>" + num(x.total) + "</td><td>" + (num(x.alertas) ? "<span class='badge bg-a'>" + num(x.alertas) + "</span>" : "0") + "</td><td>" + acc + "</td></tr>";
+    });
+    el.innerHTML = h + "</tbody></table></div></div>";
+  }).catch(function(e){ el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
+}
+function autNuevaPlanilla() {
+  var el = $("ld-autorizaciones");
+  el.innerHTML = "<div class='page-head'><div class='ph-icon'><i class='bi bi-upload'></i></div><div><h2>Nueva planilla</h2><div class='ph-sub'>Foto, PDF, Excel o CSV. La IA extrae las filas y cruza los DNI.</div></div><div class='page-head-actions'><button class='btn btn-o btn-sm' onclick='loadAutorizaciones()'><i class='bi bi-arrow-left'></i> Volver</button></div></div>" +
+    "<div class='ficha-sec'><h3>Archivo</h3><input type='file' id='autFile' class='fi' accept='.jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,.csv'><div class='ficha-msg info' id='autMsg' style='margin-top:8px'>Seleccioná la planilla.</div></div>" +
+    "<div id='autPreview'></div>";
+  var inp = $("autFile");
+  if (inp) inp.addEventListener("change", autLeerArchivo);
+}
+function autMsg(txt, tipo) { var m = $("autMsg"); if (m) { m.className = "ficha-msg " + (tipo || "info"); m.textContent = txt || ""; } }
+function autLeerArchivo(ev) {
+  var f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  AUT.archivo = f.name; AUT.filas = []; AUT.archivoGuardado = "";
+  var nombre = f.name.toLowerCase();
+  var tipo = nombre.endsWith(".pdf") ? "PDF" : (nombre.endsWith(".xlsx") || nombre.endsWith(".xls") ? "EXCEL" : (nombre.endsWith(".csv") ? "CSV" : "IMAGEN"));
+  AUT.tipo = tipo;
+  autMsg("Procesando " + f.name + "...", "info");
+  if (tipo === "IMAGEN") {
+    var fr = new FileReader();
+    fr.onload = function(){ autAnalizarImagen(String(fr.result).split(",")[1] || "", f.name); };
+    fr.readAsDataURL(f);
+  } else if (tipo === "PDF") {
+    if (typeof pdfjsLib === "undefined") { autMsg("No se pudo cargar el lector de PDF", "warn"); return; }
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+    var fr2 = new FileReader();
+    fr2.onload = function(){
+      pdfjsLib.getDocument({ data: new Uint8Array(fr2.result) }).promise.then(function(pdf){
+        return pdf.getPage(1).then(function(page){
+          var viewport = page.getViewport({ scale: 2 });
+          var canvas = document.createElement("canvas");
+          canvas.width = viewport.width; canvas.height = viewport.height;
+          return page.render({ canvasContext: canvas.getContext("2d"), viewport: viewport }).promise.then(function(){
+            return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+          });
+        });
+      }).then(function(b64){ autAnalizarImagen(b64, f.name); })
+        .catch(function(e){ autMsg("No se pudo leer el PDF: " + (e && e.message), "warn"); });
+    };
+    fr2.readAsArrayBuffer(f);
+  } else {
+    var fr3 = new FileReader();
+    fr3.onload = function(){
+      try {
+        var wb = XLSX.read(fr3.result, { type: "array" });
+        var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
+        autAnalizarFilas(autMapearFilas(rows));
+      } catch (e) { autMsg("No se pudo leer la planilla: " + (e && e.message), "warn"); }
+    };
+    fr3.readAsArrayBuffer(f);
+  }
+}
+function autMapearFilas(rows) {
+  var hi = -1, map = {};
+  for (var i = 0; i < rows.length; i++) {
+    var r = (rows[i] || []).map(function(x){ return String(x || "").trim().toUpperCase(); });
+    if (r.some(function(x){ return x.indexOf("DNI") >= 0; }) && r.some(function(x){ return x.indexOf("APELLIDO") >= 0; })) { hi = i; map = r; break; }
+  }
+  var out = [];
+  if (hi < 0) return out;
+  function col(name){ for (var j = 0; j < map.length; j++) if (map[j].indexOf(name) >= 0) return j; return -1; }
+  var cAp = col("APELLIDO"), cNo = col("NOMBRE"), cDni = col("DNI"), cEc = col("ESTADO"), cMin = col("MINISTERIO");
+  for (var k = hi + 1; k < rows.length; k++) {
+    var row = rows[k] || [];
+    var dni = String(row[cDni] == null ? "" : row[cDni]).replace(/\D/g, "");
+    if (!dni) continue;
+    out.push({ apellido: String(row[cAp] == null ? "" : row[cAp]).trim(), nombre: String(row[cNo] == null ? "" : row[cNo]).trim(), dni: dni, estado_civil: String(row[cEc] == null ? "" : row[cEc]).trim(), ministerio: String(row[cMin] == null ? "" : row[cMin]).trim() });
+  }
+  return out;
+}
+function autAnalizarImagen(b64, nombre) {
+  api("/autorizaciones/analizar-imagen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagen_base64: b64, archivo: nombre }) })
+    .then(function(r){ AUT.archivoGuardado = (r && r.archivo_guardado) || ""; autAnalizarFilas((r && r.filas) || []); })
+    .catch(function(e){ autMsg("No se pudo analizar la imagen: " + errMsg(e), "warn"); });
+}
+function autAnalizarFilas(filas) {
+  if (!filas || !filas.length) { autMsg("No se detectaron filas con DNI.", "warn"); return; }
+  api("/autorizaciones/analizar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filas: filas }) })
+    .then(function(r){ AUT.filas = Array.isArray(r) ? r : filas; autMsg("Se detectaron " + AUT.filas.length + " filas. Revisá y confirmá.", "ok"); autRenderPreview(); })
+    .catch(function(e){ autMsg("No se pudo cruzar la planilla: " + errMsg(e), "warn"); });
+}
+function autRenderPreview() {
+  var box = $("autPreview");
+  var filas = AUT.filas || [];
+  var alertas = filas.filter(function(f){ return f.alerta; }).length;
+  var h = "<div class='ficha-sec'><h3>Revisión (" + filas.length + " filas, " + alertas + " alertas)</h3><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Apellido y Nombre</th><th>Ministerio actual</th><th>Ministerio autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
+  filas.forEach(function(f){
+    h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || ((f.apellido || "") + ", " + (f.nombre || ""))) + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + (f.alerta ? "<span class='badge bg-a'>" + autEsc(f.alerta) + "</span>" : "<span class='badge bg-g'>OK</span>") + "</td></tr>";
+  });
+  h += "</tbody></table></div>" +
+    "<div class='ficha-grid' style='margin-top:10px'><div class='fg'><label class='fl'>Fecha de la solicitud</label><input class='fi' type='date' id='autFecha' value='" + new Date().toISOString().slice(0,10) + "'></div>" +
+    "<div class='fg'><label class='fl'>Observación</label><input class='fi' id='autObs' placeholder='N° de acta, referencia...'></div>" +
+    "<div class='fg'><label class='fl'>&nbsp;</label><label class='ficha-check'><input type='checkbox' id='autHistorica'> Planilla histórica (ya aplicada, solo referencia)</label></div></div>" +
+    "<div class='ficha-acciones'><button class='btn btn-p' onclick='autGuardar()'><i class='bi bi-save'></i> Confirmar y crear solicitud</button><button class='btn btn-o' onclick='autNuevaPlanilla()'>Cancelar</button></div></div>";
+  box.innerHTML = h;
+}
+function autGuardar() {
+  var filas = AUT.filas || [];
+  if (!filas.length) return;
+  var body = { archivo: AUT.archivo, tipo_archivo: AUT.tipo, archivo_guardado: AUT.archivoGuardado, fecha_solicitud: ($("autFecha") ? $("autFecha").value : ""), observacion: ($("autObs") ? $("autObs").value : ""), es_historica: !!($("autHistorica") && $("autHistorica").checked), filas: filas };
+  api("/autorizaciones", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(function(r){ toast("Solicitud N° " + num(r && r.numero_solicitud) + " creada", true); loadAutorizaciones(); })
+    .catch(function(e){ toast("No se pudo crear: " + errMsg(e), false); });
+}
+function autVer(id) {
+  api("/autorizaciones/" + num(id)).then(function(d){
+    if (d && d.error) { toast(d.error, false); return; }
+    AUT.detalle = d;
+    var filas = Array.isArray(d.filas) ? d.filas : [];
+    var h = "<div class='page-head'><div class='ph-icon'><i class='bi bi-patch-check'></i></div><div><h2>Solicitud N° " + num(d.numero_solicitud) + "</h2><div class='ph-sub'>" + autEsc(d.estado) + " · " + autEsc(d.archivo || "") + "</div></div><div class='page-head-actions'><button class='btn btn-o btn-sm' onclick='loadAutorizaciones()'><i class='bi bi-arrow-left'></i> Volver</button></div></div>";
+    h += "<div class='ficha-sec'><h3>Detalle (" + filas.length + ")</h3><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Persona</th><th>Ministerio actual</th><th>Autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
+    filas.forEach(function(f){ h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || "") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + (f.alerta ? autEsc(f.alerta) : "-") + "</td></tr>"; });
+    h += "</tbody></table></div></div>";
+    $("ld-autorizaciones").innerHTML = h;
+  }).catch(function(e){ toast("No se pudo abrir: " + errMsg(e), false); });
+}
+function autResolver(id, accion) {
+  if (!id) return;
+  var url = "/autorizaciones/" + num(id) + "/" + accion;
+  api(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ observacion: "" }) })
+    .then(function(r){ toast("Solicitud: " + ((r && r.estado) || accion), true); loadAutorizaciones(); })
+    .catch(function(e){ toast("No se pudo " + accion + ": " + errMsg(e), false); });
+}
 
 function loadSolicitudes() {
   var el = $("ld-solicitudes");
