@@ -2233,8 +2233,8 @@ function autRenderPreview() {
   var sf = $("autFilial"), sc = $("autCabecera"), sr = $("autResponsable");
   var destino = "<div class='ficha-msg info' style='margin-bottom:8px'><i class='bi bi-diagram-3'></i> Imputar a: <b>" + autEsc(sc && sc.options[sc.selectedIndex] ? sc.options[sc.selectedIndex].text : "-") + "</b> / <b>" + autEsc(sf && sf.options[sf.selectedIndex] ? sf.options[sf.selectedIndex].text : "-") + "</b> · " + (sr ? sr.textContent : "") + "</div>";
   var h = destino + "<div class='ficha-sec'><h3>Revisión (" + filas.length + " filas, " + alertas + " alertas)</h3><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Apellido y Nombre</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Ministerio autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
-  filas.forEach(function(f){
-    h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || ((f.apellido || "") + ", " + (f.nombre || ""))) + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + (f.alerta ? "<span class='badge bg-a'>" + autEsc(f.alerta) + "</span>" : "<span class='badge bg-g'>OK</span>") + "</td></tr>";
+  filas.forEach(function(f, i){
+    h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || ((f.apellido || "") + ", " + (f.nombre || ""))) + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><input class='fi' id='autMin_" + i + "' value='" + autEsc(f.ministerio_autorizado || "") + "' placeholder='Ministerio' style='min-width:110px;padding:4px 6px;font-size:11px' onchange='autSetFila(" + i + ",\"ministerio_autorizado\",this.value)'></td><td><input class='fi' id='autEc_" + i + "' value='" + autEsc(f.estado_civil_texto || "") + "' placeholder='Estado civil' style='min-width:100px;padding:4px 6px;font-size:11px' onchange='autSetFila(" + i + ",\"estado_civil_texto\",this.value)'></td><td>" + (f.alerta ? "<span class='badge bg-a'>" + autEsc(f.alerta) + "</span>" : "<span class='badge bg-g'>OK</span>") + "</td></tr>";
   });
   h += "</tbody></table></div>" +
     "<div class='ficha-grid' style='margin-top:10px'><div class='fg'><label class='fl'>Fecha de la solicitud</label><input class='fi' type='date' id='autFecha' value='" + new Date().toISOString().slice(0,10) + "'></div>" +
@@ -2243,11 +2243,17 @@ function autRenderPreview() {
     "<div class='ficha-acciones'><button class='btn btn-p' onclick='autGuardar()'><i class='bi bi-save'></i> Confirmar y crear solicitud</button><button class='btn btn-o' onclick='autNuevaPlanilla()'>Cancelar</button></div></div>";
   box.innerHTML = h;
 }
+function autSetFila(i, campo, valor) {
+  if (!AUT.filas || !AUT.filas[i]) return;
+  AUT.filas[i][campo] = String(valor || "").trim();
+}
 function autGuardar() {
   var filas = AUT.filas || [];
   if (!filas.length) return;
   var sf = $("autFilial"), sc = $("autCabecera");
   if (!sf || !sf.value) { toast("Elegí la cabecera y la filial de imputación", false); return; }
+  var sinMin = filas.filter(function(f){ return !String(f.ministerio_autorizado || "").trim(); }).length;
+  if (sinMin > 0) { toast("Completá el ministerio autorizado en " + sinMin + " fila(s)", false); return; }
   var body = { archivo: AUT.archivo, tipo_archivo: AUT.tipo, archivo_guardado: AUT.archivoGuardado, fecha_solicitud: ($("autFecha") ? $("autFecha").value : ""), observacion: ($("autObs") ? $("autObs").value : ""), es_historica: !!($("autHistorica") && $("autHistorica").checked), id_cabecera: sc ? num(sc.value) : 0, id_filial: num(sf.value), filas: filas };
   api("/autorizaciones", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then(function(r){ toast("Solicitud N° " + num(r && r.numero_solicitud) + " creada", true); loadAutorizaciones(); })
