@@ -2196,10 +2196,11 @@ function openForm(type, id, preset) {
         "<div class='fr'>" + inp("f_telefono","Telefono") + inp("f_email","Email") + "</div>";
   } else if (type === "anexos") {
     b = inp("f_nombre","Nombre") +
-        "<div class='fr'>" + sel("f_id_region","Región") + sel("f_id_cabecera","Cabecera") + "</div>" +
+        "<div class='fr'>" + sel("f_id_region","Región (de la filial)") + sel("f_id_cabecera","Cabecera") + "</div>" +
         sel("f_id_filial","Filial") +
-        "<div class='fr'>" + inp("f_direccion","Direccion") + inp("f_localidad","Localidad / Ciudad") + "</div>" +
-        "<div class='fr'>" + inp("f_telefono","Telefono") + inp("f_email","Email") + "</div>";
+        "<div class='fr'>" + sel("f_id_provincia","Provincia del anexo") + inp("f_localidad","Localidad / Ciudad") + "</div>" +
+        "<div class='fr'>" + inp("f_direccion","Direccion") + inp("f_telefono","Telefono") + "</div>" +
+        "<div class='fr'>" + inp("f_email","Email") + "</div>";
   } else if (type === "miembros") {
     b = "<div class='fr'>" + inp("f_id_persona","ID Persona") + sel("f_id_filial","Filial") + "</div>";
   } else if (type === "usuarios") {
@@ -2333,8 +2334,8 @@ function openForm(type, id, preset) {
     }
   }
   if (type === "anexos") {
-    Promise.all([api("/regiones"), api("/cabeceras"), api("/filiales"), (id ? respApi("anexos", id) : Promise.resolve(null))]).then(function(rr) {
-      var regiones = rr[0] || [], cabeceras = rr[1] || [], filiales = rr[2] || [], d = rr[3] || {};
+    Promise.all([api("/regiones"), api("/cabeceras"), api("/filiales"), api("/provincias"), (id ? respApi("anexos", id) : Promise.resolve(null))]).then(function(rr) {
+      var regiones = rr[0] || [], cabeceras = rr[1] || [], filiales = rr[2] || [], provincias = rr[3] || [], d = rr[4] || {};
       var selReg = formEl("f_id_region"), selCab = formEl("f_id_cabecera"), selFil = formEl("f_id_filial");
       function opt(v, t, selected) { return "<option value='" + esc(v) + "'" + (String(v) === String(selected || "") ? " selected" : "") + ">" + esc(t) + "</option>"; }
       function filialesDe(cabId) {
@@ -2357,6 +2358,9 @@ function openForm(type, id, preset) {
           .forEach(function(c) { h += opt(c.id_cabecera, c.nombre || ("Cabecera " + c.id_cabecera), valor); });
         selCab.innerHTML = h;
       }
+      var hProv = opt("", "-- Sin provincia --");
+      provincias.sort(function(a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"); }).forEach(function(pr) { hProv += opt(pr.id_provincia, pr.nombre || ("Provincia " + pr.id_provincia), d.id_provincia); });
+      formEl("f_id_provincia").innerHTML = hProv;
       var hReg = opt("", "-- Sin región --");
       regiones.sort(function(a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"); }).forEach(function(r) { hReg += opt(r.id_region, r.nombre || ("Región " + r.id_region)); });
       selReg.innerHTML = hReg;
