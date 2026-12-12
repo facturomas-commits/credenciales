@@ -2060,7 +2060,7 @@ function loadAutorizaciones() {
     list = Array.isArray(list) ? list : [];
     var h = "<div class='page-head'><div class='ph-icon'><i class='bi bi-patch-check'></i></div><div><h2>Autorizaciones</h2><div class='ph-sub'>Planillas de alta y cambio de ministerio</div></div>" +
       "<div class='page-head-actions'><button class='btn btn-p btn-sm' onclick='autNuevaPlanilla()'><i class='bi bi-upload'></i> Nueva planilla</button></div></div>";
-    h += "<div class='tbl'><div class='tbl-h'><h3>Solicitudes (" + list.length + ")</h3></div><div style='overflow-x:auto'><table><thead><tr><th>N°</th><th>Fecha</th><th>Archivo</th><th>Cargó</th><th>Estado</th><th>Filas</th><th>Alertas</th><th>Autorizada</th><th></th></tr></thead><tbody>";
+    h += "<div class='tbl'><div class='tbl-h'><h3>Solicitudes (" + list.length + ")</h3></div><div style='overflow-x:auto'><table><thead><tr><th>N°</th><th>Fecha</th><th>Archivo</th><th>Imputación</th><th>Cargó</th><th>Estado</th><th>Filas</th><th>Alertas</th><th>Autorizada</th><th></th></tr></thead><tbody>";
     if (!list.length) h += "<tr><td colspan='8'><div class='ficha-empty'><i class='bi bi-inbox'></i>Sin planillas cargadas.</div></td></tr>";
     list.forEach(function(x){
       var est = String(x.estado || "").toUpperCase();
@@ -2068,7 +2068,7 @@ function loadAutorizaciones() {
       if (USUARIO_SUPER && est === "SOLICITADA") acc += "<input type='date' class='fi' id='autFechaAut_" + num(x.id_lote) + "' value='" + new Date().toISOString().slice(0,10) + "' style='width:135px;display:inline-block;padding:4px 6px;font-size:11px'> <button class='btn btn-p btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"autorizar\",\"autFechaAut_" + num(x.id_lote) + "\")'><i class='bi bi-check-lg'></i> Autorizar</button> <button class='btn btn-d btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"rechazar\")'>Rechazar</button> ";
       if (est === "AUTORIZADA") acc += "<button class='btn btn-p btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"aplicar\")'><i class='bi bi-check2-circle'></i> Aplicar</button> ";
       if ((USUARIO_SUPER || x.cargado_por === USUARIO_NOMBRE) && est !== "APLICADA" && est !== "HISTORICA" && est !== "ANULADA") acc += "<button class='btn btn-o btn-sm' onclick='autResolver(" + num(x.id_lote) + ",\"anular\")'>Anular</button>";
-      h += "<tr><td><strong>" + num(x.numero_solicitud) + "</strong></td><td>" + autEsc(x.fecha_carga || "-") + "</td><td>" + autEsc(x.archivo || "-") + "</td><td>" + autEsc(x.cargado_por || "-") + "</td><td>" + autEstadoBadge(est) + "</td><td>" + num(x.total) + "</td><td>" + (num(x.alertas) ? "<span class='badge bg-a'>" + num(x.alertas) + "</span>" : "0") + "</td><td>" + autEsc(x.fecha_autorizacion || "-") + "</td><td>" + acc + "</td></tr>";
+      h += "<tr><td><strong>" + num(x.numero_solicitud) + "</strong></td><td>" + autEsc(x.fecha_carga || "-") + "</td><td>" + autEsc(x.archivo || "-") + "</td><td>" + autEsc(x.filial_nombre || "-") + (x.responsable_nombre ? "<br><small>Resp: " + autEsc(x.responsable_nombre) + "</small>" : "") + "</td><td>" + autEsc(x.cargado_por || "-") + "</td><td>" + autEstadoBadge(est) + "</td><td>" + num(x.total) + "</td><td>" + (num(x.alertas) ? "<span class='badge bg-a'>" + num(x.alertas) + "</span>" : "0") + "</td><td>" + autEsc(x.fecha_autorizacion || "-") + "</td><td>" + acc + "</td></tr>";
     });
     el.innerHTML = h + "</tbody></table></div></div>";
   }).catch(function(e){ el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
@@ -2080,9 +2080,44 @@ function autNuevaPlanilla() {
     "<div id='autPaste' tabindex='0' contenteditable='false' style='margin-top:8px;border:1px dashed rgba(99,102,241,.5);border-radius:10px;padding:12px;text-align:center;color:var(--text2);font-size:12px;cursor:text'><i class='bi bi-clipboard-image'></i> También podés pegar una captura aquí con <b>Ctrl+V</b></div>" +
     "<div id='autFilePreview' style='margin-top:10px'></div>" +
     "<div class='ficha-msg info' id='autMsg' style='margin-top:8px'>Seleccioná la planilla o pegá una captura.</div></div>" +
+    "<div class='ficha-sec'><h3>Imputación de la planilla</h3><div class='ficha-grid'>" +
+    "<div class='fg'><label class='fl'>Cabecera *</label><select class='fs' id='autCabecera'></select></div>" +
+    "<div class='fg'><label class='fl'>Filial *</label><select class='fs' id='autFilial'></select></div>" +
+    "<div class='fg fg-full'><label class='fl'>Responsable de la filial</label><div class='ficha-filial-info' id='autResponsable'>Elegí una filial</div></div>" +
+    "</div></div>" +
     "<div id='autPreview'></div>";
   var inp = $("autFile");
   if (inp) inp.addEventListener("change", autLeerArchivo);
+  autCargarDestino();
+}
+function autCargarDestino() {
+  Promise.all([api("/cabeceras"), api("/filiales?incluir_inactivos=1")]).then(function(rr){
+    var cabs = rr[0] || [], fils = rr[1] || [];
+    var sc = $("autCabecera"), sf = $("autFilial");
+    if (!sc || !sf) return;
+    var hc = "<option value=''>-- Sin cabecera --</option>";
+    cabs.forEach(function(c){ hc += "<option value='" + num(c.id_cabecera) + "'>" + esc(c.nombre || "") + "</option>"; });
+    sc.innerHTML = hc;
+    function filialesDe(cabId) { return fils.filter(function(f){ return !cabId || String(f.id_cabecera) === String(cabId); }); }
+    function llenarF(cabId) {
+      var hf = "<option value=''>-- Sin filial --</option>";
+      filialesDe(cabId).forEach(function(f){ hf += "<option value='" + num(f.id_filial) + "'>" + esc(f.nombre || "") + "</option>"; });
+      sf.innerHTML = hf;
+      autResponsableFilial();
+    }
+    sc.onchange = function(){ llenarF(this.value); };
+    sf.onchange = function(){ var f = fils.filter(function(x){ return String(x.id_filial) === String(sf.value); })[0]; if (f && f.id_cabecera) sc.value = String(f.id_cabecera); autResponsableFilial(); };
+    llenarF("");
+    window._autFiliales = fils;
+  }).catch(function(){});
+}
+function autResponsableFilial() {
+  var sf = $("autFilial"), out = $("autResponsable");
+  if (!sf || !out) return;
+  var f = (window._autFiliales || []).filter(function(x){ return String(x.id_filial) === String(sf.value); })[0];
+  if (!f) { out.textContent = "Elegí una filial"; return; }
+  var r = respDeFilial(f);
+  out.innerHTML = "<b>" + esc(f.nombre || "") + "</b>" + (r.nombre ? " — Responsable: " + esc(r.nombre) : " — Sin responsable registrado");
 }
 function autPegarImagen(ev) {
   if (typeof paginaActiva === "function" && paginaActiva() !== "autorizaciones") return;
@@ -2195,7 +2230,9 @@ function autRenderPreview() {
   var box = $("autPreview");
   var filas = AUT.filas || [];
   var alertas = filas.filter(function(f){ return f.alerta; }).length;
-  var h = "<div class='ficha-sec'><h3>Revisión (" + filas.length + " filas, " + alertas + " alertas)</h3><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Apellido y Nombre</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Ministerio autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
+  var sf = $("autFilial"), sc = $("autCabecera"), sr = $("autResponsable");
+  var destino = "<div class='ficha-msg info' style='margin-bottom:8px'><i class='bi bi-diagram-3'></i> Imputar a: <b>" + autEsc(sc && sc.options[sc.selectedIndex] ? sc.options[sc.selectedIndex].text : "-") + "</b> / <b>" + autEsc(sf && sf.options[sf.selectedIndex] ? sf.options[sf.selectedIndex].text : "-") + "</b> · " + (sr ? sr.textContent : "") + "</div>";
+  var h = destino + "<div class='ficha-sec'><h3>Revisión (" + filas.length + " filas, " + alertas + " alertas)</h3><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Apellido y Nombre</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Ministerio autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
   filas.forEach(function(f){
     h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || ((f.apellido || "") + ", " + (f.nombre || ""))) + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + (f.alerta ? "<span class='badge bg-a'>" + autEsc(f.alerta) + "</span>" : "<span class='badge bg-g'>OK</span>") + "</td></tr>";
   });
@@ -2209,7 +2246,9 @@ function autRenderPreview() {
 function autGuardar() {
   var filas = AUT.filas || [];
   if (!filas.length) return;
-  var body = { archivo: AUT.archivo, tipo_archivo: AUT.tipo, archivo_guardado: AUT.archivoGuardado, fecha_solicitud: ($("autFecha") ? $("autFecha").value : ""), observacion: ($("autObs") ? $("autObs").value : ""), es_historica: !!($("autHistorica") && $("autHistorica").checked), filas: filas };
+  var sf = $("autFilial"), sc = $("autCabecera");
+  if (!sf || !sf.value) { toast("Elegí la cabecera y la filial de imputación", false); return; }
+  var body = { archivo: AUT.archivo, tipo_archivo: AUT.tipo, archivo_guardado: AUT.archivoGuardado, fecha_solicitud: ($("autFecha") ? $("autFecha").value : ""), observacion: ($("autObs") ? $("autObs").value : ""), es_historica: !!($("autHistorica") && $("autHistorica").checked), id_cabecera: sc ? num(sc.value) : 0, id_filial: num(sf.value), filas: filas };
   api("/autorizaciones", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then(function(r){ toast("Solicitud N° " + num(r && r.numero_solicitud) + " creada", true); loadAutorizaciones(); })
     .catch(function(e){ toast("No se pudo crear: " + errMsg(e), false); });
@@ -2219,7 +2258,7 @@ function autVer(id) {
     if (d && d.error) { toast(d.error, false); return; }
     AUT.detalle = d;
     var filas = Array.isArray(d.filas) ? d.filas : [];
-    var h = "<div class='page-head'><div class='ph-icon'><i class='bi bi-patch-check'></i></div><div><h2>Solicitud N° " + num(d.numero_solicitud) + "</h2><div class='ph-sub'>" + autEsc(d.estado) + " · " + autEsc(d.archivo || "") + (d.fecha_autorizacion ? " · Autorizada: " + autEsc(d.fecha_autorizacion) : "") + "</div></div><div class='page-head-actions'><button class='btn btn-o btn-sm' onclick='loadAutorizaciones()'><i class='bi bi-arrow-left'></i> Volver</button></div></div>";
+    var h = "<div class='page-head'><div class='ph-icon'><i class='bi bi-patch-check'></i></div><div><h2>Solicitud N° " + num(d.numero_solicitud) + "</h2><div class='ph-sub'>" + autEsc(d.estado) + " · " + autEsc(d.archivo || "") + (d.filial_nombre ? " · " + autEsc(d.filial_nombre) + (d.responsable_nombre ? " (Resp. " + autEsc(d.responsable_nombre) + ")" : "") : "") + (d.fecha_autorizacion ? " · Autorizada: " + autEsc(d.fecha_autorizacion) : "") + "</div></div><div class='page-head-actions'><button class='btn btn-o btn-sm' onclick='loadAutorizaciones()'><i class='bi bi-arrow-left'></i> Volver</button></div></div>";
     h += "<div class='ficha-sec'><h3>Detalle (" + filas.length + ")</h3><div id='autArchivo'></div><div class='ficha-tabla-wrap'><table><thead><tr><th>DNI</th><th>Persona</th><th>Filial</th><th>Cabecera</th><th>Localidad</th><th>Ministerio actual</th><th>Autorizado</th><th>Estado civil planilla</th><th>Alerta</th></tr></thead><tbody>";
     filas.forEach(function(f){ h += "<tr><td>" + autEsc(f.dni) + "</td><td>" + autEsc(f.persona_nombre || "") + "</td><td>" + autEsc(f.filial_nombre || "-") + "</td><td>" + autEsc(f.cabecera_nombre || "-") + "</td><td>" + autEsc(f.localidad || "-") + "</td><td>" + autEsc(f.ministerio_actual || "-") + "</td><td><b>" + autEsc(f.ministerio_autorizado || "-") + "</b></td><td>" + autEsc(f.estado_civil_texto || "-") + "</td><td>" + (f.alerta ? autEsc(f.alerta) : "-") + "</td></tr>"; });
     h += "</tbody></table></div></div>";
