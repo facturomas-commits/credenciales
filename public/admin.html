@@ -6631,15 +6631,17 @@ function filialAplicarFiltroResp() {
     var id = filialEntero(r.id_responsable_filial || r.id);
     var act = filialActivo(r.activo);
     var dni = filialRespDni(r);
+    var heredado = r.es_heredado === true || r.origen === "CABECERA";
+    var acciones = heredado ? "<span class='badge bg-b'>Heredado de cabecera</span>" :
+      "<button class='btn btn-o btn-sm' id='filialRespEdit_" + id + "' onclick='filialEditarResponsable(" + id + ")'><i class='bi bi-pencil'></i> Editar</button>" +
+      (act ? "<button class='btn btn-o btn-sm' id='filialRespFin_" + id + "' onclick='filialFinalizarResponsable(" + id + ")'><i class='bi bi-flag'></i> Finalizar</button>" : "");
     return "<tr data-resp-id='" + id + "'><td><strong>" + esc(filialRespNombre(r)) + "</strong>" +
       (dni ? "<div class='ficha-subtit' style='margin:2px 0 0'>DNI " + esc(dni) + "</div>" : "") + "</td>" +
-      "<td>" + esc(r.cargo || "-") + "</td><td>" + esc(filialFecha(r.fecha_designacion)) + "</td><td>" + esc(filialFecha(r.fecha_cese)) + "</td>" +
+      "<td>" + esc(r.cargo || "-") + (heredado ? " <span class='badge bg-b'>Heredado</span>" : "") + "</td><td>" + esc(filialFecha(r.fecha_designacion)) + "</td><td>" + esc(filialFecha(r.fecha_cese)) + "</td>" +
       "<td>" + esc(r.documento_acta || "-") + "</td><td>" + esc(r.telefono_contacto || "-") +
       "<div class='ficha-subtit' style='margin:2px 0 0'>" + esc(r.email_contacto || "") + "</div></td>" +
       "<td>" + (act ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td>" +
-      "<td class='filial-tabla-acc'><button class='btn btn-o btn-sm' id='filialRespEdit_" + id + "' onclick='filialEditarResponsable(" + id + ")'><i class='bi bi-pencil'></i> Editar</button>" +
-      (act ? "<button class='btn btn-o btn-sm' id='filialRespFin_" + id + "' onclick='filialFinalizarResponsable(" + id + ")'><i class='bi bi-flag'></i> Finalizar</button>" : "") +
-      "</td></tr>";
+      "<td class='filial-tabla-acc'>" + acciones + "</td></tr>";
   });
   box.innerHTML = filialTablaHTML(
     ["Persona", "Cargo", "Designación", "Cese", "Acta", "Contacto", "Estado", "Acciones"],
