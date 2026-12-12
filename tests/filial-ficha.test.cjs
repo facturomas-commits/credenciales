@@ -81,7 +81,7 @@ test('filial: nombre clickeable + boton Ver en el listado de Filiales (sin modal
   assert.ok(lista.includes('abrirFilialLink(event,'), 'el click abre la ficha');
   assert.ok(lista.includes('onclick=\'openFilial(" + idFilial + ")\''), 'boton Ver abre la ficha');
   assert.ok(lista.includes("<i class='bi bi-eye'></i> Ver"), 'el boton dice Ver');
-  assert.ok(lista.includes('openForm(\\"filiales\\"'), 'el boton Editar conserva el editor existente');
+  assert.ok(lista.includes('{editar:true}'), 'el boton Editar abre la ficha en modo edicion');
   assert.ok(admin.includes('function abrirFilialLink(ev, idFilial)'), 'falta abrirFilialLink');
 });
 
@@ -113,10 +113,11 @@ test('filial: encabezado con nombre, cabecera/region, provincia/localidad, estad
   assert.ok(head.includes('id=\'filialBtnEditar\'') && head.includes('filialEditarFilial()'), 'boton Editar');
 });
 
-test('filial: Editar abre el editor de filial existente (openForm filiales) y vuelve a la ficha', () => {
+test('filial: Editar abre el formulario inline en la ficha (sin modal)', () => {
   const ed = funcion('filialEditarFilial', 'filialEditarAnexo');
-  assert.ok(ed.includes('window._volverFilial = FILIAL.id'), 'recuerda volver a la ficha');
-  assert.ok(ed.includes('openForm("filiales", filialEntero(FILIAL.id))'), 'abre el editor existente');
+  assert.ok(ed.includes('FILIAL.editando = true'), 'activa el modo edicion inline');
+  assert.ok(ed.includes('filialRender()'), 'renderiza el formulario en la ficha');
+  assert.ok(!ed.includes('openForm("filiales"'), 'no abre modal de filial');
   assert.ok(admin.includes('if (volverFilial) { openFilial(volverFilial, { sinHistorial: true }); return; }'), 'al guardar vuelve a la ficha');
   assert.ok(/if \(volverFilial\) \{ openFilial\(volverFilial, \{ sinHistorial: true \}\); return; \}\r?\n  goPage\(dest\);/.test(admin), 'al cancelar vuelve a la ficha');
 });

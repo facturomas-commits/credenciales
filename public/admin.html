@@ -1567,7 +1567,7 @@ function loadFiliales() {
       var respIds = rs.map(function(x) { return String(x.id_persona); }).join(",");
       // Ficha de Filial v1: nombre clickeable + boton Ver abren la pagina de la filial (no modal).
       var btnV = "<button class='btn btn-o btn-sm' onclick='openFilial(" + idFilial + ")'><i class='bi bi-eye'></i> Ver</button>";
-      var btnE = "<button class='btn btn-o btn-sm' onclick='openForm(\"filiales\"," + idFilial + ")'>Editar</button>";
+      var btnE = "<button class='btn btn-o btn-sm' onclick='openFilial(" + idFilial + ",{editar:true})'>Editar</button>";
       var btnF = "<button class='btn btn-o btn-sm' onclick='openFoto(\"filiales\"," + idFilial + ")'><i class='bi bi-image'></i> Foto</button>";
       var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"filiales\"," + idFilial + ")'>Eliminar</button>";
       h += "<tr data-prov='" + esc(d.provincia_nombre || "") + "' data-cab='" + esc(String(d.id_cabecera || "")) + "' data-reg='" + esc(reg) + "' data-loc='" + esc(d.localidad || "") + "' data-resp='" + esc(respIds) + "'>" +
@@ -6628,6 +6628,7 @@ function openFilial(idFilial, opciones) {
   FILIAL.datos = null;
   FILIAL.error = "";
   FILIAL.tab = FILIAL.tab || "datos";
+  FILIAL.editando = !!opciones.editar;
   FILIAL.origen = opciones.origen || (nav ? nav.getAttribute("data-p") : "filiales");
   if (!FILIAL.origen || FILIAL.origen === "filial") FILIAL.origen = "filiales";
   window._ultimaLista = FILIAL.origen;
@@ -6652,6 +6653,7 @@ function cargarFilialFicha() {
     FILIAL.datos = d || {};
     FILIAL.error = "";
     filialRender();
+    if (FILIAL.editando) filialCargarOpcionesEdicion();
     return d;
   }).catch(function (e) {
     FILIAL.datos = null;
@@ -6784,6 +6786,7 @@ function filialTablaHTML(headers, rows, icono, vacio) {
 function filialDatosHTML(d) {
   d = d || {};
   var f = d.filial || d || {};
+  if (FILIAL.editando) return filialEdicionHTML(f, d);
   var cab = d.cabecera || {};
   var resp = filialResponsableActual(d.responsables);
   var datos = [
@@ -6874,8 +6877,14 @@ function filialAplicarFiltroResp() {
   );
 }
 function filialEditarFilial() {
-  window._volverFilial = FILIAL.id;
-  openForm("filiales", filialEntero(FILIAL.id));
+  FILIAL.editando = true;
+  FILIAL.tab = "datos";
+  filialRender();
+  filialCargarOpcionesEdicion();
+}
+function filialCancelarEdicion() {
+  FILIAL.editando = false;
+  filialRender();
 }
 function filialEditarAnexo(idAnexo) {
   window._volverFilial = FILIAL.id;
@@ -7372,6 +7381,80 @@ function eliminarDocumentoFicha(idDocumento) {
   api("/documentos/" + num(idDocumento), { method: "DELETE" })
     .then(function(){ toast("Documento eliminado", true); return openFilial(FILIAL.id, { sinHistorial: true }); })
     .catch(function(e){ toast("No se pudo eliminar: " + errMsg(e), false); });
+}
+
+function filialEdicionHTML(f, d) {
+  f = f || {};
+  var foto = fichaFotoSrc(f.foto_base64 || "");
+  return "<div class='ficha-sec'><div class='filial-sec-top'><h3>Editar filial</h3><span class='badge bg-b'>Edición en ficha</span></div>" +
+    "<div class='ficha-grid'>" +
+    "<div class='fg ficha-fg-full'><label class='fl'>Foto de la filial</label>" +
+    "<div style='display:flex;gap:12px;align-items:center;flex-wrap:wrap'><div style='width:180px;height:110px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center'><img id='ff_foto_prev' src='" + (foto || "") + "' style='width:100%;height:100%;object-fit:cover'></div>" +
+    "<div><input type='file' id='ff_foto' accept='image/*' class='fi' onchange='filialPreviewFoto(this)'><div class='ficha-subtit' style='margin-top:6px'>JPG/PNG. Se guarda al confirmar.</div>" +
+    (foto ? "<button type='button' class='btn btn-d btn-sm' style='margin-top:6px' onclick='filialQuitarFoto()'>Quitar foto</button>" : "") +
+    "</div></div></div>" +
+    "<div class='fg'><label class='fl'>Nombre *</label><input class='fi' id='ff_nombre' value='" + esc(f.nombre || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Cabecera</label><select class='fs' id='ff_id_cabecera'><option value=''>--</option></select></div>" +
+    "<div class='fg'><label class='fl'>Provincia</label><select class='fs' id='ff_id_provincia'><option value=''>--</option></select></div>" +
+    "<div class='fg'><label class='fl'>Localidad</label><input class='fi' id='ff_localidad' value='" + esc(f.localidad || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Dirección</label><input class='fi' id='ff_direccion' value='" + esc(f.direccion || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Teléfono</label><input class='fi' id='ff_telefono' value='" + esc(f.telefono1 || f.telefono || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Email</label><input class='fi' type='email' id='ff_email' value='" + esc(f.email || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Sitio web</label><input class='fi' id='ff_sitio_web' value='" + esc(f.sitio_web || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Fecha de constitución</label><input class='fi' type='date' id='ff_fecha_constitucion' value='" + esc(f.fecha_constitucion || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Capacidad máxima</label><input class='fi' type='number' id='ff_capacidad_maxima' value='" + esc(f.capacidad_maxima || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Horario de cultos</label><input class='fi' id='ff_horario_cultos' value='" + esc(f.horario_cultos || "") + "'></div>" +
+    "<div class='fg'><label class='fl'>Estado</label><label class='ficha-check'><input type='checkbox' id='ff_activo'" + (filialActivo(f.activo) ? " checked" : "") + "> Activa</label></div>" +
+    "</div><div class='ficha-acciones'><button class='btn btn-p' id='ff_guardar' onclick='filialGuardarInline()'><i class='bi bi-save'></i> Guardar cambios</button>" +
+    "<button class='btn btn-o' onclick='filialCancelarEdicion()'>Cancelar</button></div>" +
+    "<div class='ficha-msg' id='ff_msg'></div></div>";
+}
+function filialCargarOpcionesEdicion() {
+  Promise.all([api("/cabeceras"), api("/provincias")]).then(function(rr){
+    var cabs = rr[0] || [], provs = rr[1] || [], f = (FILIAL.datos && FILIAL.datos.filial) || {};
+    var sc = $("ff_id_cabecera"), sp = $("ff_id_provincia");
+    if (sc) { var h = "<option value=''>--</option>"; cabs.forEach(function(c){ h += "<option value='" + num(c.id_cabecera) + "'" + (num(c.id_cabecera) === num(f.id_cabecera) ? " selected" : "") + ">" + esc(c.nombre || "") + "</option>"; }); sc.innerHTML = h; }
+    if (sp) { var hp = "<option value=''>--</option>"; provs.forEach(function(p){ hp += "<option value='" + num(p.id_provincia) + "'" + (num(p.id_provincia) === num(f.id_provincia) ? " selected" : "") + ">" + esc(p.nombre || "") + "</option>"; }); sp.innerHTML = hp; }
+  }).catch(function(){});
+}
+function filialPreviewFoto(inp) {
+  var file = inp && inp.files && inp.files[0]; if (!file) return;
+  var fr = new FileReader();
+  fr.onload = function(){ var img = $("ff_foto_prev"); if (img) img.src = fr.result; };
+  fr.readAsDataURL(file);
+}
+function filialQuitarFoto() {
+  if (!FILIAL.id) return;
+  api("/filiales/" + num(FILIAL.id) + "/foto", { method: "DELETE" })
+    .then(function(){ toast("Foto quitada", true); return cargarFilialFicha(); })
+    .catch(function(e){ toast("No se pudo quitar la foto: " + errMsg(e), false); });
+}
+function filialGuardarInline() {
+  var nombre = $("ff_nombre") ? $("ff_nombre").value.trim() : "";
+  var msg = $("ff_msg");
+  if (!nombre) { if (msg) { msg.className = "ficha-msg err"; msg.textContent = "Ingresá el nombre de la filial"; } return; }
+  var data = {
+    nombre: nombre,
+    id_cabecera: num($("ff_id_cabecera") ? $("ff_id_cabecera").value : 0),
+    id_provincia: num($("ff_id_provincia") ? $("ff_id_provincia").value : 0),
+    localidad: $("ff_localidad") ? $("ff_localidad").value.trim() : "",
+    direccion: $("ff_direccion") ? $("ff_direccion").value.trim() : "",
+    telefono: $("ff_telefono") ? $("ff_telefono").value.trim() : "",
+    email: $("ff_email") ? $("ff_email").value.trim() : "",
+    sitio_web: $("ff_sitio_web") ? $("ff_sitio_web").value.trim() : "",
+    fecha_constitucion: $("ff_fecha_constitucion") ? $("ff_fecha_constitucion").value : "",
+    capacidad_maxima: num($("ff_capacidad_maxima") ? $("ff_capacidad_maxima").value : 0),
+    horario_cultos: $("ff_horario_cultos") ? $("ff_horario_cultos").value.trim() : "",
+    activo: ($("ff_activo") && $("ff_activo").checked) ? "S" : "N"
+  };
+  var btn = $("ff_guardar"); if (btn) { btn.disabled = true; btn.innerHTML = "<i class='bi bi-hourglass-split'></i> Guardando..."; }
+  api("/filiales/" + num(FILIAL.id), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+    .then(function(){
+      var file = $("ff_foto") && $("ff_foto").files ? $("ff_foto").files[0] : null;
+      if (!file) return null;
+      return fileToBase64(file).then(function(b64){ return api("/filiales/" + num(FILIAL.id) + "/foto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ foto: b64 }) }); });
+    }).then(function(){ toast("Filial actualizada", true); FILIAL.editando = false; return cargarFilialFicha(); })
+    .catch(function(e){ if (btn) { btn.disabled = false; btn.innerHTML = "<i class='bi bi-save'></i> Guardar cambios"; } if (msg) { msg.className = "ficha-msg err"; msg.textContent = "No se pudo guardar: " + errMsg(e); } });
 }
 
 function filialDocumentosHTML(d) {
