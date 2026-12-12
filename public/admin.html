@@ -1647,7 +1647,7 @@ function loadAnexos() {
       var respIds = rs.map(function(r){ return String(r.id_persona || ""); }).join(",");
       var btnV = "<button class='btn btn-o btn-sm' onclick='openAnexo(" + id + ")'><i class='bi bi-eye'></i> Ver anexo</button>";
       var btnFil = "<button class='btn btn-o btn-sm' onclick='openFilial(" + num(a.id_filial) + ")'><i class='bi bi-house'></i> Ver filial</button>";
-      var btnE = "<button class='btn btn-o btn-sm' onclick='openForm(\"anexos\"," + id + ")'>Editar</button>";
+      var btnE = "<button class='btn btn-o btn-sm' onclick='openAnexo(" + id + ",{editar:true})'>Editar</button>";
       var btnD = "<button class='btn btn-d btn-sm' onclick='delItem(\"anexos\"," + id + ")'>Eliminar</button>";
       h += "<tr data-fila='1' data-reg='" + esc(x.reg) + "' data-cab='" + esc(x.cab) + "' data-fil='" + esc(String(a.id_filial || "")) + "' data-prov='" + esc(x.prov) + "' data-resp='" + esc(respIds) + "'>" +
         "<td><a class='filial-link' href='#' onclick='openAnexo(" + id + ");return false;'><strong>" + esc(a.nombre || "-") + "</strong></a></td><td>" + esc(x.filial || "-") + "</td><td>" + esc(x.nombreCab || "-") + "</td><td>" + esc(x.reg || "-") + "</td>" +
@@ -7466,10 +7466,10 @@ function filialGuardarInline() {
 }
 
 var ANEXO = { id: 0, datos: null, editando: false };
-function openAnexo(id) {
+function openAnexo(id, opciones) {
   var aid = num(id);
   if (!aid) { toast("Anexo inválido", false); return; }
-  ANEXO.id = aid; ANEXO.datos = null; ANEXO.editando = false;
+  ANEXO.id = aid; ANEXO.datos = null; ANEXO.editando = !!(opciones && opciones.editar);
   goPageForzado("anexo");
   anexoCargar();
 }
@@ -7495,7 +7495,8 @@ function anexoRender() {
     "<div class='filial-meta' style='margin-top:6px'>" + (filialActivo(a.activo) ? "<span class='badge bg-g'>ACTIVO</span>" : "<span class='badge bg-r'>INACTIVO</span>") + "</div></div>" +
     "<div class='ficha-head-actions'><button class='btn btn-o' onclick='goPage(\"anexos\")'><i class='bi bi-arrow-left'></i> Volver</button>" +
     "<button class='btn btn-o' onclick='openFilial(" + num(a.id_filial) + ")'><i class='bi bi-house'></i> Ver filial</button>" +
-    "<button class='btn btn-p' onclick='anexoEditar()'><i class='bi bi-pencil'></i> Editar</button></div></div>";
+    "<button class='btn btn-p' onclick='anexoEditar()'><i class='bi bi-pencil'></i> Editar</button></div></div>" +
+    "<div id='anexoFotoBox' style='margin:10px 0'></div>";
   if (ANEXO.editando) h += anexoFormHTML(a); else {
     var datos = [["Nombre", a.nombre], ["Filial", a.filial_nombre || fil.nombre], ["Cabecera", cab.nombre], ["Provincia", a.provincia_nombre || fil.provincia_nombre], ["Localidad", a.localidad], ["Dirección", a.direccion], ["Teléfono", a.telefono], ["Email", a.email], ["Horario de reuniones", a.horario_reuniones], ["Capacidad", a.capacidad], ["Estado", filialActivo(a.activo) ? "Activo" : "Inactivo"]];
     h += "<div class='ficha-sec'><h3>Datos del anexo</h3><div class='ficha-grid'>";
@@ -7505,10 +7506,12 @@ function anexoRender() {
     h += "<div class='ficha-sec'><h3>Responsables (" + rs.length + ")</h3>" + (rs.length ? "<div class='ficha-tabla-wrap'><table><thead><tr><th>Persona</th><th>DNI</th><th>Cargo</th><th>Designación</th><th>Estado</th></tr></thead><tbody>" + rs.map(function(r){ return "<tr><td><strong>" + esc(r.persona_nombre || "-") + "</strong></td><td>" + esc(r.persona_dni || "-") + "</td><td>" + esc(r.cargo || "-") + "</td><td>" + esc(filialFecha(r.fecha_designacion)) + "</td><td>" + (filialActivo(r.activo) ? "<span class='badge bg-g'>Activo</span>" : "<span class='badge bg-r'>Inactivo</span>") + "</td></tr>"; }).join("") + "</tbody></table></div>" : "<div class='ficha-empty'>Sin responsables registrados.</div>") + "</div>";
   }
   $("anexoContenido").innerHTML = h;
+  anexoCargarFoto();
   if (ANEXO.editando) anexoCargarOpciones();
 }
 function anexoFormHTML(a) {
   return "<div class='ficha-sec'><h3>Editar anexo</h3><div class='ficha-grid'>" +
+    "<div class='fg ficha-fg-full'><label class='fl'>Foto del anexo</label><div style='display:flex;gap:12px;align-items:center;flex-wrap:wrap'><div style='width:180px;height:110px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center'><img id='anx_foto_prev' style='width:100%;height:100%;object-fit:cover'></div><div><input type='file' id='anx_foto' accept='image/*' class='fi' onchange='anexoPreviewFoto(this)'><div class='ficha-subtit' style='margin-top:6px'>Se guarda al confirmar.</div><button type='button' class='btn btn-d btn-sm' style='margin-top:6px' onclick='anexoQuitarFoto()'>Quitar foto</button></div></div></div>" +
     "<div class='fg'><label class='fl'>Nombre *</label><input class='fi' id='anx_nombre' value='" + esc(a.nombre || "") + "'></div>" +
     "<div class='fg'><label class='fl'>Filial</label><select class='fs' id='anx_id_filial'><option value=''>--</option></select></div>" +
     "<div class='fg'><label class='fl'>Provincia</label><select class='fs' id='anx_id_provincia'><option value=''>--</option></select></div>" +
@@ -7529,6 +7532,29 @@ function anexoCargarOpciones() {
     if (sp) { var hp = "<option value=''>--</option>"; provs.forEach(function(p){ hp += "<option value='" + num(p.id_provincia) + "'" + (num(p.id_provincia) === num(a.id_provincia) ? " selected" : "") + ">" + esc(p.nombre || "") + "</option>"; }); sp.innerHTML = hp; }
   }).catch(function(){});
 }
+function anexoCargarFoto() {
+  if (!ANEXO.id) return;
+  api("/anexos/" + num(ANEXO.id) + "/foto").then(function(r){
+    var box = $("anexoFotoBox"); if (!box) return;
+    var src = r && r.tiene_foto ? ("data:image/jpeg;base64," + String(r.foto || "")) : "";
+    if (!src) { box.innerHTML = ""; if ($("anx_foto_prev")) $("anx_foto_prev").src = ""; return; }
+    if ($("anx_foto_prev")) $("anx_foto_prev").src = src;
+    box.innerHTML = "<div class='ficha-sec' style='padding:10px'><h3 style='margin-bottom:8px'>Foto del anexo</h3><img src='" + src + "' style='max-width:260px;max-height:160px;border-radius:8px;object-fit:cover;border:1px solid var(--border)' alt='Foto anexo'></div>";
+  }).catch(function(){});
+}
+function anexoPreviewFoto(inp) {
+  var file = inp && inp.files && inp.files[0]; if (!file) return;
+  var fr = new FileReader();
+  fr.onload = function(){ var img = $("anx_foto_prev"); if (img) img.src = fr.result; };
+  fr.readAsDataURL(file);
+}
+function anexoQuitarFoto() {
+  if (!ANEXO.id) return;
+  api("/anexos/" + num(ANEXO.id) + "/foto", { method: "DELETE" })
+    .then(function(){ toast("Foto quitada", true); anexoCargarFoto(); })
+    .catch(function(e){ toast("No se pudo quitar la foto: " + errMsg(e), false); });
+}
+
 function anexoEditar() { ANEXO.editando = true; anexoRender(); }
 function anexoCancelar() { ANEXO.editando = false; anexoRender(); }
 function anexoGuardar() {
@@ -7537,6 +7563,11 @@ function anexoGuardar() {
   if (!nombre) { if (msg) { msg.className = "ficha-msg err"; msg.textContent = "Ingresá el nombre del anexo"; } return; }
   var data = { nombre: nombre, id_filial: num($("anx_id_filial") ? $("anx_id_filial").value : 0), id_provincia: num($("anx_id_provincia") ? $("anx_id_provincia").value : 0), localidad: $("anx_localidad") ? $("anx_localidad").value.trim() : "", direccion: $("anx_direccion") ? $("anx_direccion").value.trim() : "", telefono: $("anx_telefono") ? $("anx_telefono").value.trim() : "", email: $("anx_email") ? $("anx_email").value.trim() : "", horario_reuniones: $("anx_horario") ? $("anx_horario").value.trim() : "", capacidad: num($("anx_capacidad") ? $("anx_capacidad").value : 0), activo: ($("anx_activo") && $("anx_activo").checked) ? "S" : "N" };
   api("/anexos/" + num(ANEXO.id), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+    .then(function(){
+      var file = $("anx_foto") && $("anx_foto").files ? $("anx_foto").files[0] : null;
+      if (!file) return null;
+      return fileToBase64(file).then(function(b64){ return api("/anexos/" + num(ANEXO.id) + "/foto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ foto: b64 }) }); });
+    })
     .then(function(){ toast("Anexo actualizado", true); ANEXO.editando = false; ANEXO.datos = null; anexoCargar(); })
     .catch(function(e){ if (msg) { msg.className = "ficha-msg err"; msg.textContent = "No se pudo guardar: " + errMsg(e); } });
 }
