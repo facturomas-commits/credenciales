@@ -1700,7 +1700,7 @@ function loadObreros() {
       var resp = respDeFilial(f);
       var nombre = ((p.apellido || "").trim() ? (p.apellido + ", " + (p.nombre || "")) : (p.nombre || "")).trim();
       h += "<tr data-fila='1' data-prov='" + esc(f.provincia_nombre || "") + "' data-cab='" + esc(f.id_cabecera ? String(f.id_cabecera) : "") + "' data-fil='" + esc(idFil ? String(idFil) : "") + "' data-cargo='" + esc(o.tipo_obrero || "") + "' data-resp='" + esc(resp.id) + "'>" +
-        "<td><strong>" + esc(nombre || "-") + "</strong></td><td>" + esc(p.dni || "-") + "</td><td>" + esc(o.tipo_obrero || "-") + (pmap[String(p.dni || "")] ? "<div><span class='badge bg-a'>Solicitud N° " + num(pmap[String(p.dni || "")][0].numero_solicitud) + ": " + esc(pmap[String(p.dni || "")][0].ministerio_actual || "-") + " → " + esc(pmap[String(p.dni || "")][0].ministerio_autorizado || "-") + "</span></div>" : "") + "</td><td>" + esc(o.nivel_autorizacion || "-") + "</td>" +
+        "<td><strong>" + esc(nombre || "-") + "</strong></td><td>" + esc(p.dni || "-") + "</td><td>" + esc(o.tipo_obrero || "-") + (pmap[String(p.dni || "")] ? "<div><button class='badge bg-a' style='border:0;cursor:pointer' onclick='abrirAutorizacion(" + num(pmap[String(p.dni || "")][0].id_lote) + ")'>Solicitud N° " + num(pmap[String(p.dni || "")][0].numero_solicitud) + ": " + esc(pmap[String(p.dni || "")][0].ministerio_actual || "-") + " → " + esc(pmap[String(p.dni || "")][0].ministerio_autorizado || "-") + "</button></div>" : "") + "</td><td>" + esc(o.nivel_autorizacion || "-") + "</td>" +
         "<td>" + esc((o.filial && o.filial.nombre) || m.filial_nombre || "-") + "</td><td>" + esc(f.provincia_nombre || (o.filial && o.filial.provincia) || "-") + "</td>" +
         "<td>" + esc(resp.nombre || "-") + "</td><td>" + estadoBadge(o) + "</td>" +
         "<td>" + (p.id_persona ? "<button class='btn btn-o btn-sm' onclick='openFicha(" + num(p.id_persona) + ")'><i class='bi bi-pencil'></i> Ficha</button>" : "") + "</td></tr>";
@@ -2055,6 +2055,10 @@ function autEstadoBadge(e){
   var c = e === "SOLICITADA" ? "bg-a" : (e === "AUTORIZADA" ? "bg-b" : (e === "PARCIAL" ? "bg-a" : (e === "APLICADA" ? "bg-g" : (e === "HISTORICA" ? "bg-p" : "bg-r"))));
   return "<span class='badge " + c + "'>" + autEsc(e) + "</span>";
 }
+function abrirAutorizacion(id) {
+  AUT.verId = num(id);
+  goPage("autorizaciones");
+}
 function loadAutorizaciones() {
   var el = $("ld-autorizaciones");
   api("/autorizaciones").then(function(list){
@@ -2071,6 +2075,7 @@ function loadAutorizaciones() {
       h += "<tr><td><strong>" + num(x.numero_solicitud) + "</strong></td><td>" + autEsc(x.fecha_carga || "-") + "</td><td>" + autEsc(x.archivo || "-") + "</td><td>" + autEsc(x.filial_nombre || "-") + (x.responsable_nombre ? "<br><small>Resp: " + autEsc(x.responsable_nombre) + "</small>" : "") + "</td><td>" + autEsc(x.cargado_por || "-") + "</td><td>" + autEstadoBadge(est) + "</td><td>" + num(x.total) + "</td><td>" + (num(x.alertas) ? "<span class='badge bg-a'>" + num(x.alertas) + "</span>" : "0") + "</td><td>" + autEsc(x.fecha_autorizacion || "-") + "</td><td>" + acc + "</td></tr>";
     });
     el.innerHTML = h + "</tbody></table></div></div>";
+    if (AUT.verId) { var vid = AUT.verId; AUT.verId = 0; setTimeout(function(){ autVer(vid); }, 80); }
   }).catch(function(e){ el.innerHTML = "<div class='ld'>Error: " + errMsg(e) + "</div>"; });
 }
 function autNuevaPlanilla() {
