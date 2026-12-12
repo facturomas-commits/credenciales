@@ -3999,7 +3999,7 @@ function fichaHeaderHTML(p, d) {
   if (p.ministerio) sub.push("Ministerio: " + esc(p.ministerio));
   if (d.es_obrero || (parseInt(d.id_obrero_activo, 10) || 0) > 0) sub.push("Obrero");
   if (!sub.length) sub.push(FICHA.nuevo ? "Alta de persona" : "Sin datos de contacto");
-  var foto = fichaFotoSrc(p.foto_base64);
+  var foto = fichaFotoSrc(p.foto_base64 || (d && d.foto_credencial) || "");
   var ini = String((p.nombre || "")).charAt(0) + String((p.apellido || "")).charAt(0);
   ini = ini.toUpperCase() || "?";
   var avatar = foto
