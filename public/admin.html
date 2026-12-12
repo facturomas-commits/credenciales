@@ -2076,11 +2076,35 @@ function loadAutorizaciones() {
 function autNuevaPlanilla() {
   var el = $("ld-autorizaciones");
   el.innerHTML = "<div class='page-head'><div class='ph-icon'><i class='bi bi-upload'></i></div><div><h2>Nueva planilla</h2><div class='ph-sub'>Foto, PDF, Excel o CSV. La IA extrae las filas y cruza los DNI.</div></div><div class='page-head-actions'><button class='btn btn-o btn-sm' onclick='loadAutorizaciones()'><i class='bi bi-arrow-left'></i> Volver</button></div></div>" +
-    "<div class='ficha-sec'><h3>Archivo</h3><input type='file' id='autFile' class='fi' accept='.jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,.csv'><div class='ficha-msg info' id='autMsg' style='margin-top:8px'>Seleccioná la planilla.</div></div>" +
+    "<div class='ficha-sec'><h3>Archivo o captura</h3><input type='file' id='autFile' class='fi' accept='.jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,.csv'>" +
+    "<div id='autPaste' tabindex='0' contenteditable='false' style='margin-top:8px;border:1px dashed rgba(99,102,241,.5);border-radius:10px;padding:12px;text-align:center;color:var(--text2);font-size:12px;cursor:text'><i class='bi bi-clipboard-image'></i> También podés pegar una captura aquí con <b>Ctrl+V</b></div>" +
+    "<div class='ficha-msg info' id='autMsg' style='margin-top:8px'>Seleccioná la planilla o pegá una captura.</div></div>" +
     "<div id='autPreview'></div>";
   var inp = $("autFile");
   if (inp) inp.addEventListener("change", autLeerArchivo);
 }
+function autPegarImagen(ev) {
+  if (typeof paginaActiva === "function" && paginaActiva() !== "autorizaciones") return;
+  if (!document.getElementById("autPaste")) return;
+  var items = (ev.clipboardData && ev.clipboardData.items) || [];
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].type && items[i].type.indexOf("image/") === 0) {
+      ev.preventDefault();
+      var f = items[i].getAsFile();
+      if (!f) continue;
+      AUT.archivo = f.name || ("captura_" + Date.now() + ".png");
+      AUT.tipo = "IMAGEN";
+      autMsg("Procesando captura pegada...", "info");
+      var fr = new FileReader();
+      fr.onload = function(){ autAnalizarImagen(String(fr.result).split(",")[1] || "", AUT.archivo); };
+      fr.readAsDataURL(f);
+      return;
+    }
+  }
+  autMsg("El portapapeles no contiene una imagen. Copiá una captura de la planilla.", "warn");
+}
+document.addEventListener("paste", autPegarImagen);
+
 function autMsg(txt, tipo) { var m = $("autMsg"); if (m) { m.className = "ficha-msg " + (tipo || "info"); m.textContent = txt || ""; } }
 function autLeerArchivo(ev) {
   var f = ev.target.files && ev.target.files[0];
