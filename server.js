@@ -172,7 +172,7 @@ const OCR_ADMIN_TOKEN = process.env.OCR_ADMIN_TOKEN || 'TEADEM-OCR-ADMIN-2026';
 
 async function remoteOcrConfig(method, body) {
   const r = await fetch(OCR_REMOTE_URL + '/api/admin/config', {
-    method,
+    method: method === 'PUT' ? 'POST' : method,
     headers: { 'Content-Type': 'application/json', 'X-OCR-Admin': OCR_ADMIN_TOKEN },
     body: body ? JSON.stringify(body) : undefined
   });
