@@ -856,7 +856,7 @@ function mostrarListaArchivos(list){
 function extraerIADeArchivo(archivo){
   q("personaData").innerHTML="<div class='text-muted small'><i class='bi bi-stars'></i> Analizando imagen con IA...</div>";
   api("/personas/extraer-ia/"+archivo).then(function(p){
-    p.nuevo=true;p.origen="OCR";
+    p.nuevo=true;if(!p.origen)p.origen="OCR";
     p.archivo_origen=decodeURIComponent(archivo);
     if(p.dni)p.dni=p.dni.replace(/\./g,"").trim();
     if(!p.provincia_nombre&&p.provincia)p.provincia_nombre=p.provincia;
@@ -865,7 +865,7 @@ function extraerIADeArchivo(archivo){
     q("dniInp").value=p.dni||"";
     mostrarPersona(p);
     q("personaData").insertAdjacentHTML("beforeend",
-      "<div class='alert alert-info small mt-2'>Datos extra&iacute;dos por IA desde <b>"+esc(p.archivo_origen)+"</b>. <button class='btn btn-success btn-sm' onclick='guardarDesdeIA()'><i class='bi bi-check-lg'></i> Cargar como nueva persona</button></div>");
+      "<div class='alert alert-info small mt-2'>Datos extra&iacute;dos por " + (p.origen === "OCR_LOCAL" ? "OCR local" : "IA") + " desde <b>"+esc(p.archivo_origen)+"</b>. <button class='btn btn-success btn-sm' onclick='guardarDesdeIA()'><i class='bi bi-check-lg'></i> Cargar como nueva persona</button></div>");
     q("estadoData").innerHTML="";q("botonesData").innerHTML="";q("previewBox").style.display="none";
   }).catch(function(e){
     q("personaData").innerHTML="<div class='text-danger small'>"+esc(e.message)+"</div>";
