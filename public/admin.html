@@ -590,6 +590,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
     <div class="nav-item" data-p="usuarios"><i class="bi bi-person-badge"></i>Usuarios</div>
     <div class="nav-item" data-p="accesos"><i class="bi bi-shield-lock"></i>Accesos</div>
     <div class="nav-item" data-p="roles"><i class="bi bi-key"></i>Roles</div>
+    <div class="nav-item" data-p="ocr-config"><i class="bi bi-gear"></i>Configuración OCR</div>
   </div>
 </div>
 </nav></aside>
@@ -640,6 +641,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 <div id="credListadoContenido"><div class="ld" id="ld-listado-cred"><i class="bi bi-arrow-repeat"></i> Cargando listado...</div></div>
 </div>
 </div>
+<div class="page" id="pg-ocr-config"><div id="ocrConfigContenido"><div class="ld"><i class="bi bi-arrow-repeat"></i> Cargando configuración...</div></div></div>
 <div class="page" id="pg-usuarios"><div class="ld" id="ld-usuarios"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 <div class="page" id="pg-roles"><div class="ld" id="ld-roles"><i class="bi bi-arrow-repeat"></i> Cargando...</div></div>
 
@@ -785,6 +787,7 @@ function api(path, opt) {
 var SESSION_KEY = "teadem_sesion_v1";
 var USUARIO_NOMBRE = "";
 var USUARIO_SUPER = false;
+var USUARIO_ID = 0;
 var USUARIO_ALCANCES = [];
 function tokenUsuarioId(tok) {
   try {
@@ -818,6 +821,7 @@ function aplicarPermisosMenu() {
     var p = el.getAttribute("data-p");
     var ocultar = ocultos.indexOf(p) >= 0 && !USUARIO_SUPER;
     if (p === "cabeceras" && !tieneCab) ocultar = true;
+    if (p === "ocr-config" && USUARIO_ID !== 1 && USUARIO_ID !== 2) ocultar = true;
     el.style.display = ocultar ? "none" : "";
   });
   document.querySelectorAll(".nav-group").forEach(function(g) {
@@ -909,6 +913,7 @@ function restaurarSesion() {
   NIVEL = num(s.nivel);
   USUARIO_NOMBRE = s.nombre || "";
   USUARIO_SUPER = !!s.superadmin;
+  USUARIO_ID = tokenUsuarioId(s.token);
   USUARIO_ALCANCES = s.alcances || [];
   actualizarNavUsuario();
   aplicarPermisosMenu();
@@ -1014,6 +1019,7 @@ function doLogin() {
       NIVEL = num(d.nivel_maximo);
       USUARIO_NOMBRE = d.nombre_completo || d.nombre_usuario || d.email || "";
       USUARIO_SUPER = !!d.es_superadmin;
+      USUARIO_ID = tokenUsuarioId(d.token);
       USUARIO_ALCANCES = d.alcances || [];
       actualizarNavUsuario();
       guardarSesion();
@@ -1176,7 +1182,7 @@ function goPageForzado(pg) {
     anexos: loadAnexos, documentos: loadDocumentos, personas: loadPersonas, miembros: loadMiembros,
     obreros: loadObreros, autorizaciones: loadAutorizaciones, ministerios: loadMinisterios,
     "resp-filial": loadRespFilial, "resp-anexo": loadRespAnexo, reportes: loadReportes, solicitudes: loadSolicitudes, "listado-cred": loadListadoCred, ciudades: loadCiudades,
-    usuarios: loadUsuarios, roles: loadRoles, accesos: loadAccesos, recibos: cargarSeccionRecibos
+    usuarios: loadUsuarios, roles: loadRoles, "ocr-config": loadOcrConfig, accesos: loadAccesos, recibos: cargarSeccionRecibos
   };
   if (L[pg]) L[pg]();
 }
@@ -1896,6 +1902,54 @@ function loadDocumentos() {
 function openDocumentoForm(id, preset) {
   window._volverDocumentoFilial = (preset && preset.volverFilial) ? num(FILIAL.id) : 0;
   openForm("documentos", id, preset);
+}
+
+function adminNode(path, opt) {
+  opt = opt || {};
+  opt.headers = opt.headers || {};
+  if (TOKEN) opt.headers["Authorization"] = "Bearer " + TOKEN;
+  return fetch(path, opt).then(function(r){
+    return r.text().then(function(t){
+      var d = null; try { d = JSON.parse(t); } catch (e) {}
+      if (!r.ok) throw new Error((d && d.error) || t || ("HTTP " + r.status));
+      return d;
+    });
+  });
+}
+function loadOcrConfig() {
+  var box = $("ocrConfigContenido");
+  if (!box) return;
+  box.innerHTML = "<div class='ld'><i class='bi bi-arrow-repeat'></i> Cargando configuración...</div>";
+  adminNode("/admin-api/ocr-config").then(function(d){
+    var parser = JSON.stringify(d.parser_config || {}, null, 2);
+    box.innerHTML = "<div class='card'><div class='tbl-h'><h3>Configuración OCR / IA</h3><span class='badge bg-b'>Solo Chagas y Barboza</span></div>" +
+      "<div style='padding:16px'>" +
+      "<div class='ficha-sec'><h3>Inteligencia artificial</h3><label class='ficha-check' style='display:flex;gap:8px;align-items:center;margin-bottom:10px'><input type='checkbox' id='ocrIaOn'" + (d.ia_habilitada ? " checked" : "") + "> Usar IA como respaldo del OCR local</label>" +
+      "<div class='fg' style='max-width:520px'><label class='fl'>API key de IA " + (d.api_key_configurada ? "(configurada · ••••" + esc(d.api_key_final) + ")" : "(sin configurar)") + "</label>" +
+      "<input class='fi' type='password' id='ocrApiKey' placeholder='Dejar vacío para conservar la actual'></div>" +
+      "<div class='ficha-acciones'><button class='btn btn-p' onclick='guardarOcrConfig()'><i class='bi bi-save'></i> Guardar configuración</button>" +
+      "<button class='btn btn-d' onclick='eliminarApiKeyOcr()'><i class='bi bi-trash'></i> Eliminar API key</button></div></div>" +
+      "<div class='ficha-sec'><h3>Parser OCR</h3><div class='muted' style='margin-bottom:8px'>Etiquetas y configuración que usa el parser local.</div>" +
+      "<textarea class='fi' id='ocrParserJson' style='height:360px;font-family:Consolas,monospace;font-size:12px'>" + esc(parser) + "</textarea></div>" +
+      "<div class='ficha-msg' id='ocrCfgMsg'></div></div></div>";
+  }).catch(function(e){ box.innerHTML = "<div class='ficha-sec'><h3>Configuración OCR</h3><div class='ficha-msg err'>" + errMsg(e) + "</div></div>"; });
+}
+function guardarOcrConfig() {
+  var msg = $("ocrCfgMsg"), parser = null;
+  try { parser = JSON.parse($("ocrParserJson").value); }
+  catch (e) { if (msg) { msg.className = "ficha-msg err"; msg.textContent = "JSON del parser inválido: " + e.message; } return; }
+  var body = { ia_habilitada: !!($("ocrIaOn") && $("ocrIaOn").checked), parser_config: parser };
+  var key = $("ocrApiKey") ? $("ocrApiKey").value.trim() : "";
+  if (key) body.api_key = key;
+  if (msg) { msg.className = "ficha-msg info"; msg.textContent = "Guardando..."; }
+  adminNode("/admin-api/ocr-config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(function(){ if (msg) { msg.className = "ficha-msg ok"; msg.textContent = "Configuración guardada."; } loadOcrConfig(); })
+    .catch(function(e){ if (msg) { msg.className = "ficha-msg err"; msg.textContent = "No se pudo guardar: " + e.message; } });
+}
+function eliminarApiKeyOcr() {
+  adminNode("/admin-api/ocr-config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eliminar_api_key: true }) })
+    .then(function(){ toast("API key eliminada", true); loadOcrConfig(); })
+    .catch(function(e){ toast("No se pudo eliminar: " + errMsg(e), false); });
 }
 
 function loadMinisterios() { loadList("ministerios", "Ministerios", ["nombre"], ["Nombre"], "id", false); }

@@ -94,6 +94,117 @@ function handleProxyError(err, req, res) {
 }
 
 // 2) Todo lo demas (personas, credenciales, usuarios, filiales, ...) -> backend Horse
+
+// ---- Configuracion OCR/IA (solo usuarios 1 y 2: Chagas / Barboza) ----
+const OCR_CONFIG_FILE = 'D:\\Coequip\\ocr_local\\parser_config.json';
+const APP_CONFIG_FILE = path.join(__dirname, '..', 'Teadem_sis', 'ServidorTEADEM', 'Win32', 'Debug', 'config.ini');
+const APP_CONFIG_FILE_ALT = 'D:\\Teadem_sis\\ServidorTEADEM\\Win32\\Debug\\config.ini';
+
+function leerIni(texto, seccion, clave, defecto) {
+  const lineas = String(texto || '').split(/\r?\n/);
+  let actual = '';
+  for (const linea of lineas) {
+    const sec = linea.match(/^\s*\[([^\]]+)\]\s*$/);
+    if (sec) { actual = sec[1].trim().toLowerCase(); continue; }
+    if (actual !== seccion.toLowerCase()) continue;
+    const i = linea.indexOf('=');
+    if (i < 0) continue;
+    if (linea.slice(0, i).trim().toLowerCase() === clave.toLowerCase()) return linea.slice(i + 1).trim();
+  }
+  return defecto;
+}
+
+function setIni(texto, seccion, clave, valor) {
+  const lineas = String(texto || '').replace(/\r\n/g, '\n').split('\n');
+  let inicio = -1;
+  let fin = lineas.length;
+  let encontrado = -1;
+  for (let i = 0; i < lineas.length; i++) {
+    const sec = lineas[i].match(/^\s*\[([^\]]+)\]\s*$/);
+    if (sec) {
+      if (inicio >= 0) { fin = i; break; }
+      if (sec[1].trim().toLowerCase() === seccion.toLowerCase()) inicio = i;
+    }
+  }
+  if (inicio >= 0) {
+    for (let i = inicio + 1; i < fin; i++) {
+      const j = lineas[i].indexOf('=');
+      if (j >= 0 && lineas[i].slice(0, j).trim().toLowerCase() === clave.toLowerCase()) { encontrado = i; break; }
+    }
+    if (encontrado >= 0) lineas[encontrado] = clave + '=' + valor;
+    else lineas.splice(fin, 0, clave + '=' + valor);
+  } else {
+    lineas.push('', '[' + seccion + ']', clave + '=' + valor);
+  }
+  return lineas.join('\r\n');
+}
+
+function rutaConfigApp() {
+  return fs.existsSync(APP_CONFIG_FILE_ALT) ? APP_CONFIG_FILE_ALT : APP_CONFIG_FILE;
+}
+
+function enviarJson(res, code, obj) {
+  res.status(code).type('application/json').send(JSON.stringify(obj));
+}
+
+async function usuarioOcrPermitido(req) {
+  const auth = String(req.headers.authorization || '');
+  if (!auth.startsWith('Bearer ')) return 0;
+  let uid = 0;
+  try {
+    const p = auth.slice(7).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    uid = Number(JSON.parse(Buffer.from(p, 'base64').toString('utf8')).usuario_id) || 0;
+  } catch (e) { return 0; }
+  if (uid !== 1 && uid !== 2) return 0;
+  try {
+    const r = await fetch(BACKEND_URL + '/usuarios/' + uid + '/accesos', { headers: { Authorization: auth } });
+    if (!r.ok) return 0;
+    const d = await r.json();
+    if (!d || !d.es_superadmin) return 0;
+    return uid;
+  } catch (e) { return 0; }
+}
+
+app.use('/admin-api', express.json({ limit: '2mb' }));
+
+app.get('/admin-api/ocr-config', async (req, res) => {
+  const uid = await usuarioOcrPermitido(req);
+  if (!uid) return enviarJson(res, 403, { error: 'Solo Chagas o Barboza pueden ver esta configuración' });
+  try {
+    let parser = {};
+    if (fs.existsSync(OCR_CONFIG_FILE)) {
+      try { parser = JSON.parse(fs.readFileSync(OCR_CONFIG_FILE, 'utf8')); } catch (e) { parser = {}; }
+    }
+    const ini = fs.existsSync(rutaConfigApp()) ? fs.readFileSync(rutaConfigApp(), 'utf8') : '';
+    const key = leerIni(ini, 'DeepSeek', 'ApiKey', '');
+    enviarJson(res, 200, {
+      ia_habilitada: leerIni(ini, 'IA', 'Habilitada', 'S').toUpperCase() === 'S',
+      api_key_configurada: !!key,
+      api_key_final: key.length > 4 ? key.slice(-4) : '',
+      ocr_url: leerIni(ini, 'OCRLocal', 'Url', 'http://127.0.0.1:3400'),
+      parser_config: parser
+    });
+  } catch (e) { enviarJson(res, 500, { error: e.message }); }
+});
+
+app.put('/admin-api/ocr-config', async (req, res) => {
+  const uid = await usuarioOcrPermitido(req);
+  if (!uid) return enviarJson(res, 403, { error: 'Solo Chagas o Barboza pueden modificar esta configuración' });
+  try {
+    const data = req.body || {};
+    if (data.parser_config && typeof data.parser_config === 'object') {
+      fs.writeFileSync(OCR_CONFIG_FILE, JSON.stringify(data.parser_config, null, 2), 'utf8');
+    }
+    const ruta = rutaConfigApp();
+    let ini = fs.existsSync(ruta) ? fs.readFileSync(ruta, 'utf8') : '';
+    ini = setIni(ini, 'IA', 'Habilitada', data.ia_habilitada === false ? 'N' : 'S');
+    if (data.eliminar_api_key === true) ini = setIni(ini, 'DeepSeek', 'ApiKey', '');
+    else if (String(data.api_key || '').trim() !== '') ini = setIni(ini, 'DeepSeek', 'ApiKey', String(data.api_key).trim());
+    fs.writeFileSync(ruta, ini, 'utf8');
+    enviarJson(res, 200, { ok: true });
+  } catch (e) { enviarJson(res, 500, { error: e.message }); }
+});
+
 app.use(createProxyMiddleware({
   target: BACKEND_URL,
   changeOrigin: true,
