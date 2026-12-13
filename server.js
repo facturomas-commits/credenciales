@@ -167,42 +167,41 @@ async function usuarioOcrPermitido(req) {
 
 app.use('/admin-api', express.json({ limit: '2mb' }));
 
+const OCR_REMOTE_URL = (process.env.OCR_REMOTE_URL || 'http://172.168.20.183:3400').replace(/\/$/, '');
+const OCR_ADMIN_TOKEN = process.env.OCR_ADMIN_TOKEN || 'TEADEM-OCR-ADMIN-2026';
+
+async function remoteOcrConfig(method, body) {
+  const r = await fetch(OCR_REMOTE_URL + '/api/admin/config', {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-OCR-Admin': OCR_ADMIN_TOKEN },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const text = await r.text();
+  let data = null;
+  try { data = JSON.parse(text); } catch (e) {}
+  if (!r.ok) throw new Error((data && data.error) || text || ('OCR HTTP ' + r.status));
+  return data;
+}
+
 app.get('/admin-api/ocr-config', async (req, res) => {
   const uid = await usuarioOcrPermitido(req);
   if (!uid) return enviarJson(res, 403, { error: 'Solo Chagas o Barboza pueden ver esta configuración' });
   try {
-    let parser = {};
-    if (fs.existsSync(OCR_CONFIG_FILE)) {
-      try { parser = JSON.parse(fs.readFileSync(OCR_CONFIG_FILE, 'utf8')); } catch (e) { parser = {}; }
-    }
-    const ini = fs.existsSync(rutaConfigApp()) ? fs.readFileSync(rutaConfigApp(), 'utf8') : '';
-    const key = leerIni(ini, 'DeepSeek', 'ApiKey', '');
-    enviarJson(res, 200, {
-      ia_habilitada: leerIni(ini, 'IA', 'Habilitada', 'S').toUpperCase() === 'S',
-      api_key_configurada: !!key,
-      api_key_final: key.length > 4 ? key.slice(-4) : '',
-      ocr_url: leerIni(ini, 'OCRLocal', 'Url', 'http://127.0.0.1:3400'),
-      parser_config: parser
-    });
-  } catch (e) { enviarJson(res, 500, { error: e.message }); }
+    enviarJson(res, 200, await remoteOcrConfig('GET'));
+  } catch (e) {
+    enviarJson(res, 502, { error: 'No se pudo contactar el OCR local: ' + e.message });
+  }
 });
 
 app.put('/admin-api/ocr-config', async (req, res) => {
   const uid = await usuarioOcrPermitido(req);
   if (!uid) return enviarJson(res, 403, { error: 'Solo Chagas o Barboza pueden modificar esta configuración' });
   try {
-    const data = req.body || {};
-    if (data.parser_config && typeof data.parser_config === 'object') {
-      fs.writeFileSync(OCR_CONFIG_FILE, JSON.stringify(data.parser_config, null, 2), 'utf8');
-    }
-    const ruta = rutaConfigApp();
-    let ini = fs.existsSync(ruta) ? fs.readFileSync(ruta, 'utf8') : '';
-    ini = setIni(ini, 'IA', 'Habilitada', data.ia_habilitada === false ? 'N' : 'S');
-    if (data.eliminar_api_key === true) ini = setIni(ini, 'DeepSeek', 'ApiKey', '');
-    else if (String(data.api_key || '').trim() !== '') ini = setIni(ini, 'DeepSeek', 'ApiKey', String(data.api_key).trim());
-    fs.writeFileSync(ruta, ini, 'utf8');
+    await remoteOcrConfig('PUT', req.body || {});
     enviarJson(res, 200, { ok: true });
-  } catch (e) { enviarJson(res, 500, { error: e.message }); }
+  } catch (e) {
+    enviarJson(res, 502, { error: 'No se pudo guardar en el OCR local: ' + e.message });
+  }
 });
 
 app.use(createProxyMiddleware({
