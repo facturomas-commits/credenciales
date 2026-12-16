@@ -2582,16 +2582,19 @@ function loadRenovaciones() {
     list = Array.isArray(list) ? list : [];
     var h = "<div class='page-head'><div class='ph-icon'><i class='bi bi-arrow-repeat'></i></div><div><h2>Renovaciones</h2><div class='ph-sub'>Pedidos de renovación de credencial sin cambio de ministerio</div></div>" +
       "<div class='page-head-actions'><button class='btn btn-p btn-sm' onclick='renovNueva()'><i class='bi bi-plus-lg'></i> Nueva renovación</button></div></div>";
-    h += "<div class='tbl'><div class='tbl-h'><h3>Solicitudes (" + list.length + ")</h3></div><div style='overflow-x:auto'><table><thead><tr><th>N°</th><th>Fecha</th><th>Persona</th><th>DNI</th><th>Imputación</th><th>Cargó</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>";
-    if (!list.length) h += "<tr><td colspan='8'><div class='ficha-empty'><i class='bi bi-inbox'></i>Sin renovaciones cargadas.</div></td></tr>";
+    h += "<div class='tbl'><div class='tbl-h'><h3>Solicitudes (" + list.length + ")</h3></div><div style='overflow-x:auto'><table><thead><tr><th>N°</th><th>Fecha</th><th>Apellido</th><th>Nombre</th><th>Ministerio</th><th>Filial</th><th>Cargó</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>";
+    if (!list.length) h += "<tr><td colspan='9'><div class='ficha-empty'><i class='bi bi-inbox'></i>Sin renovaciones cargadas.</div></td></tr>";
     list.forEach(function(x){
       var est = String(x.estado || "").toUpperCase();
       var acc = "";
       if (USUARIO_SUPER && est !== "APLICADA" && est !== "ANULADA") acc += "<button class='btn btn-o btn-sm' onclick='renovAnular(" + num(x.id_lote) + ")'><i class='bi bi-x-lg'></i> Anular</button>";
-      h += "<tr><td><strong>" + num(x.numero_solicitud) + "</strong></td><td>" + autEsc(x.fecha_carga || x.fecha_solicitud || "-") + "</td>" +
-        "<td>" + autEsc(x.persona_nombre || "-") + "</td><td>" + autEsc(x.persona_dni || "-") + "</td>" +
-        "<td>" + autEsc(x.cabecera_nombre || "-") + " / " + autEsc(x.filial_nombre || "-") + "</td>" +
-        "<td>" + autEsc(x.cargado_por || "-") + "</td><td>" + autEstadoBadge(est) + "</td><td>" + (acc || "-") + "</td></tr>";
+      var ps = (Array.isArray(x.personas) && x.personas.length) ? x.personas : [{ apellido: "", nombre: x.persona_nombre || "-", ministerio: "", filial_nombre: x.filial_nombre || "-" }];
+      ps.forEach(function(per, idx){
+        h += "<tr><td><strong>" + num(x.numero_solicitud) + "</strong></td><td>" + autEsc(x.fecha_carga || x.fecha_solicitud || "-") + "</td>" +
+          "<td>" + autEsc(per.apellido || "-") + "</td><td>" + autEsc(per.nombre || "-") + "</td>" +
+          "<td>" + autEsc(per.ministerio || "-") + "</td><td>" + autEsc(per.filial_nombre || "-") + "</td>" +
+          "<td>" + autEsc(x.cargado_por || "-") + "</td><td>" + autEstadoBadge(est) + "</td><td>" + (idx === 0 ? (acc || "-") : "") + "</td></tr>";
+      });
     });
     h += "</tbody></table></div></div>";
     el.innerHTML = h;
@@ -2604,12 +2607,13 @@ function renovAnular(id) {
 }
 function renovNueva() {
   var el = $("ld-renovaciones");
-  RENOV.persona = null; RENOV.filiales = [];
+  RENOV.persona = null; RENOV.personas = []; RENOV.filiales = [];
   el.innerHTML = "<div class='page-head'><div class='ph-icon'><i class='bi bi-arrow-repeat'></i></div><div><h2>Nueva renovación</h2><div class='ph-sub'>No requiere planilla ni cambio de ministerio</div></div><div class='page-head-actions'><button class='btn btn-o btn-sm' onclick='loadRenovaciones()'><i class='bi bi-arrow-left'></i> Volver</button></div></div>" +
     "<div class='ficha-sec'><h3>Datos de la renovación</h3><div class='ficha-grid'>" +
     "<div class='fg'><label class='fl'>Cabecera *</label><select class='fs' id='renovCabecera'></select></div>" +
     "<div class='fg'><label class='fl'>Filial *</label><select class='fs' id='renovFilial'></select></div>" +
-    "<div class='fg fg-full'><label class='fl'>Persona a renovar *</label><input class='fi' id='renovBuscar' placeholder='Apellido, nombre o DNI' autocomplete='off'><div id='renovResultados' style='margin-top:6px'></div><div id='renovPersona' class='ficha-msg info' style='margin-top:8px'>Buscá y elegí la persona.</div></div>" +
+    "<div class='fg fg-full'><label class='fl'>Agregar persona a renovar *</label><input class='fi' id='renovBuscar' placeholder='Apellido, nombre o DNI' autocomplete='off'><div id='renovResultados' style='margin-top:6px'></div><div id='renovPersona' class='ficha-msg info' style='margin-top:8px'>Buscá y agregá las personas a renovar.</div></div>" +
+    "<div class='fg fg-full'><label class='fl'>Personas incluidas</label><div id='renovLista'></div></div>" +
     "<div class='fg fg-full'><label class='fl'>Observación</label><input class='fi' id='renovObs' placeholder='Opcional'></div>" +
     "</div><div class='ficha-acciones'><button class='btn btn-p' onclick='renovGuardar()'><i class='bi bi-send'></i> Enviar solicitud de renovación</button></div></div>";
   var inp = $("renovBuscar");
@@ -2618,6 +2622,7 @@ function renovNueva() {
     inp.oninput = function(){ clearTimeout(t); var q = inp.value.trim(); if (q.length < 2) { $("renovResultados").innerHTML = ""; return; } t = setTimeout(function(){ renovBuscarPersona(q); }, 250); };
   }
   renovCargarDestino();
+  renovRenderLista();
 }
 function renovCargarDestino() {
   api("/filiales?incluir_inactivos=1").then(function(fils){
@@ -2658,21 +2663,42 @@ function renovBuscarPersona(q) {
 }
 function renovElegirPersonaPorIdx(idx) {
   var p = (window._renovResultados || [])[idx];
-  if (p) renovElegirPersona({ id_persona: p.id_persona, apellido: p.apellido || "", nombre: p.nombre || "", dni: p.dni || "" });
+  if (p) renovElegirPersona({ id_persona: p.id_persona, apellido: p.apellido || "", nombre: p.nombre || "", dni: p.dni || "", ministerio: p.ministerio || "", filial_nombre: p.filial_nombre || "", id_filial: p.id_filial || 0 });
 }
 function renovElegirPersona(p) {
   if (!p || !p.dni) return;
-  RENOV.persona = p;
+  RENOV.personas = RENOV.personas || [];
+  if (!RENOV.personas.some(function(x){ return String(x.dni) === String(p.dni); })) RENOV.personas.push(p);
   var nom = ((p.apellido || "") + ", " + (p.nombre || "")).replace(/^, /, "").trim();
   $("renovResultados").innerHTML = "";
   $("renovBuscar").value = "";
-  $("renovPersona").innerHTML = "<i class='bi bi-check-circle'></i> Persona seleccionada: <b>" + esc(nom) + "</b> · DNI " + esc(p.dni) + " <button class='btn btn-o btn-sm' onclick='RENOV.persona=null;document.getElementById(\"renovPersona\").textContent=\"Buscá y elegí la persona.\"'>Quitar</button>";
+  $("renovPersona").innerHTML = "<i class='bi bi-check-circle'></i> Agregada: <b>" + esc(nom) + "</b> · DNI " + esc(p.dni);
+  var inp = $("renovBuscar"); if (inp) inp.focus();
+  renovRenderLista();
+}
+function renovRenderLista() {
+  var box = $("renovLista");
+  if (!box) return;
+  var ps = RENOV.personas || [];
+  if (!ps.length) { box.innerHTML = "<div class='ficha-msg info'>Todavía no agregaste personas.</div>"; return; }
+  var h = "<div style='overflow-x:auto'><table><thead><tr><th>#</th><th>Apellido</th><th>Nombre</th><th>Ministerio</th><th>Filial</th><th></th></tr></thead><tbody>";
+  ps.forEach(function(p, i){
+    h += "<tr><td>" + (i + 1) + "</td><td>" + esc(p.apellido || "-") + "</td><td>" + esc(p.nombre || "-") + "</td><td>" + esc(p.ministerio || "-") + "</td><td>" + esc(p.filial_nombre || "-") + "</td>" +
+      "<td><button type='button' class='btn btn-d btn-sm' onclick='renovQuitarPersona(" + i + ")'><i class='bi bi-x-lg'></i></button></td></tr>";
+  });
+  h += "</tbody></table></div>";
+  box.innerHTML = h;
+}
+function renovQuitarPersona(i) {
+  RENOV.personas = RENOV.personas || [];
+  RENOV.personas.splice(i, 1);
+  renovRenderLista();
 }
 function renovGuardar() {
   var sf = $("renovFilial"), sc = $("renovCabecera");
-  if (!RENOV.persona || !RENOV.persona.dni) { toast("Elegí la persona a renovar", false); return; }
+  var ps = RENOV.personas || [];
+  if (!ps.length) { toast("Agregá al menos una persona a renovar", false); return; }
   if (!sf || !sf.value) { toast("Elegí la filial", false); return; }
-  var p = RENOV.persona;
   var body = {
     archivo: "Renovación", tipo_archivo: "RENOVACION", archivo_guardado: "",
     fecha_solicitud: new Date().toISOString().slice(0, 10),
@@ -2680,7 +2706,7 @@ function renovGuardar() {
     es_historica: false,
     id_cabecera: sc ? num(sc.value) : 0,
     id_filial: num(sf.value),
-    filas: [{ dni: p.dni, apellido: p.apellido || "", nombre: p.nombre || "", ministerio: "" }]
+    filas: ps.map(function(p){ return { dni: p.dni, apellido: p.apellido || "", nombre: p.nombre || "", ministerio: "" }; })
   };
   api("/autorizaciones", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then(function(r){ toast("Renovación N° " + num(r && r.numero_solicitud) + " cargada", true); loadRenovaciones(); })
