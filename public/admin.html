@@ -789,6 +789,7 @@ function api(path, opt) {
 var SESSION_KEY = "teadem_sesion_v1";
 var USUARIO_NOMBRE = "";
 var USUARIO_EMAIL = "";
+var USUARIO_PERSONA_SEL = null;
 var USUARIO_SUPER = false;
 var USUARIO_ID = 0;
 var USUARIO_ALCANCES = [];
@@ -2893,6 +2894,7 @@ function openForm(type, id, preset) {
       b = "<div class='fr'><div class='fg'><label class='fl'>Email</label><input class='fi' type='email' id='f_email' autocomplete='off' autocapitalize='off' spellcheck='false'></div>" + "<div class='fg'><label class='fl'>Contraseña</label><div style='display:flex;gap:6px'><input class='fi' type='password' id='f_password' autocomplete='new-password' style='flex:1'><button type='button' class='btn btn-o btn-sm' onclick=\"togglePassInput(\'f_password\',this)\"><i class='bi bi-eye'></i></button></div></div>" + "</div>" +
           "<div class='fr'>" + inp("f_nombre","Nombre") + inp("f_apellido","Apellido") + "</div>" +
           "<div class='fr'>" + inp("f_dni","DNI") + inp("f_telefono","Teléfono") + "</div>" +
+          "<div class='fg fg-full' id='fUsuarioPersonaBox'></div>" +
           sel("f_rol_id","Rol");
     }
   } else if (type === "roles") {
@@ -2923,6 +2925,10 @@ function openForm(type, id, preset) {
   }
   $("mBody").innerHTML = b;
   if (type === "usuarios" && !id) {
+    USUARIO_PERSONA_SEL = null;
+    window._usuarioPersonas = [];
+    var dniInp = formEl("f_dni");
+    if (dniInp) dniInp.addEventListener("blur", usuarioBuscarDni);
     // Evitar que el gestor de contraseñas del navegador cargue las credenciales del admin.
     var limpiarNuevoUsuario = function() {
       var e = formEl("f_email"), p = formEl("f_password");
@@ -3413,6 +3419,42 @@ function saveModalAction() {
 
 // Alta real de usuario: POST /usuarios/registro {email,password,nombre,apellido,dni,telefono,rol_id}.
 // (No existe POST /usuarios; ese era el 404 del boton Nuevo.)
+function usuarioBuscarDni() {
+  var inp = formEl("f_dni"), box = formEl("fUsuarioPersonaBox");
+  if (!inp || !box) return;
+  var dni = String(inp.value || "").replace(/\D/g, "");
+  if (dni.length < 6) { USUARIO_PERSONA_SEL = null; box.innerHTML = ""; return; }
+  if (USUARIO_PERSONA_SEL && String(USUARIO_PERSONA_SEL.dni || "").replace(/\D/g, "") !== dni) USUARIO_PERSONA_SEL = null;
+  api("/personas/buscar?q=" + encodeURIComponent(dni)).then(function(list){
+    list = (Array.isArray(list) ? list : []).filter(function(p){ return String(p.dni || "").replace(/\D/g, "") === dni; });
+    window._usuarioPersonas = list;
+    if (!list.length) { box.innerHTML = ""; return; }
+    if (USUARIO_PERSONA_SEL) { usuarioRenderPersonaSel(); return; }
+    var h = "<div class='ficha-msg warn'><i class='bi bi-exclamation-triangle'></i> Ya existe una persona con ese DNI. Podés crearle un usuario:</div>";
+    list.forEach(function(p, i){
+      var nom = ((p.apellido || "") + ", " + (p.nombre || "")).replace(/^, /, "").trim() || ("Persona #" + num(p.id_persona));
+      h += "<div style='display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;padding:6px 8px;border:1px solid var(--border);border-radius:8px'>" +
+        "<span><b>" + esc(nom) + "</b> · DNI " + esc(p.dni || "") + (p.filial_nombre ? " · " + esc(p.filial_nombre) : "") + "</span>" +
+        "<button type='button' class='btn btn-p btn-sm' onclick='usuarioUsarPersona(" + i + ")'><i class='bi bi-person-check'></i> Usar esta persona</button></div>";
+    });
+    box.innerHTML = h;
+  }).catch(function(){});
+}
+function usuarioUsarPersona(idx) {
+  var p = (window._usuarioPersonas || [])[idx];
+  if (!p) return;
+  USUARIO_PERSONA_SEL = p;
+  if (formEl("f_nombre")) formEl("f_nombre").value = p.nombre || "";
+  if (formEl("f_apellido")) formEl("f_apellido").value = p.apellido || "";
+  usuarioRenderPersonaSel();
+}
+function usuarioRenderPersonaSel() {
+  var box = formEl("fUsuarioPersonaBox"), p = USUARIO_PERSONA_SEL;
+  if (!box || !p) return;
+  var nom = ((p.apellido || "") + ", " + (p.nombre || "")).replace(/^, /, "").trim();
+  box.innerHTML = "<div class='ficha-msg ok'><i class='bi bi-check-circle'></i> Persona existente seleccionada: <b>" + esc(nom) + "</b> · DNI " + esc(p.dni || "") +
+    " <button type='button' class='btn btn-o btn-sm' onclick='USUARIO_PERSONA_SEL=null;usuarioBuscarDni();'>Quitar</button></div>";
+}
 function saveUsuarioModal() {
   var email = formEl("f_email").value.trim();
   if (!mId) {
@@ -3425,13 +3467,23 @@ function saveUsuarioModal() {
       telefono: formEl("f_telefono").value.trim(),
       rol_id: num(formEl("f_rol_id").value) || 10
     };
+    if (USUARIO_PERSONA_SEL && USUARIO_PERSONA_SEL.id_persona) {
+      nuevo.id_persona = num(USUARIO_PERSONA_SEL.id_persona);
+      nuevo.dni = USUARIO_PERSONA_SEL.dni || nuevo.dni;
+      nuevo.nombre = USUARIO_PERSONA_SEL.nombre || nuevo.nombre;
+      nuevo.apellido = USUARIO_PERSONA_SEL.apellido || nuevo.apellido;
+    }
     if (!nuevo.email || !nuevo.password || !nuevo.nombre || !nuevo.apellido || !nuevo.dni) {
       toast("Completá email, contraseña, nombre, apellido y DNI", false);
       return;
     }
     api("/usuarios/registro", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nuevo) })
       .then(function() { closeModal(); toast("Usuario creado", true); goPage("usuarios"); })
-      .catch(function(e) { toast("Error: " + (e && e.message), false); });
+      .catch(function(e) {
+        var msg = String((e && e.message) || e || "");
+        if (/DNI ya est/i.test(msg)) { usuarioBuscarDni(); }
+        toast("Error: " + msg, false);
+      });
     return;
   }
   // Edicion real: PUT /usuarios/:id (acepta actualizacion parcial).
