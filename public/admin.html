@@ -2342,8 +2342,17 @@ function autNuevaPlanilla() {
   autCargarDestino();
 }
 function autCargarDestino() {
-  Promise.all([api("/cabeceras"), api("/filiales?incluir_inactivos=1")]).then(function(rr){
-    var cabs = rr[0] || [], fils = rr[1] || [];
+  api("/filiales?incluir_inactivos=1").then(function(fils){
+    fils = fils || [];
+    // Las cabeceras se derivan de las filiales que el usuario puede ver.
+    var mapaCab = {}, cabs = [];
+    fils.forEach(function(f){
+      var cid = num(f.id_cabecera);
+      if (cid && !mapaCab[cid]) {
+        mapaCab[cid] = true;
+        cabs.push({ id_cabecera: cid, nombre: f.cabecera_nombre || ("Cabecera " + cid) });
+      }
+    });
     var sc = $("autCabecera"), sf = $("autFilial");
     if (!sc || !sf) return;
     var hc = "<option value=''>-- Sin cabecera --</option>";
