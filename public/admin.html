@@ -2936,7 +2936,7 @@ function openForm(type, id, preset) {
       formEl("f_activo").value = "S";
       cargarDatosUsuario(id);
     } else {
-      cargarRolesSelect("f_rol_id", [], false, true);
+      cargarRolesSelect("f_rol_id", [], false, !USUARIO_SUPER);
     }
   }
   if (type === "roles" && id) {
