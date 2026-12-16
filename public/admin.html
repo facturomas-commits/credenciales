@@ -786,6 +786,7 @@ function api(path, opt) {
 
 var SESSION_KEY = "teadem_sesion_v1";
 var USUARIO_NOMBRE = "";
+var USUARIO_EMAIL = "";
 var USUARIO_SUPER = false;
 var USUARIO_ID = 0;
 var USUARIO_ALCANCES = [];
@@ -890,7 +891,7 @@ function tokenExpira(tok) {
   } catch (e) { return 0; }
 }
 function guardarSesion() {
-  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: TOKEN, nivel: NIVEL, nombre: USUARIO_NOMBRE, superadmin: USUARIO_SUPER, alcances: USUARIO_ALCANCES, exp: tokenExpira(TOKEN) })); } catch (e) {}
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: TOKEN, nivel: NIVEL, nombre: USUARIO_NOMBRE, email: USUARIO_EMAIL, superadmin: USUARIO_SUPER, alcances: USUARIO_ALCANCES, exp: tokenExpira(TOKEN) })); } catch (e) {}
 }
 function leerSesion() {
   try {
@@ -912,6 +913,7 @@ function restaurarSesion() {
   TOKEN = s.token;
   NIVEL = num(s.nivel);
   USUARIO_NOMBRE = s.nombre || "";
+  USUARIO_EMAIL = s.email || "";
   USUARIO_SUPER = !!s.superadmin;
   USUARIO_ID = tokenUsuarioId(s.token);
   USUARIO_ALCANCES = s.alcances || [];
@@ -919,7 +921,7 @@ function restaurarSesion() {
   aplicarPermisosMenu();
   var uidSes = tokenUsuarioId(s.token);
   if (!USUARIO_NOMBRE && uidSes) {
-    api("/usuarios/" + uidSes).then(function(u){ USUARIO_NOMBRE = (u && (u.nombre_completo || u.nombre_usuario || u.email)) || ""; guardarSesion(); actualizarNavUsuario(); }).catch(function(){});
+    api("/usuarios/" + uidSes).then(function(u){ USUARIO_NOMBRE = (u && (u.nombre_completo || u.nombre_usuario || u.email)) || ""; USUARIO_EMAIL = (u && u.email) || USUARIO_EMAIL; guardarSesion(); actualizarNavUsuario(); }).catch(function(){});
   }
   if (uidSes) {
     api("/usuarios/" + uidSes + "/accesos").then(function(a){ USUARIO_SUPER = !!(a && a.es_superadmin); USUARIO_ALCANCES = (a && a.alcances) || []; guardarSesion(); aplicarPermisosMenu(); }).catch(function(){});
@@ -1008,6 +1010,7 @@ function doLogin() {
       if (d.requiere_cambio_password) {
         _loginToken = d.token; _loginNivel = num(d.nivel_maximo); _loginPass = p; _loginPend = d;
         USUARIO_NOMBRE = d.nombre_completo || d.nombre_usuario || d.email || "";
+        USUARIO_EMAIL = d.email || "";
         USUARIO_SUPER = !!d.es_superadmin;
         USUARIO_ALCANCES = d.alcances || [];
         actualizarNavUsuario();
@@ -1018,6 +1021,7 @@ function doLogin() {
       TOKEN = d.token;
       NIVEL = num(d.nivel_maximo);
       USUARIO_NOMBRE = d.nombre_completo || d.nombre_usuario || d.email || "";
+      USUARIO_EMAIL = d.email || "";
       USUARIO_SUPER = !!d.es_superadmin;
       USUARIO_ID = tokenUsuarioId(d.token);
       USUARIO_ALCANCES = d.alcances || [];
@@ -2734,7 +2738,7 @@ function openForm(type, id, preset) {
           "<small style='color:var(--text3)'>Ctrl+clic para varios. Si no seleccionás ninguno se conservan los roles actuales.</small></div>";
     } else {
       // Alta real: POST /usuarios/registro (no existe POST /usuarios).
-      b = "<div class='fr'>" + inp("f_email","Email") + "<div class='fg'><label class='fl'>Contraseña</label><div style='display:flex;gap:6px'><input class='fi' type='password' id='f_password' style='flex:1'><button type='button' class='btn btn-o btn-sm' onclick=\"togglePassInput(\'f_password\',this)\"><i class='bi bi-eye'></i></button></div></div>" + "</div>" +
+      b = "<div class='fr'><div class='fg'><label class='fl'>Email</label><input class='fi' type='email' id='f_email' autocomplete='off' autocapitalize='off' spellcheck='false'></div>" + "<div class='fg'><label class='fl'>Contraseña</label><div style='display:flex;gap:6px'><input class='fi' type='password' id='f_password' autocomplete='new-password' style='flex:1'><button type='button' class='btn btn-o btn-sm' onclick=\"togglePassInput(\'f_password\',this)\"><i class='bi bi-eye'></i></button></div></div>" + "</div>" +
           "<div class='fr'>" + inp("f_nombre","Nombre") + inp("f_apellido","Apellido") + "</div>" +
           "<div class='fr'>" + inp("f_dni","DNI") + inp("f_telefono","Teléfono") + "</div>" +
           sel("f_rol_id","Rol");
@@ -2766,6 +2770,17 @@ function openForm(type, id, preset) {
     b = inp("f_nombre","Nombre");
   }
   $("mBody").innerHTML = b;
+  if (type === "usuarios" && !id) {
+    // Evitar que el gestor de contraseñas del navegador cargue las credenciales del admin.
+    var limpiarNuevoUsuario = function() {
+      var e = formEl("f_email"), p = formEl("f_password");
+      var propio = String(USUARIO_EMAIL || "").trim().toLowerCase();
+      if (e && e.value && e.value.trim().toLowerCase() === propio) e.value = "";
+      if (p && (!e || !e.value || (e.value.trim().toLowerCase() === propio))) p.value = "";
+    };
+    setTimeout(limpiarNuevoUsuario, 120);
+    setTimeout(limpiarNuevoUsuario, 450);
+  }
 
   // Load select options
   if (type === "personas" || type === "cabeceras") {
