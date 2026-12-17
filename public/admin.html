@@ -1697,7 +1697,13 @@ function loadAnexos() {
     var rows = rr[0] || [], fils = rr[1] || [], cabs = rr[2] || [], respsAnx = rr[3] || [];
     var rmapAnx = {};
     respsAnx.forEach(function(x){ if (String(x.activo || "S").toUpperCase() !== "N") { var k = String(x.id_anexo); (rmapAnx[k] = rmapAnx[k] || []).push(x); } });
-    if (!rows.length) { el.innerHTML = "<div class='ld'>Sin datos</div>"; return; }
+    if (!rows.length) {
+      // Sin filas: mostrar igual el encabezado con el boton Nuevo para poder cargar el primero.
+      var h0 = tblHead("Anexos", 0, "anexos", "");
+      h0 += "<tbody><tr><td colspan='12' style='text-align:center;padding:22px'>Sin anexos cargados.</td></tr></tbody>" + tblFoot();
+      el.innerHTML = h0;
+      return;
+    }
     var fmap = filialesMapa(fils), cmap = {};
     cabs.forEach(function(c) { cmap[String(c.id_cabecera)] = c; });
     function uniq(arr) { var v = {}, out = []; arr.forEach(function(x) { var t = String(x == null ? "" : x).trim(); if (t && !v[t]) { v[t] = 1; out.push(t); } }); out.sort(function(a, b) { return a.localeCompare(b, "es"); }); return out; }
